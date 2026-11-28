@@ -2386,7 +2386,7 @@ Role-specific application of [10 AI Implementation Guidelines](10_AI_IMPLEMENTAT
 
 | Always | Plus for the ticket |
 |---|---|
-| `CLAUDE.md` · **this spec** (`05_POS_FRONTEND_SPEC.md`, the primary implementation authority) · [11](11_ENGINEERING_STANDARDS.md) · `.interface-design/system.md` · the relevant `packages/pos-contracts/src/<module>.ts` | The product page (`documentation/pos/pages/<screen>.md`) · `documentation/pos/functionality.md` section (incl. the keyboard map) · the relevant part of `ui-refrence/POS v3.dc.html` (line refs from the page doc) · design extraction notes section C for that screen · for hardware: `documentation/pos/integrations.md` §1–§3 · for API questions: [06](06_POS_BACKEND_SPEC.md) section, labelled "reference only — do not implement" |
+| `CLAUDE.md` · **this spec** (`05_POS_FRONTEND_SPEC.md`, the primary implementation authority) · [11](11_ENGINEERING_STANDARDS.md) · `.interface-design/system.md` · the relevant `packages/pos-contracts/src/<module>.ts` | The product page (`docs/pos/pages/<screen>.md`) · `docs/pos/functionality.md` section (incl. the keyboard map) · the relevant part of `ui-refrence/POS v3.dc.html` (line refs from the page doc) · design extraction notes section C for that screen · for hardware: `docs/pos/integrations.md` §1–§3 · for API questions: [06](06_POS_BACKEND_SPEC.md) section, labelled "reference only — do not implement" |
 
 Do **not** give the agent: other teams' specs as instructions, `research/`, the root `BUILD-AND-DEPLOY-GUIDE.md`, or v1/v2/demo design files.
 
@@ -2415,7 +2415,7 @@ One spec subsection per task (e.g. "C.4 weight entry modal", "D.2 WebSerialScale
 
 | Allowed | Only via a separate PR | Forbidden |
 |---|---|---|
-| `apps/pos-web/**` | `packages/receipt/**` (own PR, Admin FE review) · `packages/ui-tokens/**` (joint PR with Admin FE) · `.interface-design/system.md` (joint) | `apps/admin-web/**`, `apps/admin-api/**`, `apps/pos-api/**`, `packages/*-contracts/**` (contract PRs are authored by the backend team; POS FE reviews), `packages/domain/**`, `packages/api-core/**`, `packages/server-core/**`, `packages/database/**` incl. migrations, `documentation/**` except agreed PF-OQ / Appendix Z entries |
+| `apps/pos-web/**` | `packages/receipt/**` (own PR, Admin FE review) · `packages/ui-tokens/**` (joint PR with Admin FE) · `.interface-design/system.md` (joint) | `apps/admin-web/**`, `apps/admin-api/**`, `apps/pos-api/**`, `packages/*-contracts/**` (contract PRs are authored by the backend team; POS FE reviews), `packages/domain/**`, `packages/api-core/**`, `packages/server-core/**`, `packages/database/**` incl. migrations, `docs/**` except agreed PF-OQ / Appendix Z entries |
 
 Tell the agent: "If the change seems to require a forbidden path, stop and report instead." Review `git diff --stat` before every commit.
 
@@ -2451,12 +2451,12 @@ pnpm verify
 
 ```text
 You are implementing one screen/overlay of apps/pos-web in the Veggie Point monorepo.
-The PRIMARY implementation authority is documentation/SPEC_TECHNICAL/05_POS_FRONTEND_SPEC.md.
+The PRIMARY implementation authority is docs/SPEC_TECHNICAL/05_POS_FRONTEND_SPEC.md.
 Do not redesign the UI or the architecture, do not invent business logic, endpoints, fields, states or copy,
 and do not touch any other app or shared package.
 
 Section to implement: <e.g. C.4 Weight entry modal> (+ related: B.4 layers, B.5 stores, B.11 keymap rows 8, E.5 primitives).
-Product page: documentation/pos/pages/<weight-entry>.md. Visual source: ui-refrence/POS v3.dc.html (lines cited in the page doc)
+Product page: docs/pos/pages/<weight-entry>.md. Visual source: ui-refrence/POS v3.dc.html (lines cited in the page doc)
 and .interface-design/system.md. Contract (read-only): packages/pos-contracts/src/<catalog>.ts.
 
 Allowed paths: apps/pos-web/src/features/<weight-entry>/**, apps/pos-web/src/shared/ui/** (only primitives listed in E.5),
@@ -2478,8 +2478,8 @@ Process (superpowers): writing-plans → test-driven-development:
 
 ```text
 Implement the WebSerialScale adapter in apps/pos-web exactly as specified in
-documentation/SPEC_TECHNICAL/05_POS_FRONTEND_SPEC.md sections D.1, D.2 and B.5.4 (scale store), using
-documentation/pos/integrations.md §1 for the confirmed rules. The spec is the primary implementation authority:
+docs/SPEC_TECHNICAL/05_POS_FRONTEND_SPEC.md sections D.1, D.2 and B.5.4 (scale store), using
+docs/pos/integrations.md §1 for the confirmed rules. The spec is the primary implementation authority:
 do not redesign the adapter interface, do not add dependencies, do not change the scale store shape, and do not
 touch other apps or shared packages. Allowed paths: apps/pos-web/src/hardware/scale/** only.
 
@@ -2504,7 +2504,7 @@ Report files, tests, command output, and anything in the spec you could not sati
 
 ```text
 Bug in apps/pos-web: <symptom, screen, steps, GlitchTip link / requestId, expected behaviour with the spec section>.
-documentation/SPEC_TECHNICAL/05_POS_FRONTEND_SPEC.md is the primary implementation authority; the fix must make the
+docs/SPEC_TECHNICAL/05_POS_FRONTEND_SPEC.md is the primary implementation authority; the fix must make the
 code match the spec, not change the spec, the UI design or the architecture. Do not touch other apps or shared packages.
 
 Use superpowers systematic-debugging:

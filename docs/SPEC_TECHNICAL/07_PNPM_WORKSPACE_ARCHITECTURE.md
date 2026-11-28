@@ -55,7 +55,10 @@ Exact versions are fixed in the root catalog at bootstrap and changed only by th
 ## 3. Repository layout
 
 ```text
-veggiepoint/                              # git repository root
+<repo>/                                   # git repository root (GitHub: veggie)
+├── docs/                                 # product docs + SPEC_TECHNICAL (this folder)
+├── .github/  CLAUDE.md  lefthook.yml  .editorconfig  .gitattributes  .gitignore
+└── code/                                 # pnpm workspace root — every code path in these specs is relative to code/
 ├── apps/
 │   ├── admin-web/                        # @vp/admin-web      — Admin Frontend team
 │   ├── admin-api/                        # @vp/admin-api      — Admin Backend team
@@ -79,8 +82,6 @@ veggiepoint/                              # git repository root
 │   ├── nginx/                            # site configs for admin.<domain>, pos.<domain>
 │   ├── docker/                           # Dockerfile.api (shared multi-stage, ARG APP)
 │   └── scripts/                          # backup.sh, restore-drill.sh, deploy.sh
-├── documentation/                        # product docs + SPEC_TECHNICAL (this folder)
-├── ui-refrence/                          # design prototypes (read-only reference)
 ├── .claude/                              # project-scope Claude Code settings & skills (see 09)
 ├── .github/
 │   ├── CODEOWNERS
@@ -96,7 +97,7 @@ veggiepoint/                              # git repository root
 └── tsconfig.json                         # solution file for editor (references)
 ```
 
-> **Current state:** today `d:\veggiepoint` is not a Git repository and `documentation/` is its own repository. At bootstrap the root becomes the monorepo; import the documentation history with `git subtree add --prefix=documentation <docs-repo> main` (preserves history) — do **not** delete the existing docs repository until the import is verified. `research/` and the root `BUILD-AND-DEPLOY-GUIDE.md` / `QUESTIONS-FOR-SENIOR.md` stay as historical notes; `BUILD-AND-DEPLOY-GUIDE.md` is **superseded** by this folder (it assumes Next.js/Supabase/Vercel, which conflicts with the established stack).
+> **Repository layout (bootstrap, 2026-11-29 — ADR-015):** one Git repository (the existing docs repository, GitHub `veggie`) holds documentation in `docs/` and the pnpm workspace in `code/`. Throughout SPEC_TECHNICAL, code paths (`apps/…`, `packages/…`, `tooling/…`, `infra/…`) are relative to `code/`; `.github/`, `CLAUDE.md`, `lefthook.yml` and the Git dotfiles live at the repository root. `ui-refrence/`, `research/` and the old root notes stay **outside** the repository at `d:eggiepoint\` (local reference only; `ui-refrence/` is ~40 MB). `BUILD-AND-DEPLOY-GUIDE.md` is **superseded** by this folder (it assumes Next.js/Supabase/Vercel, which conflicts with the established stack).
 
 ### 3.1 Application skeletons (summary — each spec details its own)
 
@@ -464,7 +465,7 @@ Conventional Commits, scope = workspace short name: `feat(pos-web): weight entry
 /packages/database/migrations/*_finance_*    @vp-admin-backend @vp-tech-lead
 /packages/database/migrations/*_customers_*  @vp-admin-backend @vp-pos-backend @vp-tech-lead
 /infra/                             @vp-tech-lead
-/documentation/SPEC_TECHNICAL/      @vp-tech-lead
+/docs/SPEC_TECHNICAL/      @vp-tech-lead
 ```
 
 (`inventory` and `customers` list both backend teams because both write to them.) Team handles are placeholders until the hosting platform is chosen.
@@ -475,9 +476,9 @@ Conventional Commits, scope = workspace short name: `feat(pos-web): weight entry
 
 One-time, performed by the tech lead **before** feature teams start (a single `chore/repo/bootstrap` PR):
 
-1. `git init` at `d:\veggiepoint`; add `.gitignore` (node_modules, dist, .env, coverage, playwright-report, `*.local`), `.gitattributes`, `.editorconfig`, `.nvmrc`.
-2. Import `documentation/` history via `git subtree` (§3 note).
-3. Create root `package.json` (`packageManager`, `engines`, scripts §9), `pnpm-workspace.yaml` (§6.1), `.npmrc` (§6.2).
+1. In the existing repository, move the docs into `docs/` (`git mv`, history kept) and create `code/`; add `.gitignore` (node_modules, dist, .env, coverage, playwright-report, `*.local`), `.gitattributes`, `.editorconfig`, `.nvmrc`.
+2. Point every doc reference at `docs/…` (§3 note).
+3. Create `code/package.json` (`packageManager`, `engines`, scripts §9), `pnpm-workspace.yaml` (§6.1), `.npmrc` (§6.2).
 4. Create `tooling/tsconfig`, `tooling/eslint-config`, root `eslint.config.js`, `.prettierrc.json`, `.dependency-cruiser.cjs`, `lefthook.yml`, commitlint config.
 5. Create empty-but-compiling packages: `domain`, `api-core`, `admin-contracts`, `pos-contracts`, `database` (with `000_roles_and_grants` + required seeds), `server-core`, `ui-tokens`, `receipt` — each with `typecheck`/`lint`/`test` passing.
 6. Create the four app shells (Vite React apps rendering a placeholder; Fastify apps exposing `/healthz`) — no features.

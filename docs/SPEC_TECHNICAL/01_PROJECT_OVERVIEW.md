@@ -17,7 +17,7 @@
 
 Both share one data store: a price saved in Admin appears on counters immediately; a sale on a counter appears on the Admin dashboard immediately; Admin can lock a counter or sign a cashier out remotely [Confirmed — [integration](../admin-pos-integration.md)].
 
-**Source of truth for requirements:** `documentation/` (product docs). `ui-refrence/` v3 files are the visual reference. Everything in this `SPEC_TECHNICAL/` folder is technical design built on those docs.
+**Source of truth for requirements:** `docs/` (product docs). `ui-refrence/` v3 files are the visual reference. Everything in this `SPEC_TECHNICAL/` folder is technical design built on those docs.
 
 ---
 

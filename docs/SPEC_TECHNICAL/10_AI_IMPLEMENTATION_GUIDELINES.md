@@ -30,7 +30,7 @@ When sources disagree, the agent follows the higher one and **reports** the disa
 3. **The assigned application spec** (03/04/05/06) — the **primary implementation authority**
 4. Foundation docs: [02](02_SYSTEM_ARCHITECTURE.md), [13](13_API_CONTRACT_STRATEGY.md), [14](14_DATABASE_ARCHITECTURE.md), [07](07_PNPM_WORKSPACE_ARCHITECTURE.md), [11](11_ENGINEERING_STANDARDS.md), ADRs
 5. Merged contract packages (`@vp/*-contracts`) — machine-checked form of 13 + backend specs
-6. Product docs in `documentation/admin`, `documentation/pos`, `documentation/admin-pos-integration.md` — the source of truth for **what** (labels, rules, messages)
+6. Product docs in `docs/admin`, `docs/pos`, `docs/admin-pos-integration.md` — the source of truth for **what** (labels, rules, messages)
 7. v3 design files in `ui-refrence/` and `.interface-design/system.md` — the source of truth for **how it looks**
 8. Skills' own opinions — lowest; never override the above
 
@@ -44,10 +44,10 @@ Give the agent these files (by path — let it read them) at the start of a sess
 
 | Role | Always | Plus for the ticket |
 |---|---|---|
-| **Admin Frontend** | `CLAUDE.md`, `SPEC_TECHNICAL/03_ADMIN_FRONTEND_SPEC.md`, `SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md`, `.interface-design/system.md`, `packages/admin-contracts/src/<module>.ts` | `documentation/admin/pages/<page>.md`, relevant part of `ui-refrence/Admin v3.dc.html` (line refs in the page doc) |
-| **Admin Backend** | `CLAUDE.md`, `SPEC_TECHNICAL/04_ADMIN_BACKEND_SPEC.md`, `02` §6–9, `14`, `13` §3–6, `11` | `documentation/admin/pages/<page>.md`, `documentation/admin/workflows.md` section, `documentation/admin/data-model.md` entity |
-| **POS Frontend** | `CLAUDE.md`, `SPEC_TECHNICAL/05_POS_FRONTEND_SPEC.md`, `11`, `.interface-design/system.md`, `packages/pos-contracts/src/<module>.ts` | `documentation/pos/pages/<screen>.md`, `documentation/pos/functionality.md` section, relevant part of `ui-refrence/POS v3.dc.html` |
-| **POS Backend** | `CLAUDE.md`, `SPEC_TECHNICAL/06_POS_BACKEND_SPEC.md`, `02` §4–9, `14`, `13` §3–8, `11` | `documentation/pos/workflows.md` section, `documentation/admin-pos-integration.md` rows, `documentation/pos/roles-permissions.md` |
+| **Admin Frontend** | `CLAUDE.md`, `SPEC_TECHNICAL/03_ADMIN_FRONTEND_SPEC.md`, `SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md`, `.interface-design/system.md`, `packages/admin-contracts/src/<module>.ts` | `docs/admin/pages/<page>.md`, relevant part of `ui-refrence/Admin v3.dc.html` (line refs in the page doc) |
+| **Admin Backend** | `CLAUDE.md`, `SPEC_TECHNICAL/04_ADMIN_BACKEND_SPEC.md`, `02` §6–9, `14`, `13` §3–6, `11` | `docs/admin/pages/<page>.md`, `docs/admin/workflows.md` section, `docs/admin/data-model.md` entity |
+| **POS Frontend** | `CLAUDE.md`, `SPEC_TECHNICAL/05_POS_FRONTEND_SPEC.md`, `11`, `.interface-design/system.md`, `packages/pos-contracts/src/<module>.ts` | `docs/pos/pages/<screen>.md`, `docs/pos/functionality.md` section, relevant part of `ui-refrence/POS v3.dc.html` |
+| **POS Backend** | `CLAUDE.md`, `SPEC_TECHNICAL/06_POS_BACKEND_SPEC.md`, `02` §4–9, `14`, `13` §3–8, `11` | `docs/pos/workflows.md` section, `docs/admin-pos-integration.md` rows, `docs/pos/roles-permissions.md` |
 
 Do **not** give an agent the other team's spec as instructions; if it needs to know an interface, give the contract file or the specific section, labelled "reference only — do not implement".
 
@@ -61,9 +61,9 @@ Created at bootstrap ([07 §13](07_PNPM_WORKSPACE_ARCHITECTURE.md#13-bootstrappi
 # Veggie Point — agent rules
 
 ## Authority
-- Technical specs: documentation/SPEC_TECHNICAL/. Your assigned app spec is the primary implementation authority:
+- Technical specs: docs/SPEC_TECHNICAL/. Your assigned app spec is the primary implementation authority:
   admin-web → 03, admin-api → 04, pos-web → 05, pos-api → 06.
-- Product truth (labels, rules, messages): documentation/admin, documentation/pos, documentation/admin-pos-integration.md.
+- Product truth (labels, rules, messages): docs/admin, docs/pos, docs/admin-pos-integration.md.
 - Visual truth: ui-refrence/Admin v3.dc.html, ui-refrence/POS v3.dc.html, .interface-design/system.md. Ignore v1/v2 and demo files.
 - If sources conflict or the spec is silent: STOP and report. Do not guess, do not invent endpoints, fields or business rules.
 
@@ -97,8 +97,8 @@ A good task is small (one spec section or sub-section), bounded (explicit paths)
 
 ```text
 TASK: <ticket id> — <spec section title>
-SPEC: documentation/SPEC_TECHNICAL/<NN>_<APP>_SPEC.md §<section>  ← primary authority
-PRODUCT DOCS: documentation/<admin|pos>/pages/<page>.md (§…), <others>
+SPEC: docs/SPEC_TECHNICAL/<NN>_<APP>_SPEC.md §<section>  ← primary authority
+PRODUCT DOCS: docs/<admin|pos>/pages/<page>.md (§…), <others>
 CONTRACT: packages/<admin|pos>-contracts/src/<module>.ts (read-only in this task)
 
 GOAL (one sentence): …
@@ -183,8 +183,8 @@ The developer who opens the PR is accountable for every line, generated or not, 
 ### 9.1 Session start (any role)
 
 ```text
-You are working on Veggie Point. Read CLAUDE.md, then documentation/SPEC_TECHNICAL/<NN>_<APP>_SPEC.md
-(your primary implementation authority) and documentation/SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md.
+You are working on Veggie Point. Read CLAUDE.md, then docs/SPEC_TECHNICAL/<NN>_<APP>_SPEC.md
+(your primary implementation authority) and docs/SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md.
 You implement only what these specs define, only inside apps/<app> unless a task says otherwise.
 You must not redesign the architecture, invent business logic, endpoints or fields, or modify other
 applications, contracts, migrations or shared packages. If the spec is silent or contradicts another
@@ -215,7 +215,7 @@ keep the regression test. Do not change behaviour beyond the bug. Report root ca
 
 ```text
 Review the diff of this branch against main as a CODEOWNER of <app>. Check every item in
-documentation/SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md §8 and §7 of 10_AI_IMPLEMENTATION_GUIDELINES.md,
+docs/SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md §8 and §7 of 10_AI_IMPLEMENTATION_GUIDELINES.md,
 against <SPEC file> §<section>. Report findings with file:line and severity. Do not edit files.
 ```
 

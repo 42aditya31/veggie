@@ -68,12 +68,12 @@ The documentation is written so that a developer, product manager, QA engineer o
 
 | Design | File in this repository |
 |---|---|
-| Admin Panel v3 | [`ui-refrence/Admin v3.dc.html`](../ui-refrence/Admin%20v3.dc.html) |
-| POS v3 | [`ui-refrence/POS v3.dc.html`](../ui-refrence/POS%20v3.dc.html) |
-| Shared prototype data and logic loaded by both | [`ui-refrence/vp-store-v2.js`](../ui-refrence/vp-store-v2.js) |
+| Admin Panel v3 | [`ui-refrence/Admin v3.dc.html`](../../ui-refrence/Admin%20v3.dc.html) |
+| POS v3 | [`ui-refrence/POS v3.dc.html`](../../ui-refrence/POS%20v3.dc.html) |
+| Shared prototype data and logic loaded by both | [`ui-refrence/vp-store-v2.js`](../../ui-refrence/vp-store-v2.js) |
 
 - These three files (exported from the claude.ai/design project "Project brief and deliverables") are the **only** sources used. Line references in the docs (e.g. *Admin L1276*, *POS L321*, *Store L349*) point into them.
-- **Not used as evidence:** older design versions in `ui-refrence/` (Admin v1/v2, `Admin.dc.html`, POS v2, `POS.dc.html`, `vp-store.js`, App files), the demo-video files and screenshots in `ui-refrence/demo/` and `ui-refrence/shots/` (these show earlier versions, e.g. an Orders page, an Online Store page and a POS Credit mode that v3 does not have), and the earlier PRDs in [`research/`](../research/).
+- **Not used as evidence:** older design versions in `ui-refrence/` (Admin v1/v2, `Admin.dc.html`, POS v2, `POS.dc.html`, `vp-store.js`, App files), the demo-video files and screenshots in `ui-refrence/demo/` and `ui-refrence/shots/` (these show earlier versions, e.g. an Orders page, an Online Store page and a POS Credit mode that v3 does not have), and the earlier PRDs in [`research/`](../../research/).
 
 ---
 

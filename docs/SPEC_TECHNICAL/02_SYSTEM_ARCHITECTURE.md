@@ -8,7 +8,7 @@
 
 | Tag | Meaning |
 |---|---|
-| **[Confirmed]** | Established by the product documentation in `documentation/admin`, `documentation/pos`, `documentation/admin-pos-integration.md` (which in turn cite the v3 designs) |
+| **[Confirmed]** | Established by the product documentation in `docs/admin`, `docs/pos`, `docs/admin-pos-integration.md` (which in turn cite the v3 designs) |
 | **[Inferred]** | Strongly implied by the product documentation |
 | **[Decision]** | An architectural decision made in this folder, with an ADR in [decisions/](decisions/README.md) |
 | **[Open]** | Needs a product decision; tracked in [01 §6 Open decisions](01_PROJECT_OVERVIEW.md#6-open-decisions-register) with the default the build uses until it is answered |

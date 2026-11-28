@@ -56,8 +56,8 @@ One person may hold several roles in a small team; the **ownership boundaries st
 | `packages/ui-tokens` | Admin FE + POS FE jointly | — |
 | `packages/receipt` | POS FE | Admin FE |
 | SSE event types & payloads | Emitting backend | All consumers of that event |
-| `documentation/SPEC_TECHNICAL/` | Tech lead | owner of the spec section changed |
-| `documentation/` product docs | Product owner | Tech lead |
+| `docs/SPEC_TECHNICAL/` | Tech lead | owner of the spec section changed |
+| `docs/` product docs | Product owner | Tech lead |
 | `infra/`, CI | Tech lead | — |
 
 These map 1:1 to [`CODEOWNERS`](07_PNPM_WORKSPACE_ARCHITECTURE.md#124-codeowners-initial).

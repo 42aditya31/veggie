@@ -2,7 +2,7 @@
 
 > **Status:** Approved baseline for v1 (review copy) · **Owner:** Admin Frontend team · **Applies to:** `apps/admin-web` (`@vp/admin-web`) and the Admin share of `packages/ui-tokens` (co-owned with POS FE)
 >
-> **This spec is the implementation authority for apps/admin-web.** It implements [02 System Architecture](02_SYSTEM_ARCHITECTURE.md), [13 API Contract Strategy](13_API_CONTRACT_STRATEGY.md), [07 Workspace Architecture](07_PNPM_WORKSPACE_ARCHITECTURE.md), [11 Engineering Standards](11_ENGINEERING_STANDARDS.md) and the ADRs in [decisions/](decisions/README.md), and consumes exactly the API defined in [04 Admin Backend Specification](04_ADMIN_BACKEND_SPEC.md). It refines those documents and never contradicts them; gaps or conflicts found while writing it are listed in [Appendix Z](#appendix-z--proposed-changes-to-foundation-documents-or-to-04) with the behaviour the build uses meanwhile. Business truth (labels, rules, messages) comes from [`documentation/admin`](../admin/README.md) and [`admin-pos-integration.md`](../admin-pos-integration.md); visual truth from `ui-refrence/Admin v3.dc.html`, `ui-refrence/Veggie Point Design System.dc.html` and `.interface-design/system.md` (v1/v2/demo files are ignored).
+> **This spec is the implementation authority for apps/admin-web.** It implements [02 System Architecture](02_SYSTEM_ARCHITECTURE.md), [13 API Contract Strategy](13_API_CONTRACT_STRATEGY.md), [07 Workspace Architecture](07_PNPM_WORKSPACE_ARCHITECTURE.md), [11 Engineering Standards](11_ENGINEERING_STANDARDS.md) and the ADRs in [decisions/](decisions/README.md), and consumes exactly the API defined in [04 Admin Backend Specification](04_ADMIN_BACKEND_SPEC.md). It refines those documents and never contradicts them; gaps or conflicts found while writing it are listed in [Appendix Z](#appendix-z--proposed-changes-to-foundation-documents-or-to-04) with the behaviour the build uses meanwhile. Business truth (labels, rules, messages) comes from [`docs/admin`](../admin/README.md) and [`admin-pos-integration.md`](../admin-pos-integration.md); visual truth from `ui-refrence/Admin v3.dc.html`, `ui-refrence/Veggie Point Design System.dc.html` and `.interface-design/system.md` (v1/v2/demo files are ignored).
 
 **Evidence tags** (same meaning as in [01 §4](01_PROJECT_OVERVIEW.md#4-requirement-classification) and 04):
 
@@ -2180,7 +2180,7 @@ Structured as [10](10_AI_IMPLEMENTATION_GUIDELINES.md): this spec is the agent's
 
 | Always | Plus for the ticket |
 |---|---|
-| `CLAUDE.md`, this file (`documentation/SPEC_TECHNICAL/03_ADMIN_FRONTEND_SPEC.md`), `documentation/SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md`, `.interface-design/system.md`, `packages/admin-contracts/src/<module>.ts` (read-only) | `documentation/admin/pages/<page>.md`; the matching part of `ui-refrence/Admin v3.dc.html` (line refs in the page doc); `04_ADMIN_BACKEND_SPEC.md` §C.<n> for the endpoints **as reference only — do not implement** |
+| `CLAUDE.md`, this file (`docs/SPEC_TECHNICAL/03_ADMIN_FRONTEND_SPEC.md`), `docs/SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md`, `.interface-design/system.md`, `packages/admin-contracts/src/<module>.ts` (read-only) | `docs/admin/pages/<page>.md`; the matching part of `ui-refrence/Admin v3.dc.html` (line refs in the page doc); `04_ADMIN_BACKEND_SPEC.md` §C.<n> for the endpoints **as reference only — do not implement** |
 
 ### Skills to activate (install commands in [09 §4–§5](09_CLAUDE_CODE_SKILLS_GUIDE.md#5-admin-frontend-developer))
 
@@ -2242,11 +2242,11 @@ Then run the app (`pnpm dev:admin` or `dev:mock`) and compare with Admin v3 at 1
 
 ```text
 You are implementing part of the Veggie Point Admin Frontend (apps/admin-web).
-PRIMARY AUTHORITY: documentation/SPEC_TECHNICAL/03_ADMIN_FRONTEND_SPEC.md §C.<n> <Page name>
+PRIMARY AUTHORITY: docs/SPEC_TECHNICAL/03_ADMIN_FRONTEND_SPEC.md §C.<n> <Page name>
 (also §B for architecture rules and §D.1/§D.4 for the hooks and error mapping).
-Also read: CLAUDE.md, documentation/SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md, .interface-design/system.md,
-documentation/admin/pages/<page>.md (labels/rules), packages/admin-contracts/src/<module>.ts (read-only).
-Reference only (do not implement): documentation/SPEC_TECHNICAL/04_ADMIN_BACKEND_SPEC.md §C.<m>.
+Also read: CLAUDE.md, docs/SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md, .interface-design/system.md,
+docs/admin/pages/<page>.md (labels/rules), packages/admin-contracts/src/<module>.ts (read-only).
+Reference only (do not implement): docs/SPEC_TECHNICAL/04_ADMIN_BACKEND_SPEC.md §C.<m>.
 
 GOAL: build the <Page name> page exactly as specified: every region, interaction, toast, validation message,
 loading/empty/error state, Owner and Manager variant, and keyboard behaviour listed in §C.<n>.
@@ -2271,7 +2271,7 @@ you list every changed file, attach notes for Owner/Manager screenshots at 1440�
 
 ```text
 Implement the <form name> (<drawer|modal>, URL param ?<param>) for apps/admin-web.
-PRIMARY AUTHORITY: documentation/SPEC_TECHNICAL/03_ADMIN_FRONTEND_SPEC.md §C.<n> (<form name>) and §B.9 Forms,
+PRIMARY AUTHORITY: docs/SPEC_TECHNICAL/03_ADMIN_FRONTEND_SPEC.md §C.<n> (<form name>) and §B.9 Forms,
 §B.10 API client, §D.4 Error mapping. Contract (read-only): packages/admin-contracts/src/<module>.ts → <descriptor>.
 
 Requirements:
@@ -2295,7 +2295,7 @@ keyboard (Tab order, Esc, focus return). Paste typecheck/lint/test output and li
 
 ```text
 Bug in apps/admin-web: <symptom>, page <route>, role <Owner|Manager>, requestId/GlitchTip link <…>, steps <…>.
-PRIMARY AUTHORITY for expected behaviour: documentation/SPEC_TECHNICAL/03_ADMIN_FRONTEND_SPEC.md §<section>.
+PRIMARY AUTHORITY for expected behaviour: docs/SPEC_TECHNICAL/03_ADMIN_FRONTEND_SPEC.md §<section>.
 Use superpowers systematic-debugging: reproduce with a failing test first (component or integration with MSW),
 find the root cause, fix minimally inside <allowed paths>, keep the regression test.
 Do not change behaviour beyond the bug, do not redesign UI or architecture, do not invent business logic, and do

@@ -1894,7 +1894,7 @@ State: the spec section(s) to implement, the files allowed to change, the tests 
 
 | Allowed | Only via a separate PR | Forbidden |
 |---|---|---|
-| `apps/pos-api/**` | `packages/pos-contracts/**` (contract PR, POS FE co-review) · `packages/database/migrations/*_sales_*` + 14 update (db PR, tech lead review) · `packages/domain/**`, `packages/api-core/**`, `packages/server-core/**` (tech-lead-owned; propose, don't edit in a feature branch) | `apps/admin-api/**`, `apps/admin-web/**`, `apps/pos-web/**`, `packages/admin-contracts/**`, Admin-owned schema migrations (`*_platform_*`, `*_catalog_*`, `*_inventory_*`, `*_staff_*`, `*_finance_*`, `*_customers_*`), `documentation/**` except Appendix Z / PB-OQ entries agreed with the lead |
+| `apps/pos-api/**` | `packages/pos-contracts/**` (contract PR, POS FE co-review) · `packages/database/migrations/*_sales_*` + 14 update (db PR, tech lead review) · `packages/domain/**`, `packages/api-core/**`, `packages/server-core/**` (tech-lead-owned; propose, don't edit in a feature branch) | `apps/admin-api/**`, `apps/admin-web/**`, `apps/pos-web/**`, `packages/admin-contracts/**`, Admin-owned schema migrations (`*_platform_*`, `*_catalog_*`, `*_inventory_*`, `*_staff_*`, `*_finance_*`, `*_customers_*`), `docs/**` except Appendix Z / PB-OQ entries agreed with the lead |
 
 Tell the agent explicitly: "If the change seems to require editing a forbidden path, stop and report instead." Review `git diff --stat` before every commit.
 
@@ -1926,7 +1926,7 @@ pnpm verify                                         # what CI runs
 
 ```text
 You are implementing one endpoint in apps/pos-api of the Veggie Point monorepo.
-The PRIMARY implementation authority is documentation/SPEC_TECHNICAL/06_POS_BACKEND_SPEC.md.
+The PRIMARY implementation authority is docs/SPEC_TECHNICAL/06_POS_BACKEND_SPEC.md.
 Do not redesign the architecture, do not invent business logic, and do not touch any other app.
 
 Endpoint: <e.g. GET /bills (D.2 #12)>, business logic in <C.9>, SQL/indexes in <E.4/E.8>.
@@ -1947,7 +1947,7 @@ Report: files changed, tests added, command output, and any spec gaps found.
 
 ```text
 Implement POST /api/pos/v1/sales in apps/pos-api exactly as specified in
-documentation/SPEC_TECHNICAL/06_POS_BACKEND_SPEC.md sections C.7, B.4, B.6, D.2 #11, E.6 and F.6.
+docs/SPEC_TECHNICAL/06_POS_BACKEND_SPEC.md sections C.7, B.4, B.6, D.2 #11, E.6 and F.6.
 This spec is the primary implementation authority. Do not redesign architecture, do not invent rules
 (no stock rejection, no discounts, no credit mode), and do not modify any other app or shared package.
 
@@ -1972,7 +1972,7 @@ TDD order:
 
 ```text
 Bug in apps/pos-api: <symptom, request id, failing request/response, expected behaviour with spec reference>.
-documentation/SPEC_TECHNICAL/06_POS_BACKEND_SPEC.md is the primary implementation authority; the fix must make the
+docs/SPEC_TECHNICAL/06_POS_BACKEND_SPEC.md is the primary implementation authority; the fix must make the
 code match the spec, not change the spec. Do not redesign, do not touch other apps or shared packages.
 
 Use superpowers systematic-debugging:

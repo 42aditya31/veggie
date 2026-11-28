@@ -1,6 +1,6 @@
 # Veggie Point — Technical Specifications (SPEC_TECHNICAL)
 
-This folder is the **single source of truth for how Veggie Point is built**: architecture, the four application specifications, the monorepo, team process, AI-agent workflow, standards, API contracts and the database. The product documentation one level up (`documentation/admin`, `documentation/pos`, `documentation/admin-pos-integration.md`) remains the source of truth for **what** the product does; nothing here overrides a confirmed product requirement.
+This folder is the **single source of truth for how Veggie Point is built**: architecture, the four application specifications, the monorepo, team process, AI-agent workflow, standards, API contracts and the database. The product documentation one level up (`docs/admin`, `docs/pos`, `docs/admin-pos-integration.md`) remains the source of truth for **what** the product does; nothing here overrides a confirmed product requirement.
 
 **Stack (fixed):** React + Vite + TypeScript · Node.js + TypeScript · PostgreSQL · pnpm workspaces · MilesPay VPS SM-L2 · GlitchTip. **Excluded in this phase:** WhatsApp messaging.
 
@@ -46,7 +46,7 @@ This folder is the **single source of truth for how Veggie Point is built**: arc
 
 ```mermaid
 flowchart TD
-    PD["Product docs<br/>documentation/admin, pos, integration"] --> O1["01 Overview + open decisions"]
+    PD["Product docs<br/>docs/admin, pos, integration"] --> O1["01 Overview + open decisions"]
     O1 --> A2["02 System architecture"]
     A2 --> D14["14 Database"]
     A2 --> C13["13 API contracts"]
@@ -81,7 +81,7 @@ Spec changes go through pull requests reviewed by the tech lead and the owner of
 
 | File | Status |
 |---|---|
-| `documentation/README.md` and product docs | Unchanged; source of truth for requirements |
+| `docs/README.md` and product docs | Unchanged; source of truth for requirements |
 | `ui-refrence/` (v3 files) | Visual reference; v1/v2/demo files are not evidence |
 | `claude-code-skills-guide.html` | Source for [09](09_CLAUDE_CODE_SKILLS_GUIDE.md) |
 | `BUILD-AND-DEPLOY-GUIDE.md` (repo root) | **Superseded** by this folder — it assumes Next.js, Supabase and Vercel, which conflict with the established stack. Kept for history; not edited. |

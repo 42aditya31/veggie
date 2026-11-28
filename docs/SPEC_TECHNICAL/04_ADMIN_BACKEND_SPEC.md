@@ -2,7 +2,7 @@
 
 > **Status:** Approved baseline for v1 (review copy) · **Owner:** Admin Backend team · **Applies to:** `apps/admin-api` (`@vp/admin-api`), its contract package `@vp/admin-contracts`, and the Admin-owned schemas in `packages/database`
 >
-> **This spec is the implementation authority for apps/admin-api.** It implements [02 System Architecture](02_SYSTEM_ARCHITECTURE.md), [13 API Contract Strategy](13_API_CONTRACT_STRATEGY.md), [14 Database Architecture](14_DATABASE_ARCHITECTURE.md) and [07 Workspace Architecture](07_PNPM_WORKSPACE_ARCHITECTURE.md); it refines them and never contradicts them. Where this document found a gap or a conflict in those documents it does **not** silently deviate: the item is listed in [Appendix Z](#appendix-z--proposed-changes-to-foundation-documents) and the behaviour the build uses until the foundation document is updated is stated there. Business requirements come only from the product documentation in [`documentation/admin`](../admin/README.md), [`documentation/pos`](../pos/README.md) and [`admin-pos-integration.md`](../admin-pos-integration.md).
+> **This spec is the implementation authority for apps/admin-api.** It implements [02 System Architecture](02_SYSTEM_ARCHITECTURE.md), [13 API Contract Strategy](13_API_CONTRACT_STRATEGY.md), [14 Database Architecture](14_DATABASE_ARCHITECTURE.md) and [07 Workspace Architecture](07_PNPM_WORKSPACE_ARCHITECTURE.md); it refines them and never contradicts them. Where this document found a gap or a conflict in those documents it does **not** silently deviate: the item is listed in [Appendix Z](#appendix-z--proposed-changes-to-foundation-documents) and the behaviour the build uses until the foundation document is updated is stated there. Business requirements come only from the product documentation in [`docs/admin`](../admin/README.md), [`docs/pos`](../pos/README.md) and [`admin-pos-integration.md`](../admin-pos-integration.md).
 
 **Evidence tags** (same meaning as in 02):
 
@@ -2024,7 +2024,7 @@ This section tells an AI coding agent (and the human driving it) how to implemen
 
 ```text
 Feature: <F-id / endpoint #> — <name>
-Spec: documentation/SPEC_TECHNICAL/04_ADMIN_BACKEND_SPEC.md §<C.x #n> (+ 14 §<n>, 13 §<n>)
+Spec: docs/SPEC_TECHNICAL/04_ADMIN_BACKEND_SPEC.md §<C.x #n> (+ 14 §<n>, 13 §<n>)
 Acceptance criteria: <copy the endpoint's Validation / Errors / Events / Transaction rows and the F.3 cases>
 Files you may touch: apps/admin-api/src/modules/<module>/**, apps/admin-api/test/**, apps/admin-api/requests/<module>.http
 Files you must not touch: everything else (contracts and migrations are separate PRs)
@@ -2035,7 +2035,7 @@ Done when: Definition of Done items 2–8, 10, 11 hold
 
 | Allowed | Only via a separate PR | Forbidden |
 |---|---|---|
-| `apps/admin-api/**` | `packages/admin-contracts/**` (contract PR `contract/admin-api/<desc>`, reviewed by Admin FE); `packages/database/migrations/*_{platform,catalog,inventory,staff,finance,customers}_*` (db PR `db/<schema>/<desc>`, DB owner review, 14 updated); `packages/domain`, `packages/api-core`, `packages/server-core` (tech-lead PR) | `apps/pos-*`, `apps/admin-web`, `packages/pos-contracts`, any `*_sales_*` migration or `sales` schema object, `infra/**`, `documentation/**` (except adding AB-OQ rows when told to) |
+| `apps/admin-api/**` | `packages/admin-contracts/**` (contract PR `contract/admin-api/<desc>`, reviewed by Admin FE); `packages/database/migrations/*_{platform,catalog,inventory,staff,finance,customers}_*` (db PR `db/<schema>/<desc>`, DB owner review, 14 updated); `packages/domain`, `packages/api-core`, `packages/server-core` (tech-lead PR) | `apps/pos-*`, `apps/admin-web`, `packages/pos-contracts`, any `*_sales_*` migration or `sales` schema object, `infra/**`, `docs/**` (except adding AB-OQ rows when told to) |
 
 Agents must not: invent endpoints, fields, error codes or messages not in this spec; change formulas; move logic into another layer than B.3 shows; add dependencies other than those named in this spec without asking; edit generated files (`src/generated/db.ts`) by hand; weaken a test to make it pass.
 
@@ -2071,7 +2071,7 @@ pnpm verify                                    # what CI runs
 
 ```text
 You are implementing part of apps/admin-api for Veggie Point.
-The PRIMARY IMPLEMENTATION AUTHORITY is documentation/SPEC_TECHNICAL/04_ADMIN_BACKEND_SPEC.md.
+The PRIMARY IMPLEMENTATION AUTHORITY is docs/SPEC_TECHNICAL/04_ADMIN_BACKEND_SPEC.md.
 Do not redesign the architecture, do not invent business logic, fields, error codes or messages,
 and do not touch any other app or package.
 
@@ -2095,7 +2095,7 @@ If the spec is ambiguous or contradicts 02/13/14, STOP and report the question; 
 
 ```text
 You are writing a database migration for Veggie Point. The authorities are
-documentation/SPEC_TECHNICAL/14_DATABASE_ARCHITECTURE.md (schema) and
+docs/SPEC_TECHNICAL/14_DATABASE_ARCHITECTURE.md (schema) and
 04_ADMIN_BACKEND_SPEC.md §D.6 (conventions) / Appendix Z item <Z-n> (the approved change).
 Do not redesign tables, do not touch the sales schema or any POS-owned object, do not edit app code.
 
@@ -2107,14 +2107,14 @@ Also update 14 §<section> in the same PR (describe the exact text change).
 Run: pnpm db:migrate, pnpm db:codegen (commit src/generated/db.ts), pnpm --filter @vp/database test
 (grants + constraints tests) and paste the output.
 Allowed files: the new migration, packages/database/src/generated/db.ts, packages/database/test/**,
-documentation/SPEC_TECHNICAL/14_DATABASE_ARCHITECTURE.md.
+docs/SPEC_TECHNICAL/14_DATABASE_ARCHITECTURE.md.
 ```
 
 **3. Fix a bug**
 
 ```text
 You are fixing a bug in apps/admin-api for Veggie Point.
-The PRIMARY IMPLEMENTATION AUTHORITY is documentation/SPEC_TECHNICAL/04_ADMIN_BACKEND_SPEC.md;
+The PRIMARY IMPLEMENTATION AUTHORITY is docs/SPEC_TECHNICAL/04_ADMIN_BACKEND_SPEC.md;
 expected behaviour is whatever §<C.x> / §<section> states. Do not redesign, do not change business
 rules beyond the spec, do not touch other apps or packages.
 

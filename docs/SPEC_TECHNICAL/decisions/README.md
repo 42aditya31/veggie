@@ -20,6 +20,7 @@
 | [ADR-012](#adr-012--deployment-and-observability) | Deployment and observability | Accepted |
 | [ADR-013](#adr-013--business-date-and-document-numbering) | Business date and document numbering | Accepted (defaults pending OD-10, OD-11) |
 | [ADR-014](#adr-014--ai-assisted-development-workflow) | AI-assisted development workflow | Accepted |
+| [ADR-015](#adr-015--repository-bootstrap-layout-toolchain-versions-and-spec-reconciliations) | Repository bootstrap: layout, toolchain versions, spec reconciliations | Accepted |
 
 ---
 
@@ -252,6 +253,36 @@
 **Consequences.** Uniform agent behaviour across the team; slightly less freedom for individual tool preferences.
 
 **Ownership.** Tech lead.
+
+---
+
+## ADR-015 — Repository bootstrap: layout, toolchain versions and spec reconciliations
+
+**Status.** Accepted (bootstrap, 2026-11-29)
+
+**Decision.**
+1. **One repository, two top-level folders.** The existing docs repository (GitHub `veggie`) is the monorepo. Documentation moved to `docs/` (`git mv`, history kept) and the pnpm workspace lives in `code/`. Git-level files (`.github/`, `CLAUDE.md`, `lefthook.yml`, `.editorconfig`, `.gitattributes`, `.gitignore`) sit at the repository root. Every code path in SPEC_TECHNICAL (`apps/…`, `packages/…`, `tooling/…`, `infra/…`) is relative to `code/` ([07 §3](../07_PNPM_WORKSPACE_ARCHITECTURE.md#3-repository-layout)). `ui-refrence/` (~40 MB) and `research/` stay outside the repository as local references.
+2. **Pinned versions** in `code/pnpm-workspace.yaml` `catalog:` replace the placeholder ranges of 07 §2/§6.1: Node 24 LTS, pnpm 10.34.9, TypeScript 5.9.3, React 19.3, Vite 8.4, Fastify 5.12, ESLint 9.39, Prettier 3.10, PostgreSQL 17, msw 2.15. Four versions **deviate** from the 07 placeholders because of hard compatibility constraints: **zod 4** (fastify-type-provider-zod 7 requires zod ≥ 4.1.5), **vitest 5** (Vite 8 is unsupported by vitest 3), **kysely 0.29** (migrations import from `kysely/migration`) and **@sentry/node / @sentry/react 11** (privacy is set through `dataCollection`, since `sendDefaultPii` was removed).
+3. **Database roles are provisioned, not migrated.** `code/packages/database/provisioning/create-roles.sql` (run once per environment by a superuser; automatic in local Docker) creates `vp_owner`, `vp_migrator` (whose sessions `SET role vp_owner`), `vp_admin_app`, `vp_pos_app`, `vp_readonly`, the per-role timeouts and `timezone = UTC`. Migration `000_roles_and_grants` creates the seven schemas and the schema-level USAGE grants from [14 §2.3](../14_DATABASE_ARCHITECTURE.md#23-grant-matrix) (POS has no USAGE on `finance`). This refines 14 §2.3's "roles created in 000_roles_and_grants".
+4. **Spec reconciliations made at bootstrap:**
+   - 12 §5 opens psql as `vp_owner`, but 14 §2.2 makes that role NOLOGIN. Local psql uses the Docker superuser `postgres` or `vp_migrator`.
+   - Root `tsconfig.json` solution file (07 §3) omitted: per-workspace `tsconfig.json` files are found by editors, and a references file needs `composite` projects, which conflicts with `noEmit`.
+   - Backends add an optional `HOST` variable (default `127.0.0.1`; containers set `0.0.0.0`).
+   - Each API declares the npm packages its tsup bundle imports through `@vp/*` packages (`pg`, `kysely`, `pino`, `@sentry/node`). Bundling them inline breaks at runtime, and `pnpm --filter <api> smoke` guards this.
+   - Vendor chunk splitting uses Vite 8's `build.rolldownOptions.output.codeSplitting.groups`, because `rollupOptions.manualChunks` (03 §B.2, 05 §B.2.1) is deprecated in Vite 8 and its object form is rejected.
+   - The bundle check is one shared script, `code/scripts/check-bundle.mjs`, instead of one copy per app.
+   - Query-client retry predicates and global error handlers wait for each app's API client (03 §B.8.1, 05 §B.6.1). Until then queries do not retry.
+5. **Not created at bootstrap** (each arrives with the first feature that needs it): Playwright E2E (`test:e2e`), seeds and `db:seed`, the admin-api CLI (`create-owner`, `pairing-code`), `SseHub` / `OutboxListener` / idempotency plugin, production Docker/nginx files, self-hosted fonts and PWA icons, and the remaining token scales.
+
+**Reasoning.** The user asked for the code to live in the existing repository. The pinned versions are the newest mutually compatible set, which was verified with a strict-peer `pnpm install` and a green `pnpm verify`. Splitting role provisioning from migrations is forced: the migrator cannot create the role it logs in as, and passwords must not be committed.
+
+**Alternatives considered.** A new root repository with a `git subtree` import of the docs (07 §3, original plan), rejected by the user. Keeping zod 3 by pinning fastify-type-provider-zod 4.x, rejected because it pins an outdated provider on a legacy zod line.
+
+**Consequences.** Spec code samples written for zod 3 (`z.string().url()`) still compile, but new code uses zod 4 forms (`z.url()`). Commands run from `code/`. CI sets `working-directory: code`.
+
+**Ownership.** Tech lead.
+
+**Implementation guidance.** Version changes go through a `chore(deps): …` PR that edits the catalog only. Changes to provisioning must be mirrored in every environment manually and noted in the release checklist (12 §8).
 
 ---
 
