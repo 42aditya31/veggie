@@ -1,0 +1,28 @@
+# 07 §12.4 — paths adjusted for the docs/ + code/ layout (ADR-015).
+# Team handles are placeholders until the GitHub teams exist; replace them before enabling
+# "Require review from Code Owners" on main.
+
+# Default: tech lead
+*                                              @vp-tech-lead
+/code/apps/admin-web/                          @vp-admin-frontend
+/code/apps/admin-api/                          @vp-admin-backend
+/code/apps/pos-web/                            @vp-pos-frontend
+/code/apps/pos-api/                            @vp-pos-backend
+/code/packages/admin-contracts/                @vp-admin-backend @vp-admin-frontend
+/code/packages/pos-contracts/                  @vp-pos-backend @vp-pos-frontend
+/code/packages/domain/                         @vp-tech-lead @vp-admin-backend @vp-pos-backend
+/code/packages/api-core/                       @vp-tech-lead
+/code/packages/server-core/                    @vp-tech-lead @vp-admin-backend @vp-pos-backend
+/code/packages/ui-tokens/                      @vp-admin-frontend @vp-pos-frontend
+/code/packages/receipt/                        @vp-pos-frontend @vp-admin-frontend
+/code/packages/database/                       @vp-tech-lead
+/code/packages/database/migrations/*_sales_*      @vp-pos-backend @vp-tech-lead
+/code/packages/database/migrations/*_platform_*   @vp-admin-backend @vp-tech-lead
+/code/packages/database/migrations/*_catalog_*    @vp-admin-backend @vp-tech-lead
+/code/packages/database/migrations/*_inventory_*  @vp-admin-backend @vp-pos-backend @vp-tech-lead
+/code/packages/database/migrations/*_staff_*      @vp-admin-backend @vp-tech-lead
+/code/packages/database/migrations/*_finance_*    @vp-admin-backend @vp-tech-lead
+/code/packages/database/migrations/*_customers_*  @vp-admin-backend @vp-pos-backend @vp-tech-lead
+/code/tooling/                                 @vp-tech-lead
+/code/infra/                                   @vp-tech-lead
+/docs/SPEC_TECHNICAL/                          @vp-tech-lead

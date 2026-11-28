@@ -1,0 +1,37 @@
+{
+  "name": "@vp/database",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The one PostgreSQL database: migrations, generated Kysely types, client factory (07 §4, 14, ADR-004). Backends only.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run --project unit",
+    "test:integration": "node --env-file-if-exists=.env ./node_modules/vitest/vitest.mjs run --project integration",
+    "migrate:latest": "node --env-file-if-exists=.env --import tsx src/cli/migrate.ts latest",
+    "migrate:down": "node --env-file-if-exists=.env --import tsx src/cli/migrate.ts down",
+    "migrate:status": "node --env-file-if-exists=.env --import tsx src/cli/migrate.ts status",
+    "migrate:reset": "node --env-file-if-exists=.env --import tsx src/cli/migrate.ts reset",
+    "migrate:make": "node --import tsx src/cli/migrate.ts make",
+    "codegen": "node --env-file-if-exists=.env --import tsx src/cli/codegen.ts"
+  },
+  "dependencies": {
+    "kysely": "catalog:",
+    "pg": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "@vp/tsconfig": "workspace:*",
+    "kysely-codegen": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

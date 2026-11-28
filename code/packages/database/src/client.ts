@@ -1,0 +1,54 @@
+import { Kysely, PostgresDialect, sql } from 'kysely';
+import pg from 'pg';
+
+import type { DB } from './generated/db';
+
+/**
+ * Money (paise) and quantities (milli-units) are `bigint` columns but `number` in TypeScript
+ * (02 §9 F1). pg returns int8 as a string by default, so parse it here and fail loudly if a value
+ * is ever beyond Number's safe range rather than silently losing precision.
+ */
+const parseInt8 = (value: string): number => {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n)) {
+    throw new RangeError(`int8 value ${value} exceeds Number.MAX_SAFE_INTEGER`);
+  }
+  return n;
+};
+pg.types.setTypeParser(pg.types.builtins.INT8, parseInt8);
+
+export interface CreateDbOptions {
+  /** Role-specific URL: vp_admin_app for admin-api, vp_pos_app for pos-api (14 §2.2). */
+  connectionString: string;
+  /** Shown in pg_stat_activity, e.g. "vp-admin-api". */
+  applicationName: string;
+  /** Pool size; 14 §9 sets 10 per backend. */
+  max?: number;
+}
+
+export type Database = Kysely<DB>;
+
+/** Creates the pooled Kysely instance a backend uses for all queries. Call `destroy()` on shutdown. */
+export function createDb({
+  connectionString,
+  applicationName,
+  max = 10,
+}: CreateDbOptions): Database {
+  const pool = new pg.Pool({ connectionString, application_name: applicationName, max });
+  return new Kysely<DB>({ dialect: new PostgresDialect({ pool }) });
+}
+
+/** Readiness probe: `SELECT 1` must answer within `timeoutMs` (04 §C.17, 06 §G). */
+export async function checkConnection<T>(db: Kysely<T>, timeoutMs = 1000): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`database did not answer within ${timeoutMs} ms`));
+    }, timeoutMs);
+  });
+  try {
+    await Promise.race([sql`select 1`.execute(db), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

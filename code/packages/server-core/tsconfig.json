@@ -1,0 +1,4 @@
+{
+  "extends": "@vp/tsconfig/node.json",
+  "include": ["src", "test"]
+}

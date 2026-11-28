@@ -1,0 +1,97 @@
+# CI (07 §11). Every job runs in code/ (the pnpm workspace, ADR-015).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: code
+
+jobs:
+  quality:
+    name: format · lint · boundaries · typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: code/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: code/.nvmrc
+          cache: pnpm
+          cache-dependency-path: code/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+
+  test:
+    name: unit · component · API · database
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: veggiepoint
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d veggiepoint"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      MIGRATION_DATABASE_URL: postgres://vp_migrator:vp_migrator_ci@localhost:5432/veggiepoint
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: code/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: code/.nvmrc
+          cache: pnpm
+          cache-dependency-path: code/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Provision database roles
+        env:
+          PGPASSWORD: postgres
+        run: >-
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d veggiepoint
+          -v db=veggiepoint -v migrator_password=vp_migrator_ci -v admin_app_password=vp_admin_app_ci
+          -v pos_app_password=vp_pos_app_ci -v readonly_password=vp_readonly_ci
+          -f packages/database/provisioning/create-roles.sql
+      - run: pnpm db:migrate
+      - name: Generated types match the migrated schema
+        run: |
+          pnpm db:codegen
+          git diff --exit-code -- packages/database/src/generated/
+      - run: pnpm --filter @vp/database test:integration
+      - run: pnpm test
+
+  build:
+    name: build · bundle budgets · startup smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: code/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: code/.nvmrc
+          cache: pnpm
+          cache-dependency-path: code/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm check:bundle
+      - run: pnpm build:test
+      - run: pnpm --filter "./apps/*-api" smoke

@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+# Generated files: collapsed in diffs
+code/pnpm-lock.yaml linguist-generated=true -diff
+code/packages/database/src/generated/** linguist-generated=true
+code/apps/*/public/mockServiceWorker.js linguist-generated=true

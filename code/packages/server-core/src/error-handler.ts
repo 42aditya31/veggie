@@ -1,0 +1,84 @@
+import { type ErrorEnvelope, INTERNAL_ERROR_MESSAGE } from '@vp/api-core';
+import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
+
+import { AppError } from './errors';
+import { captureError } from './glitchtip';
+
+export interface ErrorHandlingOptions {
+  /**
+   * App-specific translation (e.g. SQLSTATE + constraint name → AppError, 04 §D / 06 §B.6).
+   * Return undefined to fall through to the generic handling.
+   */
+  mapError?: (err: unknown) => AppError | undefined;
+}
+
+const VALIDATION_MESSAGE = 'Some fields are not valid.';
+
+function send(reply: FastifyReply, req: FastifyRequest, err: AppError): FastifyReply {
+  const body: ErrorEnvelope = {
+    error: {
+      code: err.code,
+      message: err.message,
+      requestId: req.id,
+      ...(err.details ? { details: err.details } : {}),
+    },
+  };
+  return reply.status(err.statusCode).send(body);
+}
+
+function toAppError(err: unknown, opts: ErrorHandlingOptions): AppError | undefined {
+  if (err instanceof AppError) return err;
+  const mapped = opts.mapError?.(err);
+  if (mapped) return mapped;
+
+  if (hasZodFastifySchemaValidationErrors(err)) {
+    const fieldErrors: Record<string, string> = {};
+    for (const v of err.validation) {
+      // instancePath is "/a/b" built from the Zod issue path; "" or "/" means the whole input.
+      const path = v.instancePath.replace(/^\//, '').replaceAll('/', '.');
+      fieldErrors[path || '(root)'] = v.message ?? 'Invalid value';
+    }
+    return new AppError({
+      code: 'VALIDATION_FAILED',
+      statusCode: 400,
+      message: VALIDATION_MESSAGE,
+      details: { fieldErrors },
+    });
+  }
+
+  // Fastify's own client errors: malformed JSON, body too large, unsupported content type.
+  const statusCode = (err as Partial<FastifyError>).statusCode;
+  if (statusCode === 400 || statusCode === 413 || statusCode === 415) {
+    return new AppError({ code: 'VALIDATION_FAILED', statusCode, message: VALIDATION_MESSAGE });
+  }
+  return undefined;
+}
+
+/**
+ * Installs the error envelope (02 §8.2) for the whole instance. Call it right after creating the
+ * Fastify instance, before registering any plugin, so every encapsulated context inherits it.
+ * 4xx errors are logged at info without a stack. 5xx errors are logged at error and sent to
+ * GlitchTip with the requestId.
+ */
+export function registerErrorHandling(app: FastifyInstance, opts: ErrorHandlingOptions = {}): void {
+  app.setErrorHandler((err: unknown, req, reply) => {
+    const appErr = toAppError(err, opts);
+    if (appErr && appErr.statusCode < 500) {
+      req.log.info({ code: appErr.code, statusCode: appErr.statusCode }, 'request rejected');
+      return send(reply, req, appErr);
+    }
+    req.log.error({ err }, 'unexpected error');
+    captureError(err, { requestId: req.id, route: req.routeOptions.url ?? req.url });
+    return send(
+      reply,
+      req,
+      appErr ??
+        new AppError({ code: 'INTERNAL', statusCode: 500, message: INTERNAL_ERROR_MESSAGE }),
+    );
+  });
+
+  app.setNotFoundHandler((req, reply) =>
+    send(reply, req, new AppError({ code: 'NOT_FOUND', statusCode: 404, message: 'Not found.' })),
+  );
+}

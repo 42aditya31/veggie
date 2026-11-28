@@ -1,0 +1,27 @@
+# Local PostgreSQL 17 for development (07 §2, 12 §2). Not used in production.
+#   pnpm db:up      → start (roles are provisioned on the first start of an empty volume)
+#   pnpm db:down    → stop (data kept in the named volume)
+#   docker compose -f infra/docker-compose.dev.yml down -v   → wipe and re-provision
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: veggiepoint
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres # local only: superuser for provisioning and psql
+      TZ: UTC
+    ports:
+      - '5432:5432'
+    volumes:
+      - vp_pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+      - ../packages/database/provisioning:/provisioning:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d veggiepoint']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  vp_pgdata:

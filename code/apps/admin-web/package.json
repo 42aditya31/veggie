@@ -1,0 +1,46 @@
+{
+  "name": "@vp/admin-web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Admin Frontend — React + Vite back-office app (03_ADMIN_FRONTEND_SPEC.md).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:mock": "vite --mode mock",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check:bundle": "node ../../scripts/check-bundle.mjs --dist dist --budget-kb 200 --forbid whatsapp,mockServiceWorker",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sentry/react": "catalog:",
+    "@tanstack/react-query": "catalog:",
+    "@vp/ui-tokens": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-router": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "catalog:",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "@vp/tsconfig": "workspace:*",
+    "jsdom": "catalog:",
+    "msw": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
+  }
+}

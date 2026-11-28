@@ -1,0 +1,7 @@
+{
+  "extends": "@vp/tsconfig/node.json",
+  "compilerOptions": {
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "test", "tsup.config.ts", "vitest.config.ts"]
+}

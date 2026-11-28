@@ -1,0 +1,5 @@
+### Liveness (process root, not proxied by nginx)
+GET http://localhost:4002/healthz
+
+### Readiness (database reachable)
+GET http://localhost:4002/readyz

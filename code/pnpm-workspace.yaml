@@ -1,0 +1,51 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+  - 'tooling/*'
+
+# One version per dependency for the whole repo (07 §6.1). Exact pins fixed at bootstrap
+# (ADR-015); changed only by the tech lead in a dedicated "chore(deps): …" PR.
+catalog:
+  # language & runtime types
+  typescript: 5.9.3
+  '@types/node': 24.19.4
+  zod: 4.6.7
+  # frontend
+  react: 19.3.1
+  react-dom: 19.3.1
+  '@types/react': 19.3.3
+  '@types/react-dom': 19.3.0
+  vite: 8.4.0
+  '@vitejs/plugin-react': 6.3.0
+  vite-plugin-pwa: 2.0.0
+  react-router: 8.5.3
+  '@tanstack/react-query': 5.108.4
+  '@sentry/react': 11.20.0
+  # backend
+  fastify: 5.12.8
+  fastify-type-provider-zod: 7.0.0
+  pino: 10.4.0
+  pino-pretty: 13.2.0
+  '@sentry/node': 11.20.0
+  kysely: 0.29.9
+  kysely-codegen: 0.20.0
+  pg: 8.23.1
+  '@types/pg': 8.23.1
+  tsx: 4.23.15
+  tsup: 9.0.0
+  # testing
+  vitest: 5.1.2
+  jsdom: 31.0.1
+  '@testing-library/react': 16.3.3
+  '@testing-library/dom': 10.4.2
+  '@testing-library/jest-dom': 8.0.0
+  msw: 2.15.0
+
+# Dependency lifecycle scripts (pnpm 10 blocks them by default). esbuild needs its binary.
+# Not run on purpose: lefthook hooks are installed by the root `prepare` script, and the MSW
+# worker is generated with `msw init` and committed (apps/*-web/public).
+onlyBuiltDependencies:
+  - esbuild
+ignoredBuiltDependencies:
+  - lefthook
+  - msw

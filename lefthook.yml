@@ -1,0 +1,26 @@
+# Git hooks (07 §8). A convenience only: CI re-runs everything (`pnpm verify`).
+# The pnpm workspace lives in code/, so every command runs with root: code/.
+pre-commit:
+  parallel: true
+  commands:
+    prettier:
+      root: 'code/'
+      glob: '*.{ts,tsx,js,mjs,cjs,json,css,md,yml,yaml,html}'
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    eslint:
+      root: 'code/'
+      glob: '*.{ts,tsx,js,mjs,cjs}'
+      run: pnpm exec eslint --no-warn-ignored {staged_files}
+
+commit-msg:
+  commands:
+    commitlint:
+      root: 'code/'
+      run: pnpm exec commitlint --edit "$(git rev-parse --absolute-git-dir)/COMMIT_EDITMSG"
+
+pre-push:
+  commands:
+    typecheck:
+      root: 'code/'
+      run: pnpm typecheck

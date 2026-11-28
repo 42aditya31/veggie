@@ -1,0 +1,64 @@
+/*
+ * @vp/ui-tokens — brand tokens shared by admin-web and pos-web (07 §4).
+ * Colours are copied verbatim from the light :root block of
+ * ui-refrence/Veggie Point Design System.dc.html (line 14). v1 is light only (03 AF-OQ-2).
+ * Every value must also appear in tokens.ts; a unit test checks the two stay in sync.
+ *
+ * Still to add (owned jointly by the Admin FE and POS FE leads, 07 §4): --z-*, --dur-*, --ease-*,
+ * --r-*, --space-*, the remaining shadows, Admin control heights, the [data-density="pos"]
+ * overrides and self-hosted fonts.css. Until fonts.css exists, the font stacks fall back to
+ * system fonts.
+ */
+:root {
+  --bg: #f7f8f6;
+  --surface: #ffffff;
+  --surface-2: #f1f4f1;
+  --surface-3: #e8ede9;
+  --hairline: #e6ebe7;
+  --line-strong: #d3dbd5;
+  --ink: #111814;
+  --ink-2: #3b4741;
+  --ink-3: #66726b;
+  --ink-4: #8e9892;
+  --primary: #0f3d30;
+  --primary-hover: #145040;
+  --primary-press: #0b3127;
+  --on-primary: #ffffff;
+  --link: #1e6449;
+  --accent: #f2b600;
+  --accent-press: #d49b00;
+  --leaf: #2e7a55;
+  --leaf-500: #3a9468;
+  --leaf-300: #8cc9a6;
+  --leaf-100: #e3f1e8;
+  --leaf-50: #f1f8f3;
+  --amber-100: #fff1c2;
+  --amber-50: #fff9e6;
+  --amber-text: #8a6400;
+  --success: #1f6b47;
+  --success-bg: #e3f1e8;
+  --danger: #c53030;
+  --danger-bg: #fdecec;
+  --info: #2459c7;
+  --info-bg: #eaf1fd;
+  --offline: #3b4741;
+  --offline-bg: #e8ede9;
+  --scrim: rgba(8, 36, 28, 0.4);
+  --toast: #111814;
+  --on-toast: #ffffff;
+  --tonal-ink: #0f3d30;
+  --flash: #fff1c2;
+  --logo-v: #0f3d30;
+  --logo-ld: #0f3d30;
+  --logo-ll: #3a9468;
+
+  --shadow-float: 0 8px 24px rgba(15, 61, 48, 0.1), 0 2px 6px rgba(15, 61, 48, 0.06);
+  --shadow-cta: 0 6px 16px rgba(15, 61, 48, 0.22);
+
+  --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-devanagari: 'Noto Sans Devanagari', 'Inter', system-ui, sans-serif;
+
+  --focus-ring: #3a9468;
+}

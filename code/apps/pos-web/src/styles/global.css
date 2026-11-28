@@ -1,0 +1,28 @@
+/* Global base styles. Colours, fonts and shadows come from @vp/ui-tokens (imported in main.tsx).
+   The POS targets 1366×768 counter screens (05). Density overrides live in ui-tokens under
+   [data-density="pos"]. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--surface-3);
+  color: var(--ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

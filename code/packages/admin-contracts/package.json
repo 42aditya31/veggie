@@ -1,0 +1,24 @@
+{
+  "name": "@vp/admin-contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Admin API contract (Zod schemas + endpoint descriptors + fixtures). Consumed by admin-web and admin-api only (13 §2).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@vp/api-core": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@vp/tsconfig": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

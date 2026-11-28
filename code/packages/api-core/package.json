@@ -1,0 +1,23 @@
+{
+  "name": "@vp/api-core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared wire primitives for both APIs and both frontends: error envelope, error-code registry, endpoint descriptor shape (07 §4, 13 §2).",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@vp/tsconfig": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

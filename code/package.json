@@ -1,0 +1,44 @@
+{
+  "name": "veggiepoint",
+  "private": true,
+  "description": "Veggie Point — Admin and POS monorepo (see documentation/SPEC_TECHNICAL)",
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=24 <25",
+    "pnpm": ">=10.34 <11"
+  },
+  "scripts": {
+    "prepare": "node scripts/install-git-hooks.mjs",
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:admin": "pnpm --parallel --filter @vp/admin-web --filter @vp/admin-api dev",
+    "dev:pos": "pnpm --parallel --filter @vp/pos-web --filter @vp/pos-api dev",
+    "db:up": "docker compose -f infra/docker-compose.dev.yml up -d",
+    "db:down": "docker compose -f infra/docker-compose.dev.yml down",
+    "db:migrate": "pnpm --filter @vp/database migrate:latest",
+    "db:status": "pnpm --filter @vp/database migrate:status",
+    "db:codegen": "pnpm --filter @vp/database codegen",
+    "db:reset": "pnpm --filter @vp/database migrate:reset",
+    "build": "pnpm -r --filter \"./apps/*\" build",
+    "build:test": "pnpm --filter @vp/pos-web build:test",
+    "check:bundle": "pnpm --filter @vp/pos-web check:bundle && pnpm --filter @vp/admin-web check:bundle",
+    "typecheck": "pnpm -r --no-bail typecheck",
+    "lint": "pnpm -r --no-bail lint && eslint scripts eslint.config.js commitlint.config.js .dependency-cruiser.cjs && pnpm lint:deps",
+    "lint:deps": "depcruise apps packages --config .dependency-cruiser.cjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm -r --no-bail test",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@vp/eslint-config": "workspace:*",
+    "@vitest/coverage-v8": "5.1.2",
+    "dependency-cruiser": "18.9.0",
+    "eslint": "9.39.5",
+    "lefthook": "2.2.4",
+    "prettier": "3.10.1",
+    "typescript": "catalog:"
+  }
+}
