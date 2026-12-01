@@ -12,13 +12,19 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
-    "smoke": "node ../../scripts/smoke-api.mjs"
+    "smoke": "node ../../scripts/smoke-api.mjs",
+    "cli": "tsx --env-file-if-exists=.env src/cli/index.ts"
   },
   "dependencies": {
+    "@fastify/cookie": "catalog:",
+    "@fastify/rate-limit": "catalog:",
     "@sentry/node": "catalog:",
     "@vp/admin-contracts": "workspace:*",
+    "@vp/api-core": "workspace:*",
     "@vp/database": "workspace:*",
+    "@vp/domain": "workspace:*",
     "@vp/server-core": "workspace:*",
+    "argon2": "catalog:",
     "fastify": "catalog:",
     "fastify-type-provider-zod": "catalog:",
     "kysely": "catalog:",
@@ -28,7 +34,7 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "@vp/api-core": "workspace:*",
+    "@types/pg": "catalog:",
     "@vp/tsconfig": "workspace:*",
     "pino-pretty": "catalog:",
     "tsup": "catalog:",

@@ -18,9 +18,11 @@
     "migrate:status": "node --env-file-if-exists=.env --import tsx src/cli/migrate.ts status",
     "migrate:reset": "node --env-file-if-exists=.env --import tsx src/cli/migrate.ts reset",
     "migrate:make": "node --import tsx src/cli/migrate.ts make",
-    "codegen": "node --env-file-if-exists=.env --import tsx src/cli/codegen.ts"
+    "codegen": "node --env-file-if-exists=.env --import tsx src/cli/codegen.ts",
+    "seed:required": "node --env-file-if-exists=.env --import tsx src/cli/seed.ts required"
   },
   "dependencies": {
+    "argon2": "catalog:",
     "kysely": "catalog:",
     "pg": "catalog:",
     "zod": "catalog:"
