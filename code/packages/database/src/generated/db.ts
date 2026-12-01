@@ -3,4 +3,490 @@
  * Please do not edit it manually.
  */
 
-export interface DB {}
+import type { ColumnType } from "kysely";
+
+export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
+  ? ColumnType<S, I | undefined, U>
+  : ColumnType<T, T | undefined, T>;
+
+export type Json = JsonValue;
+
+export type JsonArray = JsonValue[];
+
+export type JsonObject = {
+  [x: string]: JsonValue | undefined;
+};
+
+export type JsonPrimitive = boolean | number | string | null;
+
+export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
+
+export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export interface CatalogCategories {
+  created_at: Generated<Timestamp>;
+  icon: string;
+  id: number;
+  name: string;
+  sort_order: number;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface CatalogPriceHistory {
+  business_date: string;
+  changed_by_user_id: number | null;
+  cost_paise: number;
+  created_at: Generated<Timestamp>;
+  id: Generated<number>;
+  margin_pct: number;
+  price_paise: number;
+  product_id: number;
+  source: string;
+}
+
+export interface CatalogProducts {
+  archived_at: Timestamp | null;
+  available: Generated<boolean>;
+  category_id: number;
+  cost_paise: number;
+  created_at: Generated<Timestamp>;
+  created_by_user_id: number | null;
+  favourite: Generated<boolean>;
+  icon: string | null;
+  id: Generated<number>;
+  margin_pct: number;
+  mrp_paise: number | null;
+  name: string;
+  name_dev: Generated<string>;
+  name_hi: Generated<string>;
+  price_changed_at: Timestamp | null;
+  price_paise: number;
+  track_stock: Generated<boolean>;
+  unit: string;
+  updated_at: Generated<Timestamp>;
+  updated_by_user_id: number | null;
+}
+
+export interface CustomersCustomers {
+  created_at: Generated<Timestamp>;
+  id: Generated<number>;
+  last_seen_at: Timestamp;
+  mobile: string;
+  name: Generated<string>;
+  name_is_placeholder: Generated<boolean>;
+  pincode: Generated<string>;
+  tags: Generated<string[]>;
+  udhaar_due_paise: Generated<number>;
+  udhaar_limit_paise: number | null;
+  updated_at: Generated<Timestamp>;
+  visits: Generated<number>;
+}
+
+export interface CustomersUdhaarLedger {
+  actor_id: number | null;
+  actor_type: string | null;
+  amount_paise: number;
+  bill_id: number | null;
+  business_date: string;
+  created_at: Generated<Timestamp>;
+  customer_id: number;
+  description: string;
+  entry_type: string;
+  id: Generated<number>;
+  receipt_id: number | null;
+}
+
+export interface FinanceDayCloses {
+  approved_at: Timestamp;
+  approved_by_user_id: number;
+  business_date: string;
+  counted_cash_paise: number;
+  created_at: Generated<Timestamp>;
+  denominations: Json;
+  difference_paise: number;
+  difference_reason: string | null;
+  expected_cash_paise: number;
+  id: Generated<number>;
+  opening_float_paise: number;
+  reopen_reason: string | null;
+  reopened_at: Timestamp | null;
+  reopened_by_user_id: number | null;
+  status: string;
+  updated_at: Generated<Timestamp>;
+  upi_total_paise: number;
+}
+
+export interface FinanceExpenseBook {
+  amount_paise: number | null;
+  category_id: number | null;
+  code: string | null;
+  created_at: Timestamp | null;
+  due_on: string | null;
+  employee_code: string | null;
+  employee_id: number | null;
+  entered_by_name: string | null;
+  entered_by_user_id: number | null;
+  entry_date: string | null;
+  expense_date: string | null;
+  mode: string | null;
+  note: string | null;
+  paid_on: string | null;
+  payee: string | null;
+  photo_file_id: string | null;
+  reference: string | null;
+  source: string | null;
+  staff_payment_kind: string | null;
+  status: string | null;
+}
+
+export interface FinanceExpenseBudgets {
+  category_id: number;
+  created_at: Generated<Timestamp>;
+  monthly_budget_paise: number;
+  updated_at: Generated<Timestamp>;
+  updated_by_user_id: number | null;
+}
+
+export interface FinanceExpenseCategories {
+  color: string;
+  created_at: Generated<Timestamp>;
+  group_name: string;
+  id: number;
+  is_payroll: boolean;
+  is_recoverable: boolean;
+  name: string;
+  sort_order: number;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface FinanceExpenses {
+  amount_paise: number;
+  category_id: number;
+  code: string;
+  created_at: Generated<Timestamp>;
+  deleted_at: Timestamp | null;
+  deleted_by_user_id: number | null;
+  due_on: string | null;
+  entered_by_user_id: number;
+  expense_date: string;
+  id: Generated<number>;
+  mode: string;
+  note: Generated<string>;
+  paid_on: string | null;
+  payee: string;
+  photo_file_id: string | null;
+  reference: Generated<string>;
+  status: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface FinanceUdhaarReceipts {
+  amount_paise: number;
+  business_date: string;
+  code: string;
+  created_at: Generated<Timestamp>;
+  customer_id: number;
+  id: Generated<number>;
+  ledger_entry_id: number;
+  mode: Generated<string>;
+  received_by_user_id: number;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface InventoryStockCounts {
+  cleared_mismatch: boolean;
+  counted_milli: number;
+  created_at: Generated<Timestamp>;
+  created_by_user_id: number;
+  id: Generated<number>;
+  movement_id: number | null;
+  previous_milli: number;
+  product_id: number;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface InventoryStockLevels {
+  created_at: Generated<Timestamp>;
+  mismatch: Generated<boolean>;
+  mismatch_since: Timestamp | null;
+  on_hand_milli: Generated<number>;
+  product_id: number;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface InventoryStockMovements {
+  actor_id: number;
+  actor_type: string;
+  created_at: Generated<Timestamp>;
+  delta_milli: number;
+  id: Generated<number>;
+  note: string | null;
+  product_id: number;
+  ref_id: string | null;
+  ref_type: string | null;
+  type: string;
+}
+
+export interface InventoryWastageEntries {
+  business_date: string;
+  cost_paise: number;
+  created_at: Generated<Timestamp>;
+  created_by_user_id: number;
+  id: Generated<number>;
+  movement_id: number | null;
+  product_id: number;
+  qty_milli: number;
+  reason: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface PlatformAdminSessions {
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  id: Generated<number>;
+  ip: string | null;
+  last_seen_at: Timestamp;
+  revoked_at: Timestamp | null;
+  token_hash: Buffer;
+  updated_at: Generated<Timestamp>;
+  user_agent: string | null;
+  user_id: number;
+}
+
+export interface PlatformAdminUsers {
+  active: Generated<boolean>;
+  created_at: Generated<Timestamp>;
+  employee_id: number | null;
+  failed_attempts: Generated<number>;
+  id: Generated<number>;
+  last_failed_at: Timestamp | null;
+  locked_until: Timestamp | null;
+  mobile: string;
+  name: string;
+  pin_hash: string;
+  role: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface PlatformAppEvents {
+  activity_type: string | null;
+  actor_id: number | null;
+  actor_type: string | null;
+  created_at: Generated<Timestamp>;
+  entity_id: string;
+  entity_type: string;
+  payload: Generated<Json>;
+  seq: Generated<number>;
+  source_app: string;
+  terminal_id: number | null;
+  text: string | null;
+  type: string;
+}
+
+export interface PlatformAuditLog {
+  action: string;
+  actor_id: number | null;
+  actor_type: string;
+  after: Json | null;
+  before: Json | null;
+  created_at: Generated<Timestamp>;
+  entity_id: string;
+  entity_type: string;
+  id: Generated<number>;
+  request_id: string | null;
+}
+
+export interface PlatformFiles {
+  created_at: Generated<Timestamp>;
+  created_by_user_id: number;
+  id: Generated<string>;
+  mime_type: string;
+  sha256: Buffer;
+  size_bytes: number;
+  storage_key: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface PlatformIdempotencyKeys {
+  actor_id: number;
+  created_at: Generated<Timestamp>;
+  key: string;
+  request_hash: Buffer;
+  response_body: Json | null;
+  scope: string;
+  status_code: number | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface PlatformNumberSeries {
+  created_at: Generated<Timestamp>;
+  fy_code: Generated<string>;
+  next_value: number;
+  owner_app: string;
+  pad: number;
+  series_key: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface PlatformStoreSettings {
+  created_at: Generated<Timestamp>;
+  edit_limit_paise: Generated<number>;
+  gst_mode: Generated<string>;
+  gstin: string | null;
+  id: number;
+  owner_approval_pin_hash: string;
+  owner_approver_name: Generated<string>;
+  shop_address: string;
+  shop_name: Generated<string>;
+  shop_phone: string;
+  updated_at: Generated<Timestamp>;
+  updated_by_user_id: number | null;
+  upi_id: string;
+}
+
+export interface StaffAdvances {
+  amount_paise: number;
+  code: string;
+  created_at: Generated<Timestamp>;
+  decided_by_user_id: number | null;
+  decided_on: string | null;
+  employee_id: number;
+  id: Generated<number>;
+  reason: string;
+  recovery_months: number;
+  requested_on: string;
+  staff_payment_id: number | null;
+  status: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface StaffCashiers {
+  active: Generated<boolean>;
+  code: string;
+  created_at: Generated<Timestamp>;
+  created_by_user_id: number | null;
+  credential_version: Generated<number>;
+  employee_id: number | null;
+  id: Generated<number>;
+  mobile: string | null;
+  name: string;
+  pin_hash: string;
+  role: string;
+  short_name: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface StaffEmployeeBalances {
+  advance_given_paise: number | null;
+  advance_recovered_paise: number | null;
+  balance_paise: number | null;
+  employee_id: number | null;
+}
+
+export interface StaffEmployees {
+  address: Generated<string>;
+  advance_emi_paise: Generated<number>;
+  code: string;
+  created_at: Generated<Timestamp>;
+  designation: string;
+  email: Generated<string>;
+  emergency_contact: Generated<string>;
+  id: Generated<number>;
+  id_proof_masked: Generated<string>;
+  joined_on: string;
+  leaves_this_month: Generated<number>;
+  mobile: string;
+  monthly_salary_paise: number;
+  name: string;
+  pays_cash_only: Generated<boolean>;
+  salary_account_masked: Generated<string>;
+  shift_text: Generated<string>;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+  weekly_off: Generated<string>;
+}
+
+export interface StaffPayPeriods {
+  closed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  due_on: string;
+  month: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface StaffStaffPayments {
+  advance_id: number | null;
+  amount_paise: number;
+  code: string;
+  created_at: Generated<Timestamp>;
+  created_by_user_id: number;
+  employee_id: number;
+  id: Generated<number>;
+  kind: string;
+  mode: string;
+  note: Generated<string>;
+  paid_on: string;
+  pay_month: string;
+  reference: Generated<string>;
+}
+
+export interface StaffTerminalPairingCodes {
+  code_hash: Buffer;
+  consumed_at: Timestamp | null;
+  consumed_by_device_id: number | null;
+  created_at: Generated<Timestamp>;
+  created_by_user_id: number;
+  expires_at: Timestamp;
+  id: Generated<number>;
+  terminal_id: number;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface StaffTerminals {
+  assigned_cashier_id: number | null;
+  code: string;
+  created_at: Generated<Timestamp>;
+  device_epoch: Generated<number>;
+  device_label: Generated<string>;
+  id: Generated<number>;
+  location: Generated<string>;
+  locked: Generated<boolean>;
+  name: string;
+  printer_width_mm: Generated<number>;
+  session_epoch: Generated<number>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface DB {
+  "catalog.categories": CatalogCategories;
+  "catalog.price_history": CatalogPriceHistory;
+  "catalog.products": CatalogProducts;
+  "customers.customers": CustomersCustomers;
+  "customers.udhaar_ledger": CustomersUdhaarLedger;
+  "finance.day_closes": FinanceDayCloses;
+  "finance.expense_book": FinanceExpenseBook;
+  "finance.expense_budgets": FinanceExpenseBudgets;
+  "finance.expense_categories": FinanceExpenseCategories;
+  "finance.expenses": FinanceExpenses;
+  "finance.udhaar_receipts": FinanceUdhaarReceipts;
+  "inventory.stock_counts": InventoryStockCounts;
+  "inventory.stock_levels": InventoryStockLevels;
+  "inventory.stock_movements": InventoryStockMovements;
+  "inventory.wastage_entries": InventoryWastageEntries;
+  "platform.admin_sessions": PlatformAdminSessions;
+  "platform.admin_users": PlatformAdminUsers;
+  "platform.app_events": PlatformAppEvents;
+  "platform.audit_log": PlatformAuditLog;
+  "platform.files": PlatformFiles;
+  "platform.idempotency_keys": PlatformIdempotencyKeys;
+  "platform.number_series": PlatformNumberSeries;
+  "platform.store_settings": PlatformStoreSettings;
+  "staff.advances": StaffAdvances;
+  "staff.cashiers": StaffCashiers;
+  "staff.employee_balances": StaffEmployeeBalances;
+  "staff.employees": StaffEmployees;
+  "staff.pay_periods": StaffPayPeriods;
+  "staff.staff_payments": StaffStaffPayments;
+  "staff.terminal_pairing_codes": StaffTerminalPairingCodes;
+  "staff.terminals": StaffTerminals;
+}
