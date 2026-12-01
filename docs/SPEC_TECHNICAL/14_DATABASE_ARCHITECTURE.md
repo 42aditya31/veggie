@@ -162,7 +162,7 @@ Column notation: `name type NULL? DEFAULT — rule`. "NN" = `NOT NULL`. Every ta
 | `owner_app` | text NN | `admin` \| `pos` — `VP-C`, `VP-R` are `pos` |
 | PK | (`series_key`, `fy_code`) | |
 
-Allocation: `SELECT next_value … FOR UPDATE` then `UPDATE … SET next_value = next_value + 1` **inside the business transaction** → gapless, never duplicated (§6). A missing FY row is created on first use by the series' owning app with `INSERT … ON CONFLICT DO NOTHING` (both app roles hold INSERT, restricted by RLS to their own series). The required seed also creates rows for the current and next FY as a safety net.
+Allocation: `SELECT next_value … FOR UPDATE` then `UPDATE … SET next_value = next_value + 1` **inside the business transaction** → gapless, never duplicated (§6). A missing FY row is created on first use by the series' owning app with `INSERT … ON CONFLICT DO NOTHING` (both app roles hold INSERT, restricted by RLS to their own series). The required seed also creates rows for the current and next FY as a safety net. CHECK `number_series_owner_app_chk`: `owner_app = 'pos'` exactly for `VP-C` and `VP-R`, so neither app can create a row for the other's series.
 
 #### `platform.app_events` (append-only outbox)
 | Column | Type | Rule |
@@ -198,7 +198,7 @@ Indexes: `(created_at)`, `(activity_type, seq DESC) WHERE activity_type IS NOT N
 `id` PK · `user_id` FK NN · `token_hash` bytea NN UNIQUE (HMAC-SHA256 of the cookie token keyed with `SESSION_PEPPER`) · `last_seen_at` timestamptz NN · `expires_at` timestamptz NN · `revoked_at` timestamptz NULL · `ip` inet · `user_agent` text. Index `(user_id) WHERE revoked_at IS NULL`.
 
 #### `platform.audit_log` (append-only)
-`id` PK · `actor_type` NN · `actor_id` · `action` text NN (e.g. `cashier.reset_pin`, `terminal.lock`, `settings.update`, `bill.reprint`) · `entity_type`, `entity_id` text NN · `before`, `after` jsonb (never PIN hashes) · `request_id` uuid · `created_at`. Index `(entity_type, entity_id, created_at DESC)`. Fills the [Unknown] "who changed prices/stock/payroll" gap.
+`id` PK · `actor_type` NN (`admin_user` \| `cashier` \| `system`) · `actor_id` · `action` text NN (e.g. `cashier.reset_pin`, `terminal.lock`, `settings.update`, `bill.reprint`) · `entity_type`, `entity_id` text NN · `before`, `after` jsonb (never PIN hashes) · `request_id` uuid · `created_at`. Index `(entity_type, entity_id, created_at DESC)`. Fills the [Unknown] "who changed prices/stock/payroll" gap.
 
 #### `platform.files`
 `id` uuid PK default `gen_random_uuid()` · `storage_key` text NN UNIQUE (relative path under the files volume) · `mime_type` text NN CHECK in (`image/jpeg`, `image/png`, `image/webp`) · `size_bytes` int NN ≤ 5 MB · `sha256` bytea NN · `created_by_user_id` FK NN.
@@ -231,7 +231,7 @@ Indexes: `(created_at)`, `(activity_type, seq DESC) WHERE activity_type IS NOT N
 | `price_changed_at` | timestamptz NULL | prototype `priceAt` — POS tile flash (< 2.5 s) [Confirmed] |
 | `archived_at` | timestamptz NULL | product create/archive flow [Open] OD-19 |
 | `created_by_user_id`, `updated_by_user_id` | bigint FK | |
-Indexes: `(category_id) WHERE archived_at IS NULL`; trigram index on `lower(name || ' ' || name_hi)` (`pg_trgm`) for search.
+Indexes: `(category_id) WHERE archived_at IS NULL`; trigram index on `lower(name || ' ' || name_hi)` (`pg_trgm`) for search. The `pg_trgm` extension is installed in schema `public` (no app role can use `public`; the index references the operator class by OID, so app queries still use it).
 
 Not created in v1: `onPrice`, `onMargin`, `online`, `buffer` (online store out of scope — ADR-001).
 
@@ -324,7 +324,7 @@ Advance balance is **derived**: Σ `staff_payments.amount` where kind `advance` 
 | `device_epoch` | integer NN default 0 | +1 on Admin "Unpair device" |
 
 #### `staff.terminal_pairing_codes`
-`id` PK · `terminal_id` FK NN · `code_hash` bytea NN · `expires_at` timestamptz NN (created + 15 min) · `created_by_user_id` FK NN · `consumed_at` timestamptz NULL · `consumed_by_device_id` bigint NULL. Partial unique: one unconsumed, unexpired code per terminal (enforced by service; index `(terminal_id) WHERE consumed_at IS NULL`).
+`id` PK · `terminal_id` FK NN · `code_hash` bytea NN · `expires_at` timestamptz NN (created + 15 min) · `created_by_user_id` FK NN · `consumed_at` timestamptz NULL · `consumed_by_device_id` bigint NULL. Partial unique: one unconsumed, unexpired code per terminal (enforced by service; index `(terminal_id) WHERE consumed_at IS NULL`). The FK `consumed_by_device_id → sales.terminal_devices` is added by the POS migration that creates `sales.terminal_devices` (the Admin `staff` migration runs first).
 
 ### 4.5 `finance`
 
@@ -392,7 +392,7 @@ Payroll rows in the expense book are a **view** `finance.expense_book` = expense
 Lifetime spend is **computed** from bills (not stored) — [Open] OD-27 (G9) on whether counter bills count; default yes.
 
 #### `customers.udhaar_ledger` (append-only)
-`id` PK · `customer_id` FK NN · `entry_type` text NN (`opening_balance`, `credit_bill`, `bill_edit`, `payment`) · `amount_paise` bigint NN ≠ 0 (+ increases due, − reduces) · `bill_id` bigint NULL FK `sales.bills` · `receipt_id` bigint NULL · `description` text NN (confirmed sentences e.g. "Payment received VP-P-2627-000019") · `business_date` date NN · `actor_type`, `actor_id` · `created_at`. Index `(customer_id, created_at)`.
+`id` PK · `customer_id` FK NN · `entry_type` text NN (`opening_balance`, `credit_bill`, `bill_edit`, `payment`) · `amount_paise` bigint NN ≠ 0 (+ increases due, − reduces) · `bill_id` bigint NULL FK `sales.bills` · `receipt_id` bigint NULL · `description` text NN (confirmed sentences e.g. "Payment received VP-P-2627-000019") · `business_date` date NN · `actor_type`, `actor_id` · `created_at`. Index `(customer_id, created_at)`. The FK `bill_id → sales.bills` is added by the POS migration that creates `sales.bills` (the Admin `customers` migration runs first).
 
 ### 4.7 `sales` (owned by POS Backend)
 
@@ -505,8 +505,8 @@ No business logic lives in triggers beyond these invariants — rules live in se
 
 | View | Owner | Purpose |
 |---|---|---|
-| `staff.employee_balances` | Admin | advance balance per employee — columns `employee_id, advance_given_paise, advance_recovered_paise, balance_paise` |
-| `finance.expense_book` | Admin | expenses ∪ payroll rows (Expenses page, CSV export) — columns `code, source ('manual'\|'payroll'), entry_date, expense_date, paid_on, due_on, category_id, payee, amount_paise, mode, reference, note, status, entered_by_user_id, entered_by_name, photo_file_id, employee_id, employee_code, staff_payment_kind, created_at`; manual rows exclude `deleted_at IS NOT NULL`; payroll rows = staff payments of kind salary/bonus/advance, payee "{name} · {Mon YYYY} salary\|bonus\|advance", status `paid` |
+| `staff.employee_balances` | Admin | advance balance per employee — columns `employee_id, advance_given_paise, advance_recovered_paise, balance_paise`; only employees with at least one advance or recovery payment have a row (readers `coalesce` to 0) |
+| `finance.expense_book` | Admin | expenses ∪ payroll rows (Expenses page, CSV export) — columns `code, source ('manual'\|'payroll'), entry_date, expense_date, paid_on, due_on, category_id, payee, amount_paise, mode, reference, note, status, entered_by_user_id, entered_by_name, photo_file_id, employee_id, employee_code, staff_payment_kind, created_at`; manual rows exclude `deleted_at IS NOT NULL`, `entry_date` = `paid_on` when paid else `expense_date`; payroll rows = staff payments of kind salary/bonus/advance, payee "{name} · {Mon YYYY} salary\|bonus\|advance", status `paid`, `entry_date` = `expense_date` = `paid_on`, `entered_by_*` NULL (the UI shows "Payroll"), `category_id` = the payroll category (`is_recoverable` for advances — Staff advances; otherwise Salaries & wages) |
 | `sales.bill_current_lines` | POS | current lines (`valid_to_rev IS NULL`) |
 | `sales.daily_mode_totals` | POS | per `business_date`, `terminal_id`, `mode`: sale, refund, collect, net — read by Admin dashboard/day close/reports |
 | `sales.terminal_live_status` | POS | per terminal: open session (cashier, since), device last seen, bills today, sales today, last bill at — read by Admin Live terminals |
@@ -529,6 +529,10 @@ CREATE POLICY pos_own_series ON platform.number_series
   TO vp_pos_app USING (owner_app = 'pos') WITH CHECK (owner_app = 'pos');
 CREATE POLICY admin_own_series ON platform.number_series
   TO vp_admin_app USING (true) WITH CHECK (owner_app = 'admin');
+
+-- vp_readonly keeps its SELECT (§2.2) on both tables; without a policy RLS would hide every row.
+CREATE POLICY readonly_select ON inventory.stock_movements FOR SELECT TO vp_readonly USING (true);
+CREATE POLICY readonly_select ON platform.number_series FOR SELECT TO vp_readonly USING (true);
 ```
 
 ---
@@ -561,9 +565,9 @@ All services obtain transactions via `db.transaction().execute(async (trx) => �
 | Ownership | Only the schema's owning team authors migrations for it. A migration touching two schemas needs approval from both owners. |
 | Order | Strictly by timestamp prefix. Rebasing a branch onto newer migrations requires renaming yours to a later timestamp **before** merge (CI checks monotonic order vs `main`). |
 | Safety | Expand → migrate data → contract across separate releases. No `DROP COLUMN`/`RENAME` in the same release as the code that stops using it. Index creation on large tables uses `CREATE INDEX CONCURRENTLY` (in a migration with `transaction: false`). |
-| Type generation | After migrating the dev DB, run `pnpm --filter @vp/database db:codegen` (`kysely-codegen`) → commits `packages/database/src/generated/db.ts`. CI regenerates and fails on diff. |
+| Type generation | After migrating the dev DB, run `pnpm db:codegen` (`kysely-codegen`) → commits `packages/database/src/generated/db.ts`. CI regenerates and fails on diff. `int8` is typed `number` and `date` is typed `string` (`YYYY-MM-DD`); the `pg` client parses them the same way, so a business date never shifts with the process timezone. |
 | Running | Local: `pnpm db:migrate`. Production: one-off container before app rollout ([12 §8](12_DEVELOPMENT_WORKFLOW.md#8-release-and-deployment)). `down()` is used locally only; production rollback is a forward fix. |
-| Tests | `packages/database/test/grants.test.ts` asserts the §2.3 matrix; `constraints.test.ts` covers key CHECKs and partial unique indexes. |
+| Tests | `packages/database/test/grants.int.test.ts` asserts the §2.3 matrix and the §5.3 policies; `constraints.int.test.ts` covers the named constraints of §1, key CHECKs, partial unique indexes and the §5.1 triggers (integration project: `pnpm --filter @vp/database test:integration`). |
 
 ---
 
