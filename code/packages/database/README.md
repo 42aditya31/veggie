@@ -9,6 +9,8 @@ There is one PostgreSQL 17 database, with one migration stream and one generated
 | **Public API**       | `createDb`, `checkConnection`, `Database`, `DB` (generated), `SCHEMA_NAMES`/`SCHEMA_OWNERS`. Test-only: `@vp/database/testing` (`createDummyDb`, `createUnreachableDb`) |
 | **Must not contain** | Business queries (repositories live in each backend), service logic                                                                                                     |
 
+Importing the package registers the `pg` type parsers, so `int8` arrives as a `number` and `date` as a `'YYYY-MM-DD'` string (never a JS `Date` at local midnight). `pnpm db:codegen` types them the same way (14 §7).
+
 ## Schema ownership (14 §2.1)
 
 | Schema                                                              | Writes migrations |
@@ -33,6 +35,12 @@ A migration that touches two schemas needs approval from both owners. CODEOWNERS
 | `pnpm db:reset`                           | Runs every migration down, then up again (development and test only)    |
 | `pnpm --filter @vp/database migrate:down` | Rolls back the last migration (local only)                              |
 | `pnpm db:codegen`                         | Regenerates `src/generated/db.ts`. Commit it, and never edit it by hand |
+
+## Seeds (14 §8)
+
+`pnpm --filter @vp/database seed:required` writes the rows every environment needs, as `vp_migrator`, in one transaction. It is idempotent: existing rows are left alone, so it is safe on every deploy. Today it holds the `store_settings` singleton (placeholder shop details and an approval PIN nobody knows until `create-owner`), the Admin code series (`EMP`, `SAL`, `ADV`, `EXP`, `CSH`, `POS`) and the first pay period. The 7 product categories and 10 expense categories join it once their icons and colours are taken from the design source. The demo seed comes with its data.
+
+Run it after `pnpm db:migrate`, and again after the integration tests below (they migrate down and up, which empties the tables). The admin-api API tests stop with that instruction when the seed is missing.
 
 ## Roles: provisioned once, outside migrations
 

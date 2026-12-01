@@ -1,0 +1,117 @@
+// Integration test: the required seed (04 §D.7, 14 §8), run twice on emptied tables inside a
+// transaction that is rolled back, so the database is left unchanged.
+import argon2 from 'argon2';
+import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { seedRequired } from '../seeds/required';
+import { createDb } from '../src/client';
+import type { DB } from '../src/generated/db';
+import { createMigrator } from '../src/migrator';
+
+const url = process.env.MIGRATION_DATABASE_URL;
+if (!url) throw new Error('MIGRATION_DATABASE_URL is required for integration tests');
+
+const db = createDb({ connectionString: url, applicationName: 'vp-seed-test', max: 1 });
+
+beforeAll(async () => {
+  const migrationDb = new Kysely<unknown>({
+    dialect: new PostgresDialect({ pool: new pg.Pool({ connectionString: url, max: 1 }) }),
+  });
+  const { error } = await createMigrator(migrationDb).migrateToLatest();
+  await migrationDb.destroy();
+  if (error) throw error instanceof Error ? error : new Error(JSON.stringify(error));
+});
+
+afterAll(async () => {
+  await db.destroy();
+});
+
+class Rollback extends Error {}
+
+async function rolledBack(fn: (trx: Transaction<DB>) => Promise<void>): Promise<void> {
+  try {
+    await db.transaction().execute(async (trx) => {
+      await fn(trx);
+      throw new Rollback();
+    });
+  } catch (err) {
+    if (!(err instanceof Rollback)) throw err;
+  }
+}
+
+/** The current month in India, as the first day: `YYYY-MM-01`. */
+const istMonth = (): string =>
+  `${new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 7)}-01`;
+
+describe('required seed', () => {
+  it('creates the settings singleton, the admin series and the first pay period, once', async () => {
+    await rolledBack(async (trx) => {
+      await sql`truncate platform.store_settings, staff.pay_periods cascade`.execute(trx);
+      await trx.deleteFrom('platform.number_series').where('owner_app', '=', 'admin').execute();
+
+      await seedRequired(trx);
+      await seedRequired(trx);
+
+      const settings = await trx.selectFrom('platform.store_settings').selectAll().execute();
+      expect(settings).toMatchObject([
+        {
+          id: 1,
+          shop_name: 'Veggie Point',
+          shop_phone: '',
+          shop_address: '',
+          gst_mode: 'none',
+          gstin: null,
+          upi_id: '',
+          edit_limit_paise: 50_000,
+          owner_approver_name: 'Owner',
+        },
+      ]);
+      // A real Argon2id hash with the Admin's parameters, of a secret no 4-digit PIN matches.
+      const hash = settings[0]?.owner_approval_pin_hash ?? '';
+      expect(hash).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
+      expect(await argon2.verify(hash, '1234')).toBe(false);
+
+      const series = await trx
+        .selectFrom('platform.number_series')
+        .select(['series_key', 'fy_code', 'next_value', 'pad'])
+        .where('owner_app', '=', 'admin')
+        .orderBy('series_key')
+        .execute();
+      expect(series).toEqual([
+        { series_key: 'ADV', fy_code: '', next_value: 1, pad: 3 },
+        { series_key: 'CSH', fy_code: '', next_value: 1, pad: 3 },
+        { series_key: 'EMP', fy_code: '', next_value: 1, pad: 3 },
+        { series_key: 'EXP', fy_code: '', next_value: 1, pad: 4 },
+        { series_key: 'POS', fy_code: '', next_value: 1, pad: 2 },
+        { series_key: 'SAL', fy_code: '', next_value: 1, pad: 5 },
+      ]);
+
+      const periods = await trx
+        .selectFrom('staff.pay_periods')
+        .select(['month', 'due_on'])
+        .execute();
+      const month = istMonth();
+      const [year, monthNo] = month.split('-').map(Number);
+      const nextMonth =
+        monthNo === 12
+          ? `${String((year ?? 0) + 1)}-01`
+          : `${String(year)}-${String((monthNo ?? 0) + 1).padStart(2, '0')}`;
+      expect(periods).toEqual([{ month, due_on: `${nextMonth}-05` }]);
+    });
+  });
+
+  it('leaves existing settings untouched', async () => {
+    await rolledBack(async (trx) => {
+      await seedRequired(trx);
+      await trx.updateTable('platform.store_settings').set({ shop_name: 'Green Basket' }).execute();
+      await seedRequired(trx);
+      const row = await trx
+        .selectFrom('platform.store_settings')
+        .select('shop_name')
+        .executeTakeFirstOrThrow();
+      expect(row.shop_name).toBe('Green Basket');
+    });
+  });
+});
