@@ -1,9 +1,11 @@
 import { type Database } from '@vp/database';
 import { createDummyDb } from '@vp/database/testing';
-import { createLogger, loadEnv } from '@vp/server-core';
+import { createLogger, loadEnv, type Logger } from '@vp/server-core';
 
 import { buildApp } from '@/app';
 import { EnvSchema } from '@/config/env';
+import { createContainer } from '@/container';
+import type { Clock } from '@/shared/clock';
 
 export const testEnvSource = {
   NODE_ENV: 'test',
@@ -15,8 +17,25 @@ export const testEnvSource = {
   LOG_LEVEL: 'silent',
 };
 
-/** An app wired to a database stub. Pass `db` to use a real or failing database instead. */
-export function buildTestApp(db: Database = createDummyDb()) {
+export interface TestAppOptions {
+  /** Defaults to a stub that answers every query with no rows. */
+  db?: Database;
+  clock?: Clock;
+  /** Defaults to a silent logger. */
+  logger?: Logger;
+}
+
+/** The services wired exactly as in production (createContainer), with test overrides. */
+export function createTestContainer({
+  db = createDummyDb(),
+  clock,
+  logger = createLogger({ name: 'admin-api', level: 'silent' }),
+}: TestAppOptions = {}) {
   const env = loadEnv(EnvSchema, testEnvSource);
-  return buildApp({ env, db, logger: createLogger({ name: 'admin-api', level: 'silent' }) });
+  return createContainer(env, { db, logger, ...(clock ? { clock } : {}) });
+}
+
+/** The app wired exactly as in production (createContainer + buildApp), with test overrides. */
+export function buildTestApp(options: TestAppOptions = {}) {
+  return buildApp(createTestContainer(options));
 }

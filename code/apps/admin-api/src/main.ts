@@ -1,12 +1,11 @@
-import { createDb } from '@vp/database';
-import { createLogger, EnvValidationError, initGlitchTip, loadEnv } from '@vp/server-core';
+import { EnvValidationError, initGlitchTip, loadEnv } from '@vp/server-core';
 
 import { buildApp } from './app';
 import { EnvSchema } from './config/env';
+import { createContainer } from './container';
 
 async function main(): Promise<void> {
   const env = loadEnv(EnvSchema);
-  const logger = createLogger({ name: 'admin-api', level: env.LOG_LEVEL });
   initGlitchTip({
     dsn: env.GLITCHTIP_DSN,
     release: env.RELEASE,
@@ -14,14 +13,14 @@ async function main(): Promise<void> {
     serverName: 'vp-admin-api',
   });
 
-  const db = createDb({ connectionString: env.DATABASE_URL, applicationName: 'vp-admin-api' });
-  const app = await buildApp({ env, logger, db });
+  const container = createContainer(env);
+  const app = await buildApp(container);
 
   const shutdown = (signal: NodeJS.Signals) => {
-    logger.info({ signal }, 'shutting down');
+    container.logger.info({ signal }, 'shutting down');
     void app
       .close()
-      .then(() => db.destroy())
+      .then(() => container.db.destroy())
       .finally(() => process.exit(0));
   };
   process.once('SIGINT', shutdown);

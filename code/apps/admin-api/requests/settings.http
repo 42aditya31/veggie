@@ -1,0 +1,28 @@
+### Settings (04 §C.15). Sign in first with auth.http; mutations need X-VP-Client (04 §E.4).
+# The settings row comes from the required seed: pnpm --filter @vp/database seed:required
+
+### Read settings, series and receipt header, both roles (04 #87). Note the ETag.
+GET http://localhost:4001/api/admin/v1/settings
+
+### Change settings, owner only (04 #88). If-Match = the "version" (ETag) from the GET above.
+PATCH http://localhost:4001/api/admin/v1/settings
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+If-Match: "1796025600000"
+
+{ "shopPhone": "+91 98200 12345", "upiId": "veggiepoint@okaxis" }
+
+### Switch to Regular GST: needs a GSTIN, stored or sent with it (04 #88)
+PATCH http://localhost:4001/api/admin/v1/settings
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+If-Match: "1796025600000"
+
+{ "gstMode": "regular", "gstin": "27ABCDE1234F1Z5" }
+
+### Change the owner approval PIN (04 #89): your 6-digit PIN, then a new 4-digit PIN. 204.
+PUT http://localhost:4001/api/admin/v1/settings/owner-approval-pin
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{ "currentPin": "123456", "newPin": "5678" }

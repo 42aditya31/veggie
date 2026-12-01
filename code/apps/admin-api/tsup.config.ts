@@ -5,7 +5,8 @@ import { defineConfig } from 'tsup';
 // @sentry/node), must be listed in this app's `dependencies`. tsup keeps those external and the
 // image installs them. `pnpm --filter <app> smoke` fails if one is missing.
 export default defineConfig({
-  entry: ['src/main.ts'],
+  // dist/main.js (the server) and dist/cli.js (server commands, 04 §B.1; 12 §9).
+  entry: { main: 'src/main.ts', cli: 'src/cli/index.ts' },
   format: 'esm',
   platform: 'node',
   target: 'node24',
