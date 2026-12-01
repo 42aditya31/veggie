@@ -1,0 +1,71 @@
+import { ErrorEnvelope } from '@vp/api-core';
+import { describe, expect, it } from 'vitest';
+
+import {
+  ChangeOwnerApprovalPinRequest,
+  LockedDetails,
+  LoginRequest,
+  MeResponse,
+  PERMISSIONS,
+  SettingsConflictDetails,
+  SettingsResponse,
+  UpdateSettingsRequest,
+} from '../src';
+import { authFixtures, settingsFixtures } from '../src/fixtures';
+
+// 13 §11: every fixture parses with its schema, so MSW mocks can never drift from the contract.
+describe('auth fixtures', () => {
+  it('login request parses, keeping the last 10 digits of the mobile', () => {
+    expect(LoginRequest.parse(authFixtures.loginRequest)).toEqual({
+      mobile: '9820012345',
+      pin: '123456',
+    });
+  });
+
+  it('owner and manager /auth/me responses parse', () => {
+    expect(MeResponse.parse(authFixtures.ownerMe).permissions).toEqual([...PERMISSIONS]);
+    const manager = MeResponse.parse(authFixtures.managerMe);
+    expect(manager.permissions).not.toContain('finance:view_cost_profit');
+  });
+
+  it('error examples parse as error envelopes', () => {
+    for (const body of [
+      authFixtures.validationFailed,
+      authFixtures.invalidCredentials,
+      authFixtures.locked,
+    ]) {
+      expect(ErrorEnvelope.parse(body)).toEqual(body);
+    }
+    expect(LockedDetails.parse(authFixtures.locked.error.details)).toEqual({
+      until: '2026-11-30T08:15:00.000Z',
+    });
+  });
+});
+
+describe('settings fixtures', () => {
+  it('responses and requests parse', () => {
+    expect(SettingsResponse.parse(settingsFixtures.settings)).toEqual(settingsFixtures.settings);
+    expect(SettingsResponse.parse(settingsFixtures.regularGst).gstin).toBe('27ABCDE1234F1Z5');
+    expect(UpdateSettingsRequest.parse(settingsFixtures.updateRequest)).toEqual(
+      settingsFixtures.updateRequest,
+    );
+    expect(ChangeOwnerApprovalPinRequest.parse(settingsFixtures.changeApprovalPinRequest)).toEqual(
+      settingsFixtures.changeApprovalPinRequest,
+    );
+  });
+
+  it('error examples parse as error envelopes', () => {
+    for (const body of [
+      settingsFixtures.validationFailed,
+      settingsFixtures.ifMatchMissing,
+      settingsFixtures.preconditionFailed,
+      settingsFixtures.wrongPin,
+      settingsFixtures.duplicateCashierPin,
+    ]) {
+      expect(ErrorEnvelope.parse(body)).toEqual(body);
+    }
+    expect(
+      SettingsConflictDetails.parse(settingsFixtures.preconditionFailed.error.details).current,
+    ).toEqual(settingsFixtures.settings);
+  });
+});
