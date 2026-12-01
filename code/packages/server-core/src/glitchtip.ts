@@ -2,7 +2,15 @@ import * as Sentry from '@sentry/node';
 
 /** "+91 98444 55667", "9844455667", "+919844455667" etc. are masked (02 §13). */
 const MOBILE = /(\+?91[ -]?)?[6-9]\d{4}[ -]?\d{5}/g;
-const SECRET_KEYS = new Set(['pin', 'approvalPin', 'pairingCode', 'password', 'token']);
+const SECRET_KEYS = new Set([
+  'pin',
+  'approvalPin',
+  'currentPin',
+  'newPin',
+  'pairingCode',
+  'password',
+  'token',
+]);
 
 const scrubText = (text: string): string => text.replace(MOBILE, '+91 XXXXX XXXXX');
 

@@ -10,6 +10,8 @@ export const REDACT_PATHS = [
   'res.headers["set-cookie"]',
   '*.pin',
   '*.approvalPin',
+  '*.currentPin',
+  '*.newPin',
   '*.pairingCode',
   '*.password',
   '*.token',

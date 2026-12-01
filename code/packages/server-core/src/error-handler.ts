@@ -33,16 +33,21 @@ function toAppError(err: unknown, opts: ErrorHandlingOptions): AppError | undefi
   if (mapped) return mapped;
 
   if (hasZodFastifySchemaValidationErrors(err)) {
+    // Schemas declare fields in the screen's validation order and carry the product copy, so the
+    // first issue is the message the screen shows first (04 §B.5). Each path keeps its first issue.
     const fieldErrors: Record<string, string> = {};
+    let first: string | undefined;
     for (const v of err.validation) {
       // instancePath is "/a/b" built from the Zod issue path; "" or "/" means the whole input.
       const path = v.instancePath.replace(/^\//, '').replaceAll('/', '.');
-      fieldErrors[path || '(root)'] = v.message ?? 'Invalid value';
+      const message = v.message ?? 'Invalid value';
+      fieldErrors[path || '(root)'] ??= message;
+      first ??= message;
     }
     return new AppError({
       code: 'VALIDATION_FAILED',
       statusCode: 400,
-      message: VALIDATION_MESSAGE,
+      message: first ?? VALIDATION_MESSAGE,
       details: { fieldErrors },
     });
   }
