@@ -208,7 +208,7 @@ apps/admin-api/
 ├── package.json                 # @vp/admin-api; scripts dev/build/start/test/typecheck/lint/cli
 ├── tsconfig.json                # extends @vp/tsconfig/node.json, "@/*": ["./src/*"]
 ├── tsup.config.ts               # entry src/main.ts + src/cli/index.ts; noExternal [/^@vp\//]
-├── vitest.config.ts             # projects: unit (no DB) and integration (DB)
+├── vitest.config.ts             # projects: unit (no DB) and integration (DB: *.int.test.ts, test/integration/)
 ├── .env.example
 ├── src/
 │   ├── main.ts                  # loadEnv → createContainer → buildApp → listen → startJobs; SIGTERM drain
@@ -222,6 +222,7 @@ apps/admin-api/
 │   │   ├── idempotency.ts       # @vp/server-core idempotency bound to platform.idempotency_keys
 │   │   ├── if-match.ts          # requires/parses If-Match where route config.ifMatch = true
 │   │   ├── rate-limit.ts        # @fastify/rate-limit config per route
+│   │   ├── request-log.ts       # one log line per request: route pattern, status, ms, actor, role (F.6)
 │   │   └── sse.ts               # SseHub + OutboxListener lifecycle (onReady/onClose)
 │   ├── shared/
 │   │   ├── permissions.ts       # PERMISSIONS, ROLE_PERMISSIONS, can(), assertCan()
@@ -229,7 +230,9 @@ apps/admin-api/
 │   │   ├── errors.ts            # Admin AppError subclasses + factory per code (C.0.3)
 │   │   ├── pg-error-map.ts      # SQLSTATE + constraint name → AppError
 │   │   ├── clock.ts             # Clock { now(): Date } (system / fixed for tests)
-│   │   ├── pin.ts               # generatePin, hashPin, verifyPin, assertCashierPinFree
+│   │   ├── pin.ts               # hash, verify, needsRehash, verifyDummy: the only module calling argon2 (E.6)
+│   │   ├── pin-registry.ts      # advisory lock 7101 + "is this PIN an active cashier's?" (02 §6.4, E.6)
+│   │   ├── mask.ts              # maskMobile: XXXXX + last 5 (E.11)
 │   │   ├── version.ts           # updated_at ↔ version number ↔ ETag
 │   │   ├── activity-text.ts     # every stored activity sentence (single place)
 │   │   ├── csv.ts               # RFC 4180 writer with formula-injection guard
@@ -238,27 +241,28 @@ apps/admin-api/
 │   │       ├── outbox.repository.ts         # insertEvent(trx, AppEventInput)
 │   │       ├── audit.repository.ts          # insertAudit(trx, AuditInput)
 │   │       ├── number-series.repository.ts  # allocate(trx, key, fyCode?) → code
+│   │       ├── pin-registry.repository.ts   # lock 7101, active cashier PIN hashes
 │   │       └── files.repository.ts
 │   ├── modules/
-│   │   ├── auth/            auth.routes.ts auth.service.ts auth.repository.ts auth.mapper.ts auth.test.ts
-│   │   ├── dashboard/       dashboard.routes.ts dashboard.service.ts dashboard.repository.ts dashboard.test.ts
-│   │   ├── prices/          prices.routes.ts prices.service.ts prices.repository.ts prices.mapper.ts prices.test.ts
-│   │   ├── products/        products.routes.ts products.service.ts products.repository.ts products.mapper.ts products.test.ts
-│   │   ├── stock/           stock.routes.ts stock.service.ts stock.repository.ts stock.mapper.ts stock.test.ts
-│   │   ├── customers/       customers.routes.ts customers.service.ts customers.repository.ts customers.mapper.ts customers.test.ts
-│   │   ├── invoices/        invoices.routes.ts invoices.service.ts invoices.repository.ts invoices.mapper.ts invoices.test.ts
-│   │   ├── day-close/       day-close.routes.ts day-close.service.ts day-close.repository.ts day-close.test.ts
-│   │   ├── reports/         reports.routes.ts reports.service.ts reports.repository.ts reports.test.ts
-│   │   ├── employees/       employees.routes.ts employees.service.ts employees.repository.ts employees.mapper.ts employees.test.ts
-│   │   ├── payroll/         payroll.routes.ts payroll.service.ts payroll.repository.ts payroll.mapper.ts payroll.test.ts
+│   │   ├── auth/            auth.routes.ts auth.service.ts auth.repository.ts auth.mapper.ts auth.int.test.ts
+│   │   ├── dashboard/       dashboard.routes.ts dashboard.service.ts dashboard.repository.ts dashboard.int.test.ts
+│   │   ├── prices/          prices.routes.ts prices.service.ts prices.repository.ts prices.mapper.ts prices.int.test.ts
+│   │   ├── products/        products.routes.ts products.service.ts products.repository.ts products.mapper.ts products.int.test.ts
+│   │   ├── stock/           stock.routes.ts stock.service.ts stock.repository.ts stock.mapper.ts stock.int.test.ts
+│   │   ├── customers/       customers.routes.ts customers.service.ts customers.repository.ts customers.mapper.ts customers.int.test.ts
+│   │   ├── invoices/        invoices.routes.ts invoices.service.ts invoices.repository.ts invoices.mapper.ts invoices.int.test.ts
+│   │   ├── day-close/       day-close.routes.ts day-close.service.ts day-close.repository.ts day-close.int.test.ts
+│   │   ├── reports/         reports.routes.ts reports.service.ts reports.repository.ts reports.int.test.ts
+│   │   ├── employees/       employees.routes.ts employees.service.ts employees.repository.ts employees.mapper.ts employees.int.test.ts
+│   │   ├── payroll/         payroll.routes.ts payroll.service.ts payroll.repository.ts payroll.mapper.ts payroll.int.test.ts
 │   │   ├── expenses/        expenses.routes.ts expenses.service.ts expenses.repository.ts expenses.mapper.ts
-│   │   │                    expenses.csv.ts expense-photos.routes.ts budgets.routes.ts expenses.test.ts
+│   │   │                    expenses.csv.ts expense-photos.routes.ts budgets.routes.ts expenses.int.test.ts
 │   │   ├── pos-admin/       terminals.routes.ts cashiers.routes.ts pos-admin.service.ts pos-admin.repository.ts
-│   │   │                    pos-admin.mapper.ts pos-admin.test.ts
-│   │   ├── staff/           staff.routes.ts staff.service.ts staff.repository.ts staff.test.ts
-│   │   ├── settings/        settings.routes.ts settings.service.ts settings.repository.ts settings.test.ts
-│   │   ├── activity/        activity.routes.ts activity.repository.ts activity.test.ts
-│   │   ├── events/          events.routes.ts events.test.ts
+│   │   │                    pos-admin.mapper.ts pos-admin.int.test.ts
+│   │   ├── staff/           staff.routes.ts staff.service.ts staff.repository.ts staff.int.test.ts
+│   │   ├── settings/        settings.routes.ts settings.service.ts settings.repository.ts settings.int.test.ts
+│   │   ├── activity/        activity.routes.ts activity.repository.ts activity.int.test.ts
+│   │   ├── events/          events.routes.ts events.int.test.ts
 │   │   └── health/          health.routes.ts
 │   ├── jobs/
 │   │   ├── scheduler.ts                 # runEvery(name, ms, lockKey, fn)
@@ -267,7 +271,10 @@ apps/admin-api/
 │   │   ├── session-cleanup.job.ts
 │   │   └── orphan-files.job.ts
 │   └── cli/
-│       ├── index.ts                     # dispatch: create-owner | reset-owner-pin | pairing-code (dev only)
+│       ├── index.ts                     # entry (dist/cli.js): env → container → run.ts
+│       ├── run.ts                       # dispatch: create-owner | reset-owner-pin | pairing-code (dev only)
+│       ├── prompt.ts                    # hidden PIN prompts (raw terminal) or one PIN per piped line
+│       ├── inputs.ts                    # name / mobile / PIN rules shared with the contracts
 │       ├── create-owner.ts
 │       └── reset-owner-pin.ts
 ├── test/
@@ -295,17 +302,16 @@ export async function buildApp(c: Container): Promise<FastifyInstance> {
 
   await app.register(requestIdPlugin);        // 1. echo X-Request-Id on every response   (@vp/server-core)
   await app.register(glitchTipPlugin, { dsn: c.env.GLITCHTIP_DSN, release: c.env.RELEASE }); // 2. error capture hook
-  await app.register(fastifyCookie);          // 3. cookie parsing (no signing; token is opaque)
-  await app.register(rateLimitPlugin, c);     // 4. global + per-route limits (E.8)
-  await app.register(healthRoutes, c);        //    /healthz, /readyz — no auth, no CSRF
+  await app.register(healthRoutes, c);        //    /healthz, /readyz — no auth, no CSRF, no rate limit
   await app.register(async (api) => {         // everything under /api/admin/v1
-    await api.register(csrfPlugin, c);        // 5. X-VP-Client + Origin on POST/PUT/PATCH/DELETE
-    await api.register(authPlugin, c);        // 6. session → req.actor (routes may set config.public)
-    await api.register(rbacPlugin);           // 7. config.permission check (preHandler)
+    await api.register(fastifyCookie);        // 3. cookie parsing (no signing; token is opaque)
+    await api.register(csrfPlugin, c);        // 4. X-VP-Client + Origin on POST/PUT/PATCH/DELETE
+    await api.register(authPlugin, c);        // 5. session → req.actor (onRequest)
+    await api.register(rateLimitPlugin);      // 6. default + per-route limits, keyed by user or IP (E.8)
+    await api.register(rbacPlugin);           // 7. config.permission check (preValidation)
     await api.register(ifMatchPlugin);        // 8. config.ifMatch → req.ifMatchVersion
     await api.register(idempotencyPlugin, c); // 9. config.idempotency → replay / store
-    await api.register(sseRoutes, c);         // 10. routes (all modules)
-    for (const m of c.routeModules) await api.register(m.plugin, m.options);
+    registerRoutes(api, c);                   // 10. routes: SSE + each module's register…Routes (B.3)
   }, { prefix: '/api/admin/v1' });
   app.setErrorHandler(errorHandler(c));       // 11. AppError/Zod/PG → envelope (@vp/server-core + Admin map)
   app.setNotFoundHandler(notFoundHandler);    //     404 NOT_FOUND envelope
@@ -313,7 +319,7 @@ export async function buildApp(c: Container): Promise<FastifyInstance> {
 }
 ```
 
-Order rationale: request id first so every log line and envelope has it; GlitchTip before anything that can throw; cookie before auth; rate limit before auth so login brute force is throttled before Argon2 work; CSRF before auth so cross-site posts are rejected without a DB lookup; RBAC needs the actor; If-Match and idempotency need the authenticated actor (idempotency keys are scoped by actor id).
+Order rationale: request id first so every log line and envelope has it; GlitchTip before anything that can throw; cookie before auth; CSRF before auth so cross-site posts are rejected without a DB lookup; the rate limit is a route-level `onRequest` hook, so it runs after the session lookup (it keys by user, E.8) and before RBAC, validation and the handler — refused requests count too, and login brute force is throttled before any Argon2 work; RBAC needs the actor and runs at `preValidation`, so a caller without access gets `401`/`403`, never a `400` (02 §8); If-Match and idempotency need the authenticated actor (idempotency keys are scoped by actor id). Health routes sit outside the API scope.
 
 ### B.3 Module anatomy
 
@@ -323,24 +329,30 @@ Worked example: receive udhaar payment, `POST /customers/{id}/udhaar-receipts` (
 
 ```ts
 // src/modules/customers/customers.routes.ts
-import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { receiveUdhaarPayment } from '@vp/admin-contracts';
+
+import { requireActor } from '@/shared/actor';
+import type { ApiInstance } from '@/shared/api-instance';
+import { routePath } from '@/shared/route-path';
+
 import type { CustomersService } from './customers.service';
 
-export const customersRoutes: FastifyPluginAsyncZod<{ service: CustomersService }> = async (app, { service }) => {
-  app.post('/customers/:id/udhaar-receipts', {
+export function registerCustomersRoutes(app: ApiInstance, service: CustomersService): void {
+  app.post(routePath(receiveUdhaarPayment), {           // '/customers/:id/udhaar-receipts'
     schema: {
       params: receiveUdhaarPayment.request.params,      // { id: z.coerce.number().int().positive() }
       body: receiveUdhaarPayment.request.body,          // { amountPaise: Paise.positive() }
       response: { 201: receiveUdhaarPayment.response[201] },
     },
-    config: { permission: 'customers:receive_payment', idempotency: true },
+    config: { permission: receiveUdhaarPayment.auth, idempotency: true }, // 'customers:receive_payment'
   }, async (req, reply) => {
-    const result = await service.receiveUdhaarPayment(req.actor, req.params.id, req.body.amountPaise);
+    const result = await service.receiveUdhaarPayment(requireActor(req.actor), req.params.id, req.body.amountPaise);
     return reply.code(201).header('Location', `/api/admin/v1/customers/${req.params.id}/ledger`).send(result);
   });
-};
+}
 ```
+
+A module exports a plain `register<Module>Routes(app, service)` function, called from `src/routes.ts` inside the API scope (B.2) — not a Fastify plugin: an `async` plugin that never awaits fails the `require-await` lint rule, and inside a callback plugin the `onRoute` permission assertion (E.5) becomes an uncaught exception instead of a start-up error. Method, path, schemas and `config.permission` come from the contract descriptor; `routePath()` strips `ADMIN_API_PREFIX` and turns `{id}` into `:id`.
 
 **Service** — business rules, transaction, events, audit; no HTTP knowledge.
 
@@ -409,7 +421,7 @@ export function createCustomersRepository() {
 **Test** — integration via `inject()` against real PostgreSQL 17 (F.2).
 
 ```ts
-// src/modules/customers/customers.test.ts
+// src/modules/customers/customers.int.test.ts
 describe('POST /customers/:id/udhaar-receipts', () => {
   it('caps the amount at the due (E6) and allocates VP-P', async () => {
     const { app, db } = await buildTestApp({ clock: fixedClock('2026-11-17T08:00:00Z') });
@@ -446,12 +458,12 @@ export function createContainer(env: Env) {
   const posAdmin = createPosAdminService({ db, repo: createPosAdminRepository(), series, outbox, audit, clock, pins });
   const employees = createEmployeesService({ db, repo: createEmployeesRepository(), series, outbox, audit, clock, pins, posAdmin });
   // … one line per service
-  return { env, logger, db, clock, routeModules: [/* { plugin, options: { service } } per module */], jobs: [...] };
+  return { env, logger, db, clock, customers, payroll, posAdmin, employees, /* … every service */ jobs: [...] };
 }
 export type Container = ReturnType<typeof createContainer>;
 ```
 
-Tests build the same container with a test DB URL and `fixedClock`.
+`src/routes.ts` hands each service to its module's `register…Routes` (B.3). Tests build the same container with overrides: the test database (`openTestDb`, F.2) and `fixedClock`.
 
 ### B.5 Validation
 
@@ -490,7 +502,7 @@ Tests build the same container with a test DB URL and `fixedClock`.
 | `23505` | `day_closes_business_date_key` | `409 DAY_ALREADY_CLOSED` |
 | `23505` | `admin_users_mobile_key` | `409 DUPLICATE_ADMIN_MOBILE` |
 | `23505` | `pay_periods_pkey` | `409 PAY_PERIOD_EXISTS` |
-| `23505` | `platform_idempotency_keys_pkey` | handled inside the idempotency plugin (concurrent same key → wait 200 ms and replay) |
+| `23505` | `idempotency_keys_pkey` | handled inside the idempotency plugin (concurrent same key → wait 200 ms and replay) |
 | `23514` check | `products_price_lte_mrp_chk` | `422 PRICE_ABOVE_MRP` (only reachable in a race; services pre-check) |
 | `23514` | `customers_udhaar_due_nonneg_chk` | `503 BUSY_RETRY` (race on due) |
 | `23503` FK | any | `422 VALIDATION_FAILED` with `details.fieldErrors` for the FK column if known, else `500` |
@@ -661,7 +673,7 @@ Prefix `/api/admin/v1` omitted. "Feat." = product feature id.
 |---|---|---|---|---|---|
 | **Auth & shell** |||||
 | 1 | POST | `/auth/login` | public | Sign in with mobile + PIN | F1 |
-| 2 | POST | `/auth/logout` | authenticated | Sign out (revoke session) | [Decision] 02 §6.1 |
+| 2 | POST | `/auth/logout` | public (session optional) | Sign out (revoke session) | [Decision] 02 §6.1 |
 | 3 | GET | `/auth/me` | authenticated | Current user, role, permissions | F1, F2 |
 | **Dashboard** |||||
 | 4 | GET | `/dashboard/summary` | `dashboard:view` | Stat cards, strip, quick actions, payment split, expenses by category | F6–F9 |
@@ -789,7 +801,7 @@ Prefix `/api/admin/v1` omitted. "Feat." = product feature id.
 | Events | none |
 
 #### 2. `POST /auth/logout`
-Revokes the current session (`revoked_at = now()`) and clears the cookie (`Max-Age=0`). `204`. Idempotent: an already revoked or expired session still returns `204`. Audit `auth.logout`. The design has no sign-out control [Confirmed absent]; adding it is required (02 §6.1).
+Revokes the current session (`revoked_at = now()`) and clears the cookie (`Max-Age=0`). `204`. Idempotent: an already revoked or expired session still returns `204`, so the route is `public` (an `authenticated` route would answer `401` first); CSRF header still required. Audit `auth.logout` (only when a session was revoked). The design has no sign-out control [Confirmed absent]; adding it is required (02 §6.1).
 
 #### 3. `GET /auth/me`
 `200 { user, permissions, session }` (same shape as login) — drives the sidebar footer (name + role label) and FE control hiding. `401 UNAUTHENTICATED` without a valid session. Authenticated requests slide `last_seen_at` at most once per 60 s (E.2).
@@ -1551,18 +1563,18 @@ Source: [settings.md](../admin/pages/settings.md). Editing is Owner-only (`setti
 | Headers | **If-Match** |
 | Body (optional) | `shopName: 1..60`, `shopPhone: ^[0-9 +-]{6,20}$`, `shopAddress: 1..300`, `gstMode`, `gstin: ^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$ \| null`, `upiId: ^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$`, `editLimitPaise: int 0..10_000_000` |
 | Validation [Decision] | "Enter the shop name." · "Enter a valid phone number." · "Enter the address printed on bills." · "Enter a valid GSTIN." · `gstMode = 'regular'` without a stored or supplied GSTIN → "Enter the GSTIN." (14 CHECK; the design has no GSTIN field — AB-OQ-15) · "Enter a valid UPI ID, e.g. veggiepoint@okaxis." · "Enter an amount between ₹0 and ₹1,00,000." |
-| Response 200 | settings DTO (FE toast "Bills now print as “Tax Invoice”" / "Bills now print as “Bill”" on GST change [Confirmed]) |
-| Transaction | lock singleton → version check → update (`updated_by_user_id`) → outbox → audit `settings.update` (before/after) |
-| Events | `settings.updated` · activity `null` (prototype writes none for GST [Confirmed]) · `{ fields: string[] }` — POS reads `edit_limit_paise` and `gst_mode` at the next use |
+| Response 200 | settings DTO + `ETag` (FE toast "Bills now print as “Tax Invoice”" / "Bills now print as “Bill”" on GST change [Confirmed]). Sent values equal to the stored ones are ignored; when nothing changes, nothing is written (same `version`, no event, no audit) [Decision] |
+| Transaction | lock singleton → version check → GSTIN rule → update the changed fields (`updated_by_user_id`) → outbox → audit `settings.update` (before/after of the changed fields) |
+| Events | `settings.updated` · activity `null` (prototype writes none for GST [Confirmed]) · `{ fields }` with the C.16.3 names (`editLimitPaise` → `editLimit`) — POS reads `edit_limit_paise` and `gst_mode` at the next use |
 
 #### 89. `PUT /settings/owner-approval-pin` (OD-36)
 | | |
 |---|---|
 | Body | `{ currentPin: string (the owner's 6-digit back-office PIN, re-confirmation), newPin: string }` |
-| Validation | `newPin` 4 digits → "PIN must be 4 digits." [Confirmed copy reused]; must differ from every active cashier PIN → `409 DUPLICATE_CASHIER_PIN` "Pick a different PIN. Another cashier uses it." (02 §6.4) |
-| Errors | `422 WRONG_PIN` "Wrong PIN. Try again." when `currentPin` does not verify (counts as a failed login attempt towards the owner lockout, E.3) |
+| Validation | `currentPin` 6 digits → "Enter your 6-digit PIN." (03 §C.17 [Confirmed copy]); `newPin` 4 digits → "PIN must be 4 digits." [Confirmed copy reused]; must differ from every active cashier PIN → `409 DUPLICATE_CASHIER_PIN` "Pick a different PIN. Another cashier uses it." (02 §6.4) |
+| Errors | `422 WRONG_PIN` "Wrong PIN. Try again." when `currentPin` does not verify (counts as a failed login attempt towards the owner lockout, E.3); `423 LOCKED` while the owner's sign-in is locked, also when this try locks it (as sign-in; 03 §C.17); `429 RATE_LIMITED` past 5/min (E.8) |
 | Response | `204` |
-| Transaction | advisory lock 7101 → verify current PIN (Argon2id) → uniqueness vs active cashiers → hash → update `owner_approval_pin_hash` → outbox → audit `settings.owner_pin_change` (no PIN) |
+| Transaction | Before it (Argon2 work stays out where it can, 14 §6): verify current PIN (a wrong one is recorded as a failed sign-in in its own transaction; the right one clears the count) → hash the new PIN. Then: advisory lock 7101 → uniqueness vs active cashiers (Argon2 verifies under the lock, E.6) → lock store_settings → update `owner_approval_pin_hash` → outbox → audit `settings.owner_pin_change` (no PIN) |
 | Events | `settings.updated` · `null` · `{ fields: ['ownerApprovalPin'] }` — POS verifies approvals against the new hash immediately |
 
 UPI test QR: the FE renders `upi://pay?pa={upiId}&pn={shopName}&am=1.00&cu=INR` (OD-15) — no endpoint.
@@ -1759,7 +1771,7 @@ Global order from 14 §6 (**number_series → bills → stock_levels (ascending 
 |---|---|
 | **required** (all environments, idempotent) | 7 categories with icons and sort order [Confirmed]; 10 expense categories with group, colour, `is_payroll`, `is_recoverable` and default budgets (Mandi & suppliers ₹90,000; Salaries & wages ₹86,000; Staff advances none; Rent ₹35,000; Electricity & water ₹7,000; Transport & fuel ₹5,000; Packaging & bags ₹2,500; Repairs & maintenance ₹3,000; Phone & internet ₹1,500; Tea, snacks & misc ₹1,500 [Confirmed]) in paise; number-series rows `EMP` (pad 3), `SAL` (5), `ADV` (3), `EXP` (4), `CSH` (3), `POS` (2) with `next_value 1`, `owner_app 'admin'`; `store_settings` row (`shop_name 'Veggie Point'`, empty phone/address/UPI, `gst_mode 'none'`, `edit_limit_paise 50000`, `owner_approval_pin_hash` = Argon2id of 32 random bytes — unusable until `create-owner`; `owner_approver_name 'Owner'`); the current month as the first pay period (due the 5th of next month) |
 | **demo** (dev, CI E2E, staging; refuses when `NODE_ENV=production`) | prototype sample data (14 §8) incl. demo admin users: Owner "Anil Shah" `9820012345` PIN `123456`, Manager "Sunita Rao" `9820022331` PIN `654321`; owner approval PIN `1234` [Confirmed sample]; cashiers CSH-001…004 with PINs 1111/2222/3333/4444 [Confirmed sample]; all hashed |
-| **bootstrap** | CLI `create-owner --name … --mobile …` reads the owner PIN and the owner approval PIN from stdin (no echo, asked twice), refuses if an active owner exists, writes both hashes and an audit row; `reset-owner-pin --mobile …` sets a new PIN and revokes the owner's sessions |
+| **bootstrap** | CLI `create-owner --name … --mobile …` reads the owner PIN and the owner approval PIN from stdin (no echo, asked twice), refuses if an active owner exists, writes both hashes and an audit row; `reset-owner-pin --mobile …` sets a new PIN and revokes the owner's sessions. As built [Decision]: name and mobile follow #84's rules and copy, checked before any PIN is asked; the approval PIN must differ from every active cashier PIN (E.6, under lock 7101); create-owner also sets `owner_approver_name` (E.6); `reset-owner-pin` without `--mobile` resets the one active owner (02 §6.1, 12 §9) and, like #85, clears `failed_attempts` and `locked_until`; audit `admin_user.create` / `admin_user.reset_pin` with `actor_type 'system'`; no outbox event (as #84). Piped input gives one PIN per line. |
 | **import** | OD-28 — not specified until the format is known |
 
 ### D.8 Query performance notes
@@ -1821,8 +1833,8 @@ Same-origin `SameSite=Strict` cookie **plus** on every `POST/PUT/PATCH/DELETE`: 
 
 ### E.5 RBAC middleware and field-level omission
 
-- Every route declares `config.permission` (a key of 02 §7.1, `authenticated` or `public`). The `rbac` preHandler throws `401` without an actor and `403 FORBIDDEN` when `!actor.permissions.has(permission)`. A route without `config.permission` fails app start (`onRoute` hook asserts) — no route can be accidentally public.
-- `req.actor = { userId, name, role, permissions: ReadonlySet<Permission>, sessionId }`, built from `ROLE_PERMISSIONS[role]` (C.0.2) at session lookup; role changes take effect on the next request.
+- Every route declares `config.permission` (a key of 02 §7.1, `authenticated` or `public`). The `rbac` hook runs at `preValidation` (after the session lookup, before Zod validation — 02 §8) and throws `401` without an actor and `403 FORBIDDEN` when `!actor.permissions.has(permission)`. A route without `config.permission` fails app start (`onRoute` hook asserts) — no route can be accidentally public.
+- `req.actor = { userId, name, role, permissions: ReadonlySet<Permission>, sessionId, requestId }`, built from `ROLE_PERMISSIONS[role]` (C.0.2) at session lookup; role changes take effect on the next request.
 - Services re-check permission where it depends on input (#46 by `kind`, #17 by field) with `assertCan(actor, key)`.
 - **Field omission**: only in `*.mapper.ts`, keyed on `can(actor, 'finance:view_cost_profit')`; response schemas strip unknown keys as a second guard. Omitted for the Manager: product `costPaise`, `marginPct`, `earnPerUnitPaise`; preview `oldCostPaise`/`newCostPaise`; stock and dashboard `stockValueAtCostPaise`; dashboard `estGrossProfit`, `salaryStillToPayPaise`, the `salary_still_to_pay` attention row; every employee amount (salary, payroll totals, paid/left/due/gross/recovery, salary paid this year, advance balance/EMI on the Employees endpoints, payment amounts, salary account); advance-options `monthlySalaryPaise`; the amount inside `ADVANCE_EXCEEDS_SALARY` messages.
 - The "Viewing as" preview never reaches the server (02 §7.1).
@@ -1845,7 +1857,7 @@ Zod at the edge for every parameter (B.5), `bodyLimit` 64 KB, multipart only on 
 
 ### E.8 Rate limiting
 
-`@fastify/rate-limit`, in-memory store (single instance), key = user id when authenticated else client IP (`trustProxy`).
+`@fastify/rate-limit`, in-memory store (single instance), key = user id when authenticated else client IP (`trustProxy`). Registered in the API scope as a route-level `onRequest` hook (B.2): after the session lookup, before RBAC, validation and the handler, so refused requests count too. `/healthz` and `/readyz` are not limited.
 
 | Scope | Limit |
 |---|---|
