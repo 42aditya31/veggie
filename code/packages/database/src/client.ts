@@ -17,6 +17,13 @@ const parseInt8 = (value: string): number => {
 };
 pg.types.setTypeParser(pg.types.builtins.INT8, parseInt8);
 
+/**
+ * Business dates (`date` columns) travel as `YYYY-MM-DD` text (13 §3, ADR-013). pg's default
+ * parser builds a JS Date at local midnight, which shifts the day in any non-UTC process
+ * (2026-11-30 in IST becomes 2026-11-29T18:30Z). Keep the text as stored.
+ */
+pg.types.setTypeParser(pg.types.builtins.DATE, (value: string) => value);
+
 export interface CreateDbOptions {
   /** Role-specific URL: vp_admin_app for admin-api, vp_pos_app for pos-api (14 §2.2). */
   connectionString: string;
