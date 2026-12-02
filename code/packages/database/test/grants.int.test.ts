@@ -56,6 +56,7 @@ const MATRIX: Record<string, Expected> = {
   'platform.audit_log': { admin: [S, I], pos: [I], readonly: true },
   'platform.files': { admin: [S, I, U, D], pos: [], readonly: true },
   'platform.idempotency_keys': { admin: [S, I, U, D], pos: [], readonly: true },
+  'platform.applied_migrations': { admin: [S], pos: [], readonly: true },
 
   'catalog.categories': { admin: [S, I, U], pos: [S], readonly: true },
   'catalog.products': { admin: [S, I, U], pos: [S], readonly: true },

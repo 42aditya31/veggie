@@ -283,6 +283,10 @@ export interface PlatformAppEvents {
   type: string;
 }
 
+export interface PlatformAppliedMigrations {
+  name: string | null;
+}
+
 export interface PlatformAuditLog {
   action: string;
   actor_id: number | null;
@@ -476,6 +480,7 @@ export interface DB {
   "platform.admin_sessions": PlatformAdminSessions;
   "platform.admin_users": PlatformAdminUsers;
   "platform.app_events": PlatformAppEvents;
+  "platform.applied_migrations": PlatformAppliedMigrations;
   "platform.audit_log": PlatformAuditLog;
   "platform.files": PlatformFiles;
   "platform.idempotency_keys": PlatformIdempotencyKeys;
