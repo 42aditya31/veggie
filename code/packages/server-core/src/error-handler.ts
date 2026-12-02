@@ -7,10 +7,10 @@ import { captureError } from './glitchtip';
 
 export interface ErrorHandlingOptions {
   /**
-   * App-specific translation (e.g. SQLSTATE + constraint name → AppError, 04 §D / 06 §B.6).
-   * Return undefined to fall through to the generic handling.
+   * App-specific translation (e.g. SQLSTATE + constraint name → AppError, 04 §B.6 / 06 §B.6);
+   * the request lets the copy depend on the route. Return undefined for the generic handling.
    */
-  mapError?: (err: unknown) => AppError | undefined;
+  mapError?: (err: unknown, req: FastifyRequest) => AppError | undefined;
 }
 
 const VALIDATION_MESSAGE = 'Some fields are not valid.';
@@ -27,9 +27,13 @@ function send(reply: FastifyReply, req: FastifyRequest, err: AppError): FastifyR
   return reply.status(err.statusCode).send(body);
 }
 
-function toAppError(err: unknown, opts: ErrorHandlingOptions): AppError | undefined {
+function toAppError(
+  err: unknown,
+  req: FastifyRequest,
+  opts: ErrorHandlingOptions,
+): AppError | undefined {
   if (err instanceof AppError) return err;
-  const mapped = opts.mapError?.(err);
+  const mapped = opts.mapError?.(err, req);
   if (mapped) return mapped;
 
   if (hasZodFastifySchemaValidationErrors(err)) {
@@ -63,14 +67,19 @@ function toAppError(err: unknown, opts: ErrorHandlingOptions): AppError | undefi
 /**
  * Installs the error envelope (02 §8.2) for the whole instance. Call it right after creating the
  * Fastify instance, before registering any plugin, so every encapsulated context inherits it.
- * 4xx errors are logged at info without a stack. 5xx errors are logged at error and sent to
+ * 4xx errors are logged at info without a stack. A deliberate 503 (`BUSY_RETRY`: someone else
+ * is saving) is logged at warn (04 §F.6). Other 5xx errors are logged at error and sent to
  * GlitchTip with the requestId.
  */
 export function registerErrorHandling(app: FastifyInstance, opts: ErrorHandlingOptions = {}): void {
   app.setErrorHandler((err: unknown, req, reply) => {
-    const appErr = toAppError(err, opts);
+    const appErr = toAppError(err, req, opts);
     if (appErr && appErr.statusCode < 500) {
       req.log.info({ code: appErr.code, statusCode: appErr.statusCode }, 'request rejected');
+      return send(reply, req, appErr);
+    }
+    if (appErr?.statusCode === 503) {
+      req.log.warn({ code: appErr.code }, 'request refused while busy');
       return send(reply, req, appErr);
     }
     req.log.error({ err }, 'unexpected error');

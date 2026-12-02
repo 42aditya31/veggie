@@ -1,4 +1,6 @@
-import Fastify, { type FastifyInstance } from 'fastify';
+import { Writable } from 'node:stream';
+
+import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import {
   serializerCompiler,
   validatorCompiler,
@@ -232,5 +234,39 @@ describe('log redaction', () => {
     );
     log.info({ body: { pin: '1111', approvalPin: '2222', currentPin: '482913', newPin: '4321' } });
     expect(lines.join('')).not.toMatch(/1111|2222|482913|4321/);
+  });
+});
+
+describe('error mapping hook and busy answers (04 §B.6, §F.6)', () => {
+  it('passes the request to mapError and logs a deliberate 503 at warn', async () => {
+    const lines: string[] = [];
+    const sink = new Writable({
+      write(chunk: Buffer, _encoding, done) {
+        lines.push(chunk.toString());
+        done();
+      },
+    });
+    const logger: FastifyBaseLogger = pino({ level: 'info' }, sink);
+    const app = Fastify({ loggerInstance: logger });
+    registerErrorHandling(app, {
+      mapError: (err, req) =>
+        err instanceof Error && err.message === 'deadlock'
+          ? appError('BUSY_RETRY', `Busy on ${req.method}`)
+          : undefined,
+    });
+    app.get('/busy', () => {
+      throw new Error('deadlock');
+    });
+
+    const res = await app.inject('/busy');
+    await app.close();
+
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toMatchObject({ error: { code: 'BUSY_RETRY', message: 'Busy on GET' } });
+    const levels = lines.map(
+      (line) => z.object({ level: z.number() }).parse(JSON.parse(line)).level,
+    );
+    expect(levels).toContain(40);
+    expect(levels).not.toContain(50);
   });
 });

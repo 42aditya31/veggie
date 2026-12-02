@@ -75,9 +75,17 @@ export function initGlitchTip({
   return true;
 }
 
-/** Reports an unexpected (5xx) error. It is a no-op when GlitchTip is not initialised. */
-export function captureError(err: unknown, context: { requestId: string; route?: string }): void {
-  Sentry.captureException(err, {
-    tags: { requestId: context.requestId, ...(context.route ? { route: context.route } : {}) },
-  });
+/**
+ * Reports an unexpected error: a 5xx with its request, or a failed background job by name.
+ * It is a no-op when GlitchTip is not initialised.
+ */
+export function captureError(
+  err: unknown,
+  context: { requestId: string; route?: string } | { job: string },
+): void {
+  const tags =
+    'job' in context
+      ? { job: context.job }
+      : { requestId: context.requestId, ...(context.route ? { route: context.route } : {}) };
+  Sentry.captureException(err, { tags });
 }
