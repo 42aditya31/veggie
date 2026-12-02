@@ -3,15 +3,20 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ChangeOwnerApprovalPinRequest,
+  CreateManagerRequest,
+  CreateManagerResponse,
+  DeactivateManagerResponse,
   LockedDetails,
   LoginRequest,
   MeResponse,
   PERMISSIONS,
+  PermissionMatrixResponse,
+  ResetManagerPinResponse,
   SettingsConflictDetails,
   SettingsResponse,
   UpdateSettingsRequest,
 } from '../src';
-import { authFixtures, settingsFixtures } from '../src/fixtures';
+import { authFixtures, settingsFixtures, staffFixtures } from '../src/fixtures';
 
 // 13 §11: every fixture parses with its schema, so MSW mocks can never drift from the contract.
 describe('auth fixtures', () => {
@@ -67,5 +72,37 @@ describe('settings fixtures', () => {
     expect(
       SettingsConflictDetails.parse(settingsFixtures.preconditionFailed.error.details).current,
     ).toEqual(settingsFixtures.settings);
+  });
+});
+
+describe('staff fixtures', () => {
+  it('responses and requests parse', () => {
+    const matrix = PermissionMatrixResponse.parse(staffFixtures.permissionMatrix);
+    expect(matrix.permissions.map((p) => p.key)).toEqual([...PERMISSIONS]);
+    expect(matrix.permissions.filter((p) => p.manager)).toHaveLength(17);
+    expect(CreateManagerRequest.parse(staffFixtures.createManagerRequest)).toEqual(
+      staffFixtures.createManagerRequest,
+    );
+    expect(CreateManagerResponse.parse(staffFixtures.createManagerResponse).user.role).toBe(
+      'manager',
+    );
+    expect(ResetManagerPinResponse.parse(staffFixtures.resetManagerPinResponse).pin).toMatch(
+      /^\d{6}$/,
+    );
+    expect(DeactivateManagerResponse.parse(staffFixtures.deactivateManagerResponse).active).toBe(
+      false,
+    );
+  });
+
+  it('error examples parse as error envelopes', () => {
+    for (const body of [
+      staffFixtures.duplicateAdminMobile,
+      staffFixtures.employeeInactive,
+      staffFixtures.employeeAlreadyHasLogin,
+      staffFixtures.ownerPinResetRefused,
+      staffFixtures.cannotDeactivateOwner,
+    ]) {
+      expect(ErrorEnvelope.parse(body)).toEqual(body);
+    }
   });
 });

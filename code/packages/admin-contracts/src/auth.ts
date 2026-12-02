@@ -10,15 +10,20 @@ const MOBILE_MESSAGE = 'Enter a 10-digit mobile number.';
 const PIN_MESSAGE = 'Enter your 6-digit PIN.';
 
 /**
+ * A mobile number typed into a form: spaces or "+91" allowed, reduced to its last 10 digits,
+ * then it must be a valid Indian mobile ("Enter a 10-digit mobile number.").
+ */
+export const MobileNumberInput = z
+  .string({ error: MOBILE_MESSAGE })
+  .transform(normaliseMobile)
+  .pipe(z.string().regex(MOBILE_NUMBER_PATTERN, MOBILE_MESSAGE));
+
+/**
  * Sign-in form. Fields are declared in the screen's validation order, so the first issue is the
- * message the screen shows first (04 §B.5). The mobile may be typed with spaces or "+91"; it is
- * reduced to its last 10 digits before the check. PINs are 6 digits (OD-03).
+ * message the screen shows first (04 §B.5). PINs are 6 digits (OD-03).
  */
 export const LoginRequest = z.object({
-  mobile: z
-    .string({ error: MOBILE_MESSAGE })
-    .transform(normaliseMobile)
-    .pipe(z.string().regex(MOBILE_NUMBER_PATTERN, MOBILE_MESSAGE)),
+  mobile: MobileNumberInput,
   pin: z.string({ error: PIN_MESSAGE }).regex(/^\d{6}$/, PIN_MESSAGE),
 });
 export type LoginRequest = z.infer<typeof LoginRequest>;

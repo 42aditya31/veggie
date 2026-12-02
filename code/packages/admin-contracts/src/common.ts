@@ -67,12 +67,16 @@ const hasControlCharacter = (value: string): boolean => {
 
 /**
  * Free text typed into a form (04 §B.5): trimmed, `min`–`max` characters after trimming, no
- * control characters. Every failure carries the field's one product message.
+ * control characters. Every failure carries the field's product message, except an over-long
+ * value when `tooLong` is given.
  */
-export const freeText = (min: number, max: number, message: string) =>
+export const freeText = (min: number, max: number, message: string, tooLong = message) =>
   z
     .string({ error: message })
     .trim()
     .min(min, message)
-    .max(max, message)
+    .max(max, tooLong)
     .refine((value) => !hasControlCharacter(value), message);
+
+/** [Decision] copy for a typed value over its length limit (04 §B.5 limits). */
+export const tooLongMessage = (max: number): string => `Use at most ${String(max)} characters.`;
