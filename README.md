@@ -198,7 +198,7 @@ Database-only tasks are `pnpm --filter @vp/database migrate:make <schema>_<descr
 | You are | Start with |
 |---|---|
 | Everyone | [SPEC_TECHNICAL/README](docs/SPEC_TECHNICAL/README.md) → [01 overview](docs/SPEC_TECHNICAL/01_PROJECT_OVERVIEW.md) → [02 architecture](docs/SPEC_TECHNICAL/02_SYSTEM_ARCHITECTURE.md) → [12 workflow](docs/SPEC_TECHNICAL/12_DEVELOPMENT_WORKFLOW.md) |
-| Admin Frontend | [03](docs/SPEC_TECHNICAL/03_ADMIN_FRONTEND_SPEC.md), [11](docs/SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md) |
+| Admin Frontend | [03](docs/SPEC_TECHNICAL/03_ADMIN_FRONTEND_SPEC.md), [11](docs/SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md), [what the Admin backend has built](code/apps/admin-api/README.md) |
 | Admin Backend | [04](docs/SPEC_TECHNICAL/04_ADMIN_BACKEND_SPEC.md), [13](docs/SPEC_TECHNICAL/13_API_CONTRACT_STRATEGY.md), [14](docs/SPEC_TECHNICAL/14_DATABASE_ARCHITECTURE.md) |
 | POS Frontend | [05](docs/SPEC_TECHNICAL/05_POS_FRONTEND_SPEC.md), [11](docs/SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md) |
 | POS Backend | [06](docs/SPEC_TECHNICAL/06_POS_BACKEND_SPEC.md), [13](docs/SPEC_TECHNICAL/13_API_CONTRACT_STRATEGY.md), [14](docs/SPEC_TECHNICAL/14_DATABASE_ARCHITECTURE.md) |

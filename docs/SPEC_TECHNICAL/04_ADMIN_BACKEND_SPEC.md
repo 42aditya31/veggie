@@ -223,7 +223,7 @@ apps/admin-api/
 │   │   ├── if-match.ts          # requires/parses If-Match where route config.ifMatch = true
 │   │   ├── rate-limit.ts        # @fastify/rate-limit config per route
 │   │   ├── request-log.ts       # one log line per request: route pattern, status, ms, actor, role (F.6)
-│   │   └── sse.ts               # SseHub + OutboxListener lifecycle (onReady/onClose)
+│   │   └── sse.ts               # SseHub + OutboxListener lifecycle (onReady/preClose)
 │   ├── shared/
 │   │   ├── permissions.ts       # PERMISSIONS, ROLE_PERMISSIONS, can(), assertCan()
 │   │   ├── actor.ts             # AdminActor type
@@ -517,7 +517,7 @@ export type Container = ReturnType<typeof createContainer>;
 
 5xx never expose SQL, table names or stack traces (02 §8.2).
 
-**As built** [Decision]: `registerErrorHandling(app, { mapError })` passes the request, so the employee-mobile copy follows the form (POST add, PATCH edit). A broken foreign key answers **400** `VALIDATION_FAILED` (as the `ValidationError` row and the C.0.3 registry say; the 422 in the table above is read as a slip) with "Refresh and try again." on the field the constraint name `<table>_<column>_fkey` gives, else 500. `products_price_lte_mrp_chk` is mapped when products land: its copy needs the product's MRP. Services check for a taken value first; when two requests race for it, the map gives the loser the same message, so services do not catch unique violations themselves. Every service transaction goes through `shared/transaction.ts` `inTransaction`, which retries a deadlock once; a 503 `BUSY_RETRY` is logged at warn and not sent to GlitchTip (F.6).
+**As built** [Decision]: `registerErrorHandling(app, { mapError })` passes the request, so the employee-mobile copy follows the form (POST add, PATCH edit). A broken foreign key answers **400** `VALIDATION_FAILED` (as the `ValidationError` row and the C.0.3 registry say; the 422 in the table above is read as a slip) with "Refresh and try again." on the field the constraint name `<table>_<column>_fkey` gives, else 500. `products_price_lte_mrp_chk` answers `PRICE_ABOVE_MRP` "Price goes above the MRP. Lower the margin." (the database error does not name the MRP; services check first under the row lock). Services check for a taken value first; when two requests race for it, the map gives the loser the same message, so services do not catch unique violations themselves. Every service transaction goes through `shared/transaction.ts` `inTransaction`, which retries a deadlock once; a 503 `BUSY_RETRY` is logged at warn and not sent to GlitchTip (F.6).
 
 ### B.7 Configuration and environment
 
@@ -552,7 +552,7 @@ In-process scheduler (`jobs/scheduler.ts`): `setInterval` per job, each run wrap
 
 No job changes business data (no automatic pay-period rollover — OD-25; no automatic day close).
 
-**As built** [Decision]: all four jobs run: the migrations already grant the DELETEs of Z-1, Z-2 and Z-3. Cutoffs come from the app clock. `event-retention` acts once per business day, on the first hourly run after 03:00 IST (the business date three hours earlier is today's); hours it skips log nothing. `orphan-files` deletes the row first, and only while no expense uses it, then the file, so a photo attached at that moment is never lost. `main.ts` starts the scheduler after `listen` and on shutdown stops it first, waiting for runs in progress.
+**As built** [Decision]: all four jobs run: the migrations already grant the DELETEs of Z-1, Z-2 and Z-3. Cutoffs come from the app clock. `event-retention` acts once per business day, on the first hourly run after 03:00 IST (the business date three hours earlier is today's); hours it skips log nothing. `orphan-files` deletes the row first, and only while no expense uses it, then the file, so a photo attached at that moment is never lost. `main.ts` starts the scheduler after `listen`; on shutdown it stops together with the requests, waiting for runs in progress (G).
 
 ### B.9 SSE stream
 
@@ -1820,6 +1820,8 @@ Global order from 14 §6 (**number_series → bills → stock_levels (ascending 
 | **demo** (dev, CI E2E, staging; refuses when `NODE_ENV=production`) | prototype sample data (14 §8) incl. demo admin users: Owner "Anil Shah" `9820012345` PIN `123456`, Manager "Sunita Rao" `9820022331` PIN `654321`; owner approval PIN `1234` [Confirmed sample]; cashiers CSH-001…004 with PINs 1111/2222/3333/4444 [Confirmed sample]; all hashed |
 | **bootstrap** | CLI `create-owner --name … --mobile …` reads the owner PIN and the owner approval PIN from stdin (no echo, asked twice), refuses if an active owner exists, writes both hashes and an audit row; `reset-owner-pin --mobile …` sets a new PIN and revokes the owner's sessions. As built [Decision]: name and mobile follow #84's rules and copy, checked before any PIN is asked; the approval PIN must differ from every active cashier PIN (E.6, under lock 7101); create-owner also sets `owner_approver_name` (E.6); `reset-owner-pin` without `--mobile` resets the one active owner (02 §6.1, 12 §9) and, like #85, clears `failed_attempts` and `locked_until`; audit `admin_user.create` / `admin_user.reset_pin` with `actor_type 'system'`; no outbox event (as #84). Piped input gives one PIN per line. |
 | **import** | OD-28 — not specified until the format is known |
+
+**As built** [Decision]: the categories' names, order, groups, flags and budgets are the design's. **Temporary, until `ui-refrence/vp-store-v2.js` (S5–6, S143–154) is at hand:** the 7 icons (names from the design's icon list; the FE falls back to `packet`) and the 10 colours (from the design's palette). They are in `seeds/required/categories.ts`. No app can edit a category, so the seed renews an existing row's icon or colour; budgets and everything else are left alone. `test/integration/fresh-install.test.ts` checks that the owner of a new shop can add a product and an expense and pay a salary.
 
 ### D.8 Query performance notes
 

@@ -4,6 +4,7 @@
 - `docs/`: product docs (`admin/`, `pos/`, `admin-pos-integration.md`) and `SPEC_TECHNICAL/` (how it is built).
 - `code/`: the pnpm workspace. Code paths in the specs (`apps/…`, `packages/…`) are relative to `code/`. Run every command from `code/`.
 - Apps: `code/apps/admin-web` (spec 03), `admin-api` (04), `pos-web` (05), `pos-api` (06). Each app has its own `CLAUDE.md`.
+- Admin Frontend work: first read `code/apps/admin-api/README.md`. It says which Admin endpoints and screens are ready, how to call the backend, and what the Manager must not see.
 
 ## Authority
 - Technical specs: docs/SPEC_TECHNICAL/. Your assigned app spec is the primary implementation authority:
