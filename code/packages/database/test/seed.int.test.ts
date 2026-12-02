@@ -102,6 +102,62 @@ describe('required seed', () => {
     });
   });
 
+  it('adds the categories and budgets once, and renews only an icon or a colour', async () => {
+    await rolledBack(async (trx) => {
+      await sql`truncate catalog.categories, finance.expense_categories cascade`.execute(trx);
+
+      await seedRequired(trx);
+      const categories = await trx
+        .selectFrom('catalog.categories')
+        .select(['id', 'name', 'icon', 'sort_order'])
+        .orderBy('id')
+        .execute();
+      const expenseCategories = await trx
+        .selectFrom('finance.expense_categories')
+        .select(['id', 'name', 'color'])
+        .orderBy('id')
+        .execute();
+      expect(categories).toHaveLength(7);
+      expect(categories[0]).toEqual({ id: 1, name: 'Vegetables', icon: 'tomato', sort_order: 1 });
+      expect(expenseCategories).toHaveLength(10);
+
+      // What people may have changed, or an older seed left behind.
+      await trx
+        .updateTable('catalog.categories')
+        .set({ icon: 'old', sort_order: 9 })
+        .where('id', '=', 1)
+        .execute();
+      await trx.updateTable('finance.expense_categories').set({ color: 'old' }).execute();
+      await trx
+        .updateTable('finance.expense_budgets')
+        .set({ monthly_budget_paise: 1 })
+        .where('category_id', '=', 4)
+        .execute();
+      await seedRequired(trx);
+
+      expect(
+        await trx
+          .selectFrom('catalog.categories')
+          .select(['icon', 'sort_order'])
+          .where('id', '=', 1)
+          .executeTakeFirst(),
+      ).toEqual({ icon: 'tomato', sort_order: 9 });
+      expect(
+        await trx
+          .selectFrom('finance.expense_categories')
+          .select(['id', 'name', 'color'])
+          .orderBy('id')
+          .execute(),
+      ).toEqual(expenseCategories);
+      const budgets = await trx
+        .selectFrom('finance.expense_budgets')
+        .select(['category_id', 'monthly_budget_paise'])
+        .execute();
+      expect(budgets).toHaveLength(9); // none for staff advances
+      expect(budgets).toContainEqual({ category_id: 4, monthly_budget_paise: 1 });
+    });
+  });
+
   it('leaves existing settings untouched', async () => {
     await rolledBack(async (trx) => {
       await seedRequired(trx);

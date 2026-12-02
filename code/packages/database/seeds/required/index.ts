@@ -4,17 +4,18 @@ import argon2 from 'argon2';
 import { sql } from 'kysely';
 
 import type { Database } from '../../src/client';
+import { seedCategories } from './categories';
 
 /**
  * The required seed (04 §D.7, 14 §8): rows every environment needs before the apps can start.
- * Idempotent, so it is safe to run on every deploy: rows that exist are left as they are.
- * The 7 product categories and the 10 expense categories join this seed when their icons and
- * colours are taken from the design source.
+ * Idempotent, so it is safe to run on every deploy: rows that exist are left as they are, but for
+ * the icon or colour of a category (./categories).
  */
 export async function seedRequired(db: Database): Promise<void> {
   await seedStoreSettings(db);
   await seedAdminNumberSeries(db);
   await seedFirstPayPeriod(db);
+  await seedCategories(db);
 }
 
 /** The Admin's Argon2id parameters (04 §E.6), which the POS also verifies against (06 K4). */

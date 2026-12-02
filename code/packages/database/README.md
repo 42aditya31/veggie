@@ -39,7 +39,7 @@ A migration that touches two schemas needs approval from both owners. CODEOWNERS
 
 ## Seeds (14 §8)
 
-`pnpm --filter @vp/database seed:required` writes the rows every environment needs, as `vp_migrator`, in one transaction. It is idempotent: existing rows are left alone, so it is safe on every deploy. Today it holds the `store_settings` singleton (placeholder shop details and an approval PIN nobody knows until `create-owner`), the Admin code series (`EMP`, `SAL`, `ADV`, `EXP`, `CSH`, `POS`) and the first pay period. The 7 product categories and 10 expense categories join it once their icons and colours are taken from the design source. The demo seed comes with its data.
+`pnpm --filter @vp/database seed:required` writes the rows every environment needs, as `vp_migrator`, in one transaction. It is idempotent and safe on every deploy: existing rows are left alone, except a category's icon or colour. Today it holds the `store_settings` singleton (placeholder shop details and an approval PIN nobody knows until `create-owner`), the Admin code series (`EMP`, `SAL`, `ADV`, `EXP`, `CSH`, `POS`), the first pay period, and the 7 product categories and 10 expense categories with their default budgets. The categories' icons and colours are temporary (`seeds/required/categories.ts`) until they are taken from the design source; the next run then updates them. The demo seed comes with its data.
 
 Run it after `pnpm db:migrate`, and again after the integration tests below (they migrate down and up, which empties the tables). The admin-api API tests stop with that instruction when the seed is missing.
 
