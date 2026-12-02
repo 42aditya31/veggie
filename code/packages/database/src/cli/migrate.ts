@@ -62,6 +62,7 @@ export async function down(db: Kysely<unknown>): Promise<void> {
 `;
   await writeFile(path.join(MIGRATIONS_DIR, file), body, { flag: 'wx' });
   console.log(`Created migrations/${file}`);
+  console.log('Set LATEST_MIGRATION in src/migration-state.ts to its name.');
 }
 
 async function main(): Promise<void> {

@@ -31,6 +31,10 @@ export interface CreateDbOptions {
   applicationName: string;
   /** Pool size; 14 §9 sets 10 per backend. */
   max?: number;
+  /** An idle connection broke, e.g. the database restarted. The pool replaces it by itself. */
+  onConnectionLost?: (error: Error) => void;
+  /** Every query's SQL (never its values) and how long it took. */
+  onQuery?: (query: { sql: string; ms: number }) => void;
 }
 
 export type Database = Kysely<DB>;
@@ -40,9 +44,27 @@ export function createDb({
   connectionString,
   applicationName,
   max = 10,
+  onConnectionLost,
+  onQuery,
 }: CreateDbOptions): Database {
   const pool = new pg.Pool({ connectionString, application_name: applicationName, max });
-  return new Kysely<DB>({ dialect: new PostgresDialect({ pool }) });
+  // Without a listener Node stops the whole process. pg hangs the client on its error, so only
+  // the message is passed on: the error itself is not fit for a log.
+  pool.on('error', (error) => {
+    onConnectionLost?.(new Error(`idle database connection lost: ${error.message}`));
+  });
+  return new Kysely<DB>({
+    dialect: new PostgresDialect({ pool }),
+    ...(onQuery
+      ? {
+          log: (event) => {
+            if (event.level === 'query') {
+              onQuery({ sql: event.query.sql, ms: event.queryDurationMillis });
+            }
+          },
+        }
+      : {}),
+  });
 }
 
 /**
