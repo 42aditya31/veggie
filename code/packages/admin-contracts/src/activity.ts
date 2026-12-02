@@ -43,6 +43,7 @@ export type ActivityQuery = z.infer<typeof ActivityQuery>;
 export const ActivityItem = z.object({
   seq: z.number().int(),
   activityType: ActivityType,
+  /** Shown as it is. The Manager gets staff payments as "Salary ₹ •••• paid · Pooja" (04 §E.5). */
   text: z.string(),
   at: z.iso.datetime(),
   entity: z.object({ type: z.string(), id: z.string() }),

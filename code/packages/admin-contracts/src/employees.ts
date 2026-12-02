@@ -86,6 +86,7 @@ export const StaffPayment = z.object({
   paidOn: BusinessDate,
   mode: z.enum(['cash', 'upi', 'bank', 'deducted']),
   reference: z.string(),
+  /** "Part payment · ₹4,000 balance"; the Manager reads "Part payment · ₹ •••• balance" (04 §E.5). */
   note: z.string(),
 });
 
