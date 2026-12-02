@@ -3,5 +3,14 @@
 // with 100 % line coverage (11 §7.3) and a doc comment naming the product source it implements.
 // Changes need the tech lead and both backend leads.
 export { formatSeriesCode, fyCode } from './codes';
-export { businessDate } from './dates';
+export { businessDate, formatDate, formatPayMonth } from './dates';
 export { normaliseMobile } from './mobile';
+export { formatInr, formatRupeesPlain } from './money';
+export {
+  advanceInstalmentPaise,
+  monthsLeft,
+  payStatus,
+  type PayStatus,
+  type PayStatusInput,
+  type PayStatusKind,
+} from './payroll';
