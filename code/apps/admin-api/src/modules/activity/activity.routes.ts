@@ -1,5 +1,6 @@
 import { listActivity } from '@vp/admin-contracts';
 
+import { requireActor } from '@/shared/actor';
 import type { ApiInstance } from '@/shared/api-instance';
 import { routePath } from '@/shared/route-path';
 
@@ -16,6 +17,6 @@ export function registerActivityRoutes(app: ApiInstance, service: ActivityServic
       },
       config: { permission: listActivity.auth },
     },
-    (req) => service.list(req.query),
+    (req) => service.list(requireActor(req.actor), req.query),
   );
 }

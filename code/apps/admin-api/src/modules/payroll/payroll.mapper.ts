@@ -1,9 +1,12 @@
 import { type SalaryCard, StaffPayment } from '@vp/admin-contracts';
 import type { PayStatus } from '@vp/domain';
 
+import { maskAmounts } from '@/shared/mask';
+
 /**
  * Payroll responses. Without `finance:view_cost_profit` (the Manager) every employee amount is
- * left out here, keys and all (04 §E.5, ‡ in 04 §C.10).
+ * left out here, keys and all (04 §E.5, ‡ in 04 §C.10). Payment notes are sentences with amounts
+ * in them ("Part payment · ₹4,000 balance"): the Manager gets the words with "₹ ••••".
  */
 
 export interface PayPeriod {
@@ -40,7 +43,7 @@ export function toStaffPayment(payment: PaymentRecord, showAmounts: boolean): St
     paidOn: payment.paid_on,
     mode: StaffPayment.shape.mode.parse(payment.mode),
     reference: payment.reference,
-    note: payment.note,
+    note: showAmounts ? payment.note : maskAmounts(payment.note),
   };
 }
 

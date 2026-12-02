@@ -52,14 +52,41 @@ const event = (
     })
     .returning('seq')
     .executeTakeFirstOrThrow();
-const feed = async (query = '') =>
+const feed = async (query = '', as = cookie) =>
   ActivityResponse.parse(
     (
-      await app.inject({ method: 'GET', url: `${BASE}/activity${query}`, headers: { cookie } })
+      await app.inject({ method: 'GET', url: `${BASE}/activity${query}`, headers: { cookie: as } })
     ).json(),
   );
 
 describe('GET /activity (04 #90)', () => {
+  it('hides staff payment amounts from the Manager, and nothing else (04 §E.5)', async () => {
+    const manager = await createAdminUser(tdb.db);
+    const managerCookie = await loginCookie(app, manager.mobile);
+    const staff = { activity: 'staff', type: 'staff.changed' };
+    await event({ ...staff, text: 'Salary ₹8,000 paid · Pooja Patil' });
+    await event({ ...staff, text: 'Advance ₹1,500.50 paid · Ramesh' });
+    await event({ ...staff, text: 'Pooja Patil updated' });
+    await event({ text: 'Expense ₹9,800 · Mandi & suppliers' });
+    await event({ activity: 'sale', text: 'Udhaar payment ₹500 received' });
+
+    const texts = async (as: string) => (await feed('', as)).items.map((item) => item.text);
+
+    const others = ['Udhaar payment ₹500 received', 'Expense ₹9,800 · Mandi & suppliers'];
+    expect(await texts(cookie)).toEqual([
+      ...others,
+      'Pooja Patil updated',
+      'Advance ₹1,500.50 paid · Ramesh',
+      'Salary ₹8,000 paid · Pooja Patil',
+    ]);
+    expect(await texts(managerCookie)).toEqual([
+      ...others,
+      'Pooja Patil updated',
+      'Advance ₹ •••• paid · Ramesh',
+      'Salary ₹ •••• paid · Pooja Patil',
+    ]);
+  });
+
   it('lists feed lines newest first, naming the counter of POS events', async () => {
     const terminal = await createTerminal(tdb.db);
     const expense = await event();
