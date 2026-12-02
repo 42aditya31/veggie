@@ -34,6 +34,55 @@ export const StaffChangedPayload = z.object({
   month: z.string().optional(),
 });
 
+/** What changed on products (04 §C.16.3); never cost or margin values (forwarded to counters). */
+export const PRODUCT_FIELDS = [
+  'cost',
+  'price',
+  'margin',
+  'details',
+  'availability',
+  'stock_tracking',
+  'favourite',
+  'created',
+  'archived',
+] as const;
+export const ProductUpdatedPayload = z.object({
+  productIds: z.array(z.number().int()).min(1),
+  fields: z.array(z.enum(PRODUCT_FIELDS)).min(1),
+});
+
+/** A day was closed or reopened (04 §C.16.3 ★). */
+export const DayCloseChangedPayload = z.object({
+  businessDate: z.iso.date(),
+  status: z.enum(['closed', 'reopened']),
+});
+
+/** A customer changed (13 §7.1 canonical union): the Admin takes udhaar payments, the POS the rest. */
+export const CustomerUpdatedPayload = z.object({
+  customerId: z.number().int(),
+  change: z.enum(['created', 'visit', 'udhaar_payment']),
+  /** `VP-P-…` for `udhaar_payment`. */
+  receiptCode: z.string().optional(),
+});
+
+/** Stock moved (13 §7.1 canonical union): Admin reasons and the POS's sale and bill edit. */
+export const StockChangedPayload = z.object({
+  productIds: z.array(z.number().int()).min(1),
+  reason: z.enum([
+    'receive',
+    'wastage',
+    'count_correction',
+    'product_form',
+    'opening',
+    'sale',
+    'bill_edit',
+  ]),
+  /** The bill number for `sale` / `bill_edit`. */
+  ref: z.string().optional(),
+  /** Products this change newly flagged for a count. */
+  mismatchRaised: z.array(z.number().int()).optional(),
+});
+
 /** Expenses or budgets changed (04 #60–#63, #67); `expenseCode` is null for budgets. */
 export const ExpenseChangedPayload = z.object({
   expenseCode: z.string().nullable(),
@@ -85,6 +134,10 @@ export const EVENT_PAYLOADS = {
   'settings.updated': SettingsUpdatedPayload,
   'staff.changed': StaffChangedPayload,
   'expense.changed': ExpenseChangedPayload,
+  'product.updated': ProductUpdatedPayload,
+  'customer.updated': CustomerUpdatedPayload,
+  'day_close.changed': DayCloseChangedPayload,
+  'stock.changed': StockChangedPayload,
   'cashier.updated': CashierUpdatedPayload,
   'terminal.updated': TerminalUpdatedPayload,
 } as const;

@@ -186,3 +186,33 @@ describe('SSE envelope (13 §7)', () => {
     expect(RESYNC_REQUIRED).toBe('resync.required');
   });
 });
+
+describe('product and stock event payloads (04 §C.16.3, 13 §7.1)', () => {
+  it('name products and change kinds only', () => {
+    expect(
+      EVENT_PAYLOADS['product.updated'].parse({ productIds: [1, 2], fields: ['cost', 'price'] }),
+    ).toEqual({ productIds: [1, 2], fields: ['cost', 'price'] });
+    expect(
+      EVENT_PAYLOADS['product.updated'].safeParse({ productIds: [1], fields: ['cost_paise'] })
+        .success,
+    ).toBe(false);
+    expect(
+      EVENT_PAYLOADS['stock.changed'].parse({ productIds: [1], reason: 'sale', ref: 'VP-C-1' }),
+    ).toEqual({ productIds: [1], reason: 'sale', ref: 'VP-C-1' });
+  });
+});
+
+describe('customer event payload (13 §7.1)', () => {
+  it('names the customer, the change and the receipt of a payment', () => {
+    expect(
+      EVENT_PAYLOADS['customer.updated'].parse({
+        customerId: 12,
+        change: 'udhaar_payment',
+        receiptCode: 'VP-P-2627-000001',
+      }),
+    ).toEqual({ customerId: 12, change: 'udhaar_payment', receiptCode: 'VP-P-2627-000001' });
+    expect(
+      EVENT_PAYLOADS['customer.updated'].safeParse({ customerId: 12, change: 'paid' }).success,
+    ).toBe(false);
+  });
+});
