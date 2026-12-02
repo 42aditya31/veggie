@@ -8,9 +8,15 @@ export {
 export { defineEndpoint, toFastifyPath, type EndpointContract, type HttpMethod } from './endpoint';
 export { MOBILE_NUMBER_PATTERN, MobileNumber } from './primitives';
 export {
+  CashierUpdatedPayload,
   EVENT_PAYLOADS,
+  ExpenseChangedPayload,
+  RESYNC_REQUIRED,
   SETTINGS_FIELDS,
   SettingsUpdatedPayload,
+  SseEnvelope,
+  StaffChangedPayload,
+  TerminalUpdatedPayload,
   type AppEventPayload,
   type AppEventType,
 } from './events';

@@ -19,9 +19,74 @@ export const SETTINGS_FIELDS = [
 ] as const;
 export const SettingsUpdatedPayload = z.object({ fields: z.array(z.enum(SETTINGS_FIELDS)) });
 
+/** Staff list, payroll and pay months changed (04 §C.16.3, #44–#47, #49, #50). */
+export const StaffChangedPayload = z.object({
+  employeeCode: z.string().optional(),
+  change: z.enum([
+    'employee_created',
+    'employee_updated',
+    'payment',
+    'advance',
+    'emi',
+    'pay_period_opened',
+  ]),
+  /** The pay month opened (`YYYY-MM-01`), for `pay_period_opened`. */
+  month: z.string().optional(),
+});
+
+/** Expenses or budgets changed (04 #60–#63, #67); `expenseCode` is null for budgets. */
+export const ExpenseChangedPayload = z.object({
+  expenseCode: z.string().nullable(),
+  change: z.enum(['created', 'updated', 'paid', 'deleted', 'budgets']),
+});
+
+/** A POS login changed (04 §C.16.3); the POS sign-in list reloads it. */
+export const CashierUpdatedPayload = z.object({
+  cashierCode: z.string(),
+  change: z.enum(['created', 'enabled', 'disabled', 'pin_reset']),
+});
+
+/** A counter changed (13 §7.1): the last two fields always carry the counter's current values. */
+export const TerminalUpdatedPayload = z.object({
+  terminalCode: z.string(),
+  changes: z.array(
+    z.enum([
+      'created',
+      'details',
+      'assigned_cashier',
+      'locked',
+      'session_epoch',
+      'device_epoch',
+      'pairing_code',
+    ]),
+  ),
+  assignedCashierCode: z.string().nullable(),
+  locked: z.boolean(),
+});
+
+/**
+ * One SSE message's data (13 §7): `id: <seq>`, `event: <type>`, `data: <SseEnvelope as JSON>`.
+ * Clients treat events as hints to refetch and ignore types they do not know.
+ */
+export const SseEnvelope = z.object({
+  seq: z.number().int().nonnegative(),
+  type: z.string(),
+  at: z.iso.datetime(),
+  entity: z.object({ type: z.string(), id: z.string() }),
+  payload: z.unknown(),
+});
+export type SseEnvelope = z.infer<typeof SseEnvelope>;
+
+/** Sent instead of a replay that is no longer possible: the client refetches everything (13 §7). */
+export const RESYNC_REQUIRED = 'resync.required';
+
 /** Payload schema by event type: the outbox validates against it before insert. */
 export const EVENT_PAYLOADS = {
   'settings.updated': SettingsUpdatedPayload,
+  'staff.changed': StaffChangedPayload,
+  'expense.changed': ExpenseChangedPayload,
+  'cashier.updated': CashierUpdatedPayload,
+  'terminal.updated': TerminalUpdatedPayload,
 } as const;
 
 export type AppEventType = keyof typeof EVENT_PAYLOADS;

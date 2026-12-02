@@ -8,6 +8,8 @@ import {
   EVENT_PAYLOADS,
   isErrorCode,
   MobileNumber,
+  RESYNC_REQUIRED,
+  SseEnvelope,
   toFastifyPath,
 } from '../src';
 
@@ -125,5 +127,62 @@ describe('event payloads (13 §7)', () => {
     expect(schema.parse({ fields: ['upiId'], upiId: 'shop@okaxis' })).toEqual({
       fields: ['upiId'],
     });
+  });
+});
+
+describe('staff, cashier and terminal event payloads (04 §C.16.3, 13 §7.1)', () => {
+  it('accept the documented shapes and nothing else', () => {
+    expect(
+      EVENT_PAYLOADS['staff.changed'].parse({
+        employeeCode: 'EMP-003',
+        change: 'employee_created',
+      }),
+    ).toEqual({ employeeCode: 'EMP-003', change: 'employee_created' });
+    expect(EVENT_PAYLOADS['staff.changed'].safeParse({ change: 'salary_raised' }).success).toBe(
+      false,
+    );
+    expect(
+      EVENT_PAYLOADS['cashier.updated'].parse({ cashierCode: 'CSH-005', change: 'disabled' }),
+    ).toEqual({ cashierCode: 'CSH-005', change: 'disabled' });
+    expect(
+      EVENT_PAYLOADS['terminal.updated'].parse({
+        terminalCode: 'POS-02',
+        changes: ['assigned_cashier'],
+        assignedCashierCode: null,
+        locked: false,
+      }).assignedCashierCode,
+    ).toBeNull();
+    expect(
+      EVENT_PAYLOADS['terminal.updated'].safeParse({ terminalCode: 'POS-02', changes: [] }).success,
+    ).toBe(false);
+  });
+});
+
+describe('expense event payload (04 #60–#63, #67)', () => {
+  it('names the expense, or null for budgets', () => {
+    expect(
+      EVENT_PAYLOADS['expense.changed'].parse({ expenseCode: 'EXP-0039', change: 'paid' }),
+    ).toEqual({ expenseCode: 'EXP-0039', change: 'paid' });
+    expect(
+      EVENT_PAYLOADS['expense.changed'].parse({ expenseCode: null, change: 'budgets' }),
+    ).toEqual({ expenseCode: null, change: 'budgets' });
+    expect(
+      EVENT_PAYLOADS['expense.changed'].safeParse({ expenseCode: 'EXP-0039', change: 'x' }).success,
+    ).toBe(false);
+  });
+});
+
+describe('SSE envelope (13 §7)', () => {
+  it('carries the sequence, type, time, entity and payload', () => {
+    const envelope = {
+      seq: 4812,
+      type: 'expense.changed',
+      at: '2026-12-02T06:00:00.000Z',
+      entity: { type: 'expense', id: 'EXP-0039' },
+      payload: { expenseCode: 'EXP-0039', change: 'paid' },
+    };
+    expect(SseEnvelope.parse(envelope)).toEqual(envelope);
+    expect(SseEnvelope.safeParse({ ...envelope, at: 'today' }).success).toBe(false);
+    expect(RESYNC_REQUIRED).toBe('resync.required');
   });
 });
