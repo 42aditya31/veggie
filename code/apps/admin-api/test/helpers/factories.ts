@@ -207,40 +207,8 @@ export async function createStaffPayment(
     .executeTakeFirstOrThrow();
 }
 
-/** The ten expense categories of the product docs, colours aside (admin/data-model.md). */
-const EXPENSE_CATEGORIES = [
-  { name: 'Mandi & suppliers', group: 'Stock purchases', payroll: false, recoverable: false },
-  { name: 'Salaries & wages', group: 'Staff', payroll: true, recoverable: false },
-  { name: 'Staff advances', group: 'Staff', payroll: true, recoverable: true },
-  { name: 'Rent', group: 'Rent & utilities', payroll: false, recoverable: false },
-  { name: 'Electricity & water', group: 'Rent & utilities', payroll: false, recoverable: false },
-  { name: 'Transport & fuel', group: 'Running costs', payroll: false, recoverable: false },
-  { name: 'Packaging & bags', group: 'Running costs', payroll: false, recoverable: false },
-  { name: 'Repairs & maintenance', group: 'Running costs', payroll: false, recoverable: false },
-  { name: 'Phone & internet', group: 'Running costs', payroll: false, recoverable: false },
-  { name: 'Tea, snacks & misc', group: 'Running costs', payroll: false, recoverable: false },
-] as const;
-
-/**
- * The expense categories, added when the required seed has not (it waits for the design's
- * colours, so these have a placeholder colour). Returns their ids by short name.
- */
+/** Ids of expense categories the required seed adds, by short name. */
 export async function expenseCategories(db: Database) {
-  await db
-    .insertInto('finance.expense_categories')
-    .values(
-      EXPENSE_CATEGORIES.map((c, i) => ({
-        id: i + 1,
-        name: c.name,
-        group_name: c.group,
-        color: 'test',
-        is_payroll: c.payroll,
-        is_recoverable: c.recoverable,
-        sort_order: i + 1,
-      })),
-    )
-    .onConflict((oc) => oc.doNothing())
-    .execute();
   const rows = await db.selectFrom('finance.expense_categories').select(['id', 'name']).execute();
   const id = (name: string): number => {
     const row = rows.find((r) => r.name === name);
@@ -314,26 +282,8 @@ export async function createFile(db: Database, input: { createdByUserId: number 
     .executeTakeFirstOrThrow();
 }
 
-/** The seven product categories of the docs (admin/data-model.md), with a placeholder icon. */
-const PRODUCT_CATEGORIES = [
-  'Vegetables',
-  'Leafy',
-  'Fruits',
-  'Dairy',
-  'Staples',
-  'Oil & Ghee',
-  'Snacks',
-] as const;
-
-/** The product categories, added when the required seed has not (it waits for the icons). */
+/** Ids of product categories the required seed adds. */
 export async function productCategories(db: Database) {
-  await db
-    .insertInto('catalog.categories')
-    .values(
-      PRODUCT_CATEGORIES.map((name, i) => ({ id: i + 1, name, icon: 'test', sort_order: i + 1 })),
-    )
-    .onConflict((oc) => oc.doNothing())
-    .execute();
   const rows = await db.selectFrom('catalog.categories').select(['id', 'name']).execute();
   const id = (name: string): number => {
     const row = rows.find((r) => r.name === name);

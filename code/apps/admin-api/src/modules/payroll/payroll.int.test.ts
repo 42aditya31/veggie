@@ -254,6 +254,22 @@ describe('POST /employees/{code}/payments (04 #46)', () => {
     expect(errorOf(asManager).message).toBe('An advance can’t be more than one month’s salary.');
   });
 
+  it('allows an advance of exactly one month’s salary, and not one paisa more', async () => {
+    const employee = await createEmployee(tdb.db, { salaryPaise: 1_500_000 });
+    const advance = (amountPaise: number) =>
+      pay(employee.code, { kind: 'advance', amountPaise, mode: 'cash' });
+
+    expect((await advance(1_500_000)).statusCode).toBe(201);
+    // Per advance: the one just paid is not added to the next (04 #46).
+    expect((await advance(1_500_000)).statusCode).toBe(201);
+    const tooMuch = await advance(1_500_001);
+    expect(tooMuch.statusCode).toBe(422);
+    expect(errorOf(tooMuch)).toMatchObject({
+      code: 'ADVANCE_EXCEEDS_SALARY',
+      message: 'An advance can’t be more than one month’s salary (₹15,000).',
+    });
+  });
+
   it('checks the permission by kind; a Manager paying an advance sees no salary figures', async () => {
     const employee = await createEmployee(tdb.db);
     const cookie = await managerCookie();

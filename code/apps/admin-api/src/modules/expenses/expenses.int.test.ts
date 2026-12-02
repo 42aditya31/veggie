@@ -127,25 +127,25 @@ describe('categories and budgets (04 #54, #66, #67)', () => {
   it('keeps one budget per category, which only the owner saves', async () => {
     const res = await send('PUT', '/expense-budgets', {
       items: [
-        { categoryId: cats.tea, monthlyBudgetPaise: 150_000 },
-        { categoryId: cats.rent, monthlyBudgetPaise: 3_500_000 },
+        { categoryId: cats.tea, monthlyBudgetPaise: 165_000 },
+        { categoryId: cats.rent, monthlyBudgetPaise: 3_600_000 },
       ],
     });
 
     expect(res.statusCode).toBe(200);
     const body = ExpenseBudgetsResponse.parse(res.json());
     const budgetOf = (id: number) => body.items.find((i) => i.categoryId === id);
-    expect(budgetOf(cats.tea)?.monthlyBudgetPaise).toBe(150_000);
-    expect(budgetOf(cats.rent)?.monthlyBudgetPaise).toBe(3_500_000);
+    expect(budgetOf(cats.tea)?.monthlyBudgetPaise).toBe(165_000);
+    expect(budgetOf(cats.rent)?.monthlyBudgetPaise).toBe(3_600_000);
     expect(ExpenseBudgetsResponse.parse((await get('/expense-budgets')).json())).toEqual(body);
     expect(await events('budgets')).toEqual([
       { text: 'Expense budgets updated', payload: { expenseCode: null, change: 'budgets' } },
     ]);
 
     await send('PUT', '/expense-budgets', {
-      items: [{ categoryId: cats.tea, monthlyBudgetPaise: 150_000 }],
+      items: [{ categoryId: cats.tea, monthlyBudgetPaise: 165_000 }],
     });
-    expect(await events('budgets')).toHaveLength(1);
+    expect(await events('budgets')).toHaveLength(1); // nothing changed
     const advances = await send('PUT', '/expense-budgets', {
       items: [{ categoryId: cats.advances, monthlyBudgetPaise: 100 }],
     });
@@ -249,6 +249,24 @@ describe('POST /expenses (04 #60)', () => {
     });
     const confirmed = await send('POST', '/expenses', { ...paidBody(), confirmDuplicate: true });
     expect(confirmed.statusCode).toBe(201);
+  });
+
+  it('blocks an edit that makes it a duplicate, but not saving an expense as it is', async () => {
+    const first = SavedExpense.parse((await send('POST', '/expenses', paidBody())).json());
+    const other = SavedExpense.parse(
+      (await send('POST', '/expenses', { ...paidBody(), amountPaise: 1_300_000 })).json(),
+    );
+    const edit = (expense: SavedExpense, body: object) =>
+      send('PATCH', `/expenses/${expense.code}`, body, { ifMatch: expense.version });
+
+    const duplicate = await edit(other, { amountPaise: 1_250_000 });
+    expect(duplicate.statusCode).toBe(409);
+    expect(errorOf(duplicate)).toMatchObject({
+      code: 'POSSIBLE_DUPLICATE_EXPENSE',
+      details: { duplicateOf: first.code },
+    });
+    const itself = await edit(first, { amountPaise: 1_250_000, note: 'Checked' });
+    expect(itself.statusCode, itself.body).toBe(200);
   });
 
   it('attaches only a photo the user uploaded', async () => {
@@ -622,14 +640,16 @@ describe('GET /expenses/overview (04 #55)', () => {
         status: 'unpaid',
         dueOn: '2031-05-15',
       });
-      const budgets = [
-        { categoryId: cats.mandi, monthlyBudgetPaise: 9_000_000 },
-        { categoryId: cats.repairs, monthlyBudgetPaise: 300_000 },
-        ...[cats.salaries, cats.rent, cats.tea].map((categoryId) => ({
-          categoryId,
-          monthlyBudgetPaise: 0,
-        })),
-      ];
+      const { items: categories } = ExpenseCategoriesResponse.parse(
+        (await get('/expense-categories', cookie, later)).json(),
+      );
+      const budgetOf = new Map([
+        [cats.mandi, 9_000_000],
+        [cats.repairs, 300_000],
+      ]);
+      const budgets = categories
+        .filter((c) => !c.isRecoverable)
+        .map((c) => ({ categoryId: c.id, monthlyBudgetPaise: budgetOf.get(c.id) ?? 0 }));
       expect(
         (await send('PUT', '/expense-budgets', { items: budgets }, { cookie, on: later }))
           .statusCode,

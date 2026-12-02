@@ -98,6 +98,11 @@ describe('POST /products (04 #16)', () => {
 
   it('prices a new product from cost and margin and records its opening stock', async () => {
     const input = tomato();
+    const { icon: categoryIcon } = await tdb.db
+      .selectFrom('catalog.categories')
+      .select('icon')
+      .where('id', '=', input.categoryId)
+      .executeTakeFirstOrThrow();
     const res = await send('POST', '/products', input);
 
     expect(res.statusCode).toBe(201);
@@ -111,7 +116,7 @@ describe('POST /products (04 #16)', () => {
       earnPerUnitPaise: 1_100,
       onHandMilli: 10_000,
       mismatch: false,
-      icon: 'test',
+      icon: categoryIcon,
     });
     expect(res.headers.location).toBe(`${BASE}/products/${String(body.id)}`);
     expect(res.headers.etag).toBe(`"${String(body.version)}"`);
@@ -198,6 +203,26 @@ describe('PATCH /products/{id} (04 #17)', () => {
       .where('product_id', '=', product.id)
       .execute();
     expect(history).toEqual([{ price_paise: 4_200, source: 'product_edit' }]);
+  });
+
+  it('refuses a cost that lifts the price above the MRP, and changes nothing', async () => {
+    const product = await createProduct(tdb.db, { categoryId: cats.vegetables, mrpPaise: 4_000 });
+
+    const res = await send(
+      'PATCH',
+      `/products/${String(product.id)}`,
+      { costPaise: 3_000, nameHi: 'Tamatar' }, // ₹30 + 40 % = ₹42
+      { ifMatch: versionOf(product) },
+    );
+
+    expect(res.statusCode).toBe(422);
+    expect(errorOf(res)).toMatchObject({
+      code: 'PRICE_ABOVE_MRP',
+      message: 'Price goes above MRP ₹40. Lower the margin.',
+    });
+    const now = ProductDto.parse((await get(`/products/${String(product.id)}`)).json());
+    expect(now).toMatchObject({ costPaise: 2_800, pricePaise: 3_900, nameHi: '' });
+    expect(await events(product.id)).toEqual([]);
   });
 
   it('lets the Manager edit details and stock but not cost, and guards the MRP', async () => {

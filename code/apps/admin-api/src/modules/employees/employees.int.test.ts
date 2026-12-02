@@ -10,6 +10,7 @@ import argon2 from 'argon2';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { latestAuditId, latestEventSeq } from '../../../test/helpers/audit';
 import { buildTestApp } from '../../../test/helpers/build-test-app';
 import {
   createAdminUser,
@@ -347,6 +348,8 @@ describe('POST /employees (04 #44)', () => {
 
   it('refuses a POS login an active cashier’s name already has, and adds nothing', async () => {
     await createCashier(tdb.db, { pin: '1111', name: 'imran shaikh' });
+    const eventsBefore = await latestEventSeq(tdb.db);
+    const auditsBefore = await latestAuditId(tdb.db);
 
     const res = await post('/employees', {
       ...imran,
@@ -365,6 +368,9 @@ describe('POST /employees (04 #44)', () => {
       .where('mobile', '=', '7000099901')
       .execute();
     expect(added).toEqual([]);
+    // The employee and its event were written before the login failed: all of it is undone.
+    expect(await latestEventSeq(tdb.db)).toBe(eventsBefore);
+    expect(await latestAuditId(tdb.db)).toBe(auditsBefore);
   });
 
   it('is for the owner only', async () => {

@@ -136,6 +136,18 @@ describe('POST /prices/daily-costs and its preview (04 #10, #11)', () => {
     expect(unknown.statusCode).toBe(404);
   });
 
+  it('never prices an item below ₹1', async () => {
+    const product = await createProduct(tdb.db, { categoryId: cats.vegetables });
+
+    const res = await send('POST', '/prices/daily-costs', {
+      items: [{ productId: product.id, costPaise: 40 }], // ₹0.40 + 40 % = ₹0.56
+    });
+
+    expect(DailyCostsResponse.parse(res.json()).saved).toMatchObject([
+      { productId: product.id, costPaise: 40, pricePaise: 100 },
+    ]);
+  });
+
   it('saves the changed costs with their new prices and history', async () => {
     const tomato = await createProduct(tdb.db, { categoryId: cats.vegetables });
     const same = await createProduct(tdb.db, { categoryId: cats.vegetables });

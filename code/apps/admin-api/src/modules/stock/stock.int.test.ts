@@ -153,6 +153,22 @@ describe('POST /stock/receipts (04 #21)', () => {
 });
 
 describe('wastage (04 #22, #23)', () => {
+  it('keeps a mismatch open when goods are received: only a count clears it', async () => {
+    const product = await createProduct(tdb.db, {
+      categoryId: cats.vegetables,
+      onHandMilli: -2_000,
+      mismatch: true,
+    });
+
+    const res = await post('/stock/receipts', { productId: product.id, qtyMilli: 5_000 });
+
+    expect(ReceiveStockResponse.parse(res.json()).product).toEqual({
+      id: product.id,
+      onHandMilli: 3_000,
+      mismatch: true,
+    });
+  });
+
   it('records wastage at cost, may go below zero, and lists the day', async () => {
     const tomato = await createProduct(tdb.db, {
       categoryId: cats.vegetables,

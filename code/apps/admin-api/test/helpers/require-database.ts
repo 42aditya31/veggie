@@ -14,8 +14,12 @@ export default async function requireDatabase(): Promise<void> {
   let seeded: boolean;
   try {
     await client.connect();
-    const settings = await client.query('select 1 from platform.store_settings where id = 1');
-    seeded = settings.rowCount === 1;
+    const rows = await client.query<{ seeded: boolean }>(
+      `select exists (select 1 from platform.store_settings)
+          and exists (select 1 from catalog.categories)
+          and exists (select 1 from finance.expense_categories) as seeded`,
+    );
+    seeded = rows.rows[0]?.seeded === true;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(
