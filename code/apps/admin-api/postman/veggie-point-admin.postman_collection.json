@@ -87,6 +87,34 @@
       "value": "1"
     },
     {
+      "key": "productCategoryId",
+      "value": "1"
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "customerId",
+      "value": "1"
+    },
+    {
+      "key": "terminalCode",
+      "value": "POS-01"
+    },
+    {
+      "key": "cashierCode",
+      "value": "CSH-001"
+    },
+    {
+      "key": "closedDate",
+      "value": "2026-12-01"
+    },
+    {
+      "key": "productEtag",
+      "value": ""
+    },
+    {
       "key": "photoFileId",
       "value": ""
     },
@@ -1686,7 +1714,760 @@
       ]
     },
     {
-      "name": "8 · Refusals to try",
+      "name": "8 · Products, prices & stock",
+      "description": "Spec 04 §C.3–C.5. Needs the seven product categories, which the required seed does not add yet: see README → Product categories. Costs and margins are left out for the Manager.",
+      "item": [
+        {
+          "name": "Categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/categories",
+              "host": ["{{api}}"],
+              "path": ["categories"]
+            },
+            "description": "#13. Saves the first category for **Add product**."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const first = (pm.response.json().items || [])[0];",
+                  "if (first) pm.collectionVariables.set('productCategoryId', first.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/products",
+              "host": ["{{api}}"],
+              "path": ["products"],
+              "query": [
+                {
+                  "key": "filter",
+                  "value": "out_of_stock",
+                  "disabled": true,
+                  "description": "all | out_of_stock | not_tracked"
+                },
+                {
+                  "key": "q",
+                  "value": "tom",
+                  "disabled": true,
+                  "description": "Part of the name or Hindi name"
+                }
+              ]
+            },
+            "description": "#14. The catalogue with chip counts; picks a product when none is saved yet."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items || [];",
+                  "if (!pm.collectionVariables.get('productId') && items.length > 0) pm.collectionVariables.set('productId', items[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add product",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/products",
+              "host": ["{{api}}"],
+              "path": ["products"]
+            },
+            "description": "#16. Owner only. ₹28 at 40 % sells at ₹39; 10 kg of opening stock. Saves the product.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Tomato\",\n  \"nameHi\": \"Tamatar\",\n  \"categoryId\": {{productCategoryId}},\n  \"unit\": \"kg\",\n  \"costPaise\": 2800,\n  \"marginPct\": 40,\n  \"trackStock\": true,\n  \"onHandMilli\": 10000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('productId', pm.response.json().id);",
+                  "const etag = pm.response.headers.get('ETag');",
+                  "if (etag) pm.collectionVariables.set('productEtag', etag);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Product form data",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/products/{{productId}}",
+              "host": ["{{api}}"],
+              "path": ["products", "{{productId}}"]
+            },
+            "description": "#15. Saves the version for **Save product**."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const etag = pm.response.headers.get('ETag');",
+                  "if (etag) pm.collectionVariables.set('productEtag', etag);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save product",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{productEtag}}",
+                "description": "The version (ETag) saved by an earlier request."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/products/{{productId}}",
+              "host": ["{{api}}"],
+              "path": ["products", "{{productId}}"]
+            },
+            "description": "#17. The price follows cost and margin; a changed stock number is recorded as a correction.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"marginPct\": 45,\n  \"onHandMilli\": 12000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const etag = pm.response.headers.get('ETag');",
+                  "if (etag) pm.collectionVariables.set('productEtag', etag);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save margins",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/products/margin-updates",
+              "host": ["{{api}}"],
+              "path": ["products", "margin-updates"]
+            },
+            "description": "#19. Owner only. One price above its MRP refuses the whole batch.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"productId\": {{productId}}, \"marginPct\": 50 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Archive product (careful)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/products/{{productId}}/archive",
+              "host": ["{{api}}"],
+              "path": ["products", "{{productId}}", "archive"]
+            },
+            "description": "#18. Owner only. The product leaves every list; there is no undo."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Price grid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/prices",
+              "host": ["{{api}}"],
+              "path": ["prices"]
+            },
+            "description": "#9. Every product with what was priced today."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preview today's costs",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/prices/daily-costs/preview",
+              "host": ["{{api}}"],
+              "path": ["prices", "daily-costs", "preview"]
+            },
+            "description": "#10. What saving would change: prices, big changes, MRP problems.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"productId\": {{productId}}, \"costPaise\": 3000 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save & update prices",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/prices/daily-costs",
+              "host": ["{{api}}"],
+              "path": ["prices", "daily-costs"]
+            },
+            "description": "#11. Unchanged costs are skipped.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"productId\": {{productId}}, \"costPaise\": 3000 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "In stock / out",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/products/{{productId}}/availability",
+              "host": ["{{api}}"],
+              "path": ["products", "{{productId}}", "availability"]
+            },
+            "description": "#12. For items whose stock is not counted; a counted product answers 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, or 422 for a counted product', () => pm.expect(pm.response.code).to.be.oneOf([200, 422]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/stock/overview",
+              "host": ["{{api}}"],
+              "path": ["stock", "overview"]
+            },
+            "description": "#20. KPIs and the counted products; the stock value is left out for the Manager."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add stock",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A new UUID per send. Put a fixed UUID here and send twice to see the replay."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/stock/receipts",
+              "host": ["{{api}}"],
+              "path": ["stock", "receipts"]
+            },
+            "description": "#21. 5 kg received.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId}},\n  \"qtyMilli\": 5000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record wastage",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A new UUID per send. Put a fixed UUID here and send twice to see the replay."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/stock/wastage",
+              "host": ["{{api}}"],
+              "path": ["stock", "wastage"]
+            },
+            "description": "#22. spoiled | damaged | free_sample | count_correction | self_use; at the product's current cost.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId}},\n  \"qtyMilli\": 1500,\n  \"reason\": \"spoiled\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Today's wastage",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/stock/wastage?limit=50",
+              "host": ["{{api}}"],
+              "path": ["stock", "wastage"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-12-02",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "description": "#23. Newest first."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mismatches",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/stock/mismatches",
+              "host": ["{{api}}"],
+              "path": ["stock", "mismatches"]
+            },
+            "description": "#24. Products the counter sold past their stock."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Count & correct",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A new UUID per send. Put a fixed UUID here and send twice to see the replay."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/stock/counts",
+              "host": ["{{api}}"],
+              "path": ["stock", "counts"]
+            },
+            "description": "#25. The count becomes the stock and clears the flag.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId}},\n  \"countedMilli\": 20000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9 · Udhaar & counters",
+      "description": "Spec 04 §C.6 (#30) and §C.13 (#75, #81). These need a customer, a counter or a cashier in your database: customers and counters come with the POS work, a cashier comes from **4 · Employees → Add employee** with `createPosLogin: true`.",
+      "item": [
+        {
+          "name": "Take udhaar payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A new UUID per send. Put a fixed UUID here and send twice to see the replay."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/customers/{{customerId}}/udhaar-receipts",
+              "host": ["{{api}}"],
+              "path": ["customers", "{{customerId}}", "udhaar-receipts"]
+            },
+            "description": "#30. Paying more than is owed takes just what is owed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amountPaise\": 50000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pairing code for a counter",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/terminals/{{terminalCode}}/pairing-codes",
+              "host": ["{{api}}"],
+              "path": ["terminals", "{{terminalCode}}", "pairing-codes"]
+            },
+            "description": "#75. Shown once; good for 15 minutes. Making a new code ends the earlier ones."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reset a cashier's PIN",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/cashiers/{{cashierCode}}/pin-reset",
+              "host": ["{{api}}"],
+              "path": ["cashiers", "{{cashierCode}}", "pin-reset"]
+            },
+            "description": "#81. The new 4-digit PIN is shown once."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 · Dashboard & day close",
+      "description": "Spec 04 §C.2 (#5) and §C.8 (#38).",
+      "item": [
+        {
+          "name": "What needs attention",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/dashboard/attention",
+              "host": ["{{api}}"],
+              "path": ["dashboard", "attention"]
+            },
+            "description": "#5. Costs not entered, bills due, salary left (owner only), mismatches, low stock, day not closed."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reopen a closed day (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/day-closes/{{closedDate}}/reopen",
+              "host": ["{{api}}"],
+              "path": ["day-closes", "{{closedDate}}", "reopen"]
+            },
+            "description": "#38. Set `closedDate` to a day that was closed; days are closed with the POS work.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Recount the notes\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, or 404 / 409 when there is no closed day', () => pm.expect(pm.response.code).to.be.oneOf([200, 404, 409]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 · Refusals to try",
       "description": "Harmless requests that show how the API says no.",
       "item": [
         {

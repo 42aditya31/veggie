@@ -4,7 +4,7 @@ Every Admin API endpoint built so far, ready to send against your local `admin-a
 
 | File                                          | What it is                                         |
 | --------------------------------------------- | -------------------------------------------------- |
-| `veggie-point-admin.postman_collection.json`  | 48 requests in 9 folders, in the order to run      |
+| `veggie-point-admin.postman_collection.json`  | 70 requests in 12 folders, in the order to run     |
 | `veggie-point-local.postman_environment.json` | `baseUrl`, `ownerMobile`, `ownerPin` (you fill in) |
 
 ## 1. Start the API
@@ -50,7 +50,7 @@ file picked by hand), **Change owner approval PIN** and **Open next pay month** 
   protection against double saves, put a fixed UUID in the header and send twice: the second answer
   is the first one again, with `idempotent-replayed: true`, and nothing is saved twice.
 - **If-Match.** Changes send the version (ETag) saved by the matching read request. An old version
-  gets 412 with the current data (**8 · Refusals to try → Old version → 412**).
+  gets 412 with the current data (**11 · Refusals to try → Old version → 412**).
 - **Manager view.** **3 · Staff & roles → Add a Manager login** saves the new Manager's mobile and PIN,
   so **1 · Sign in → Sign in (Manager)** works straight away. Sign in as the owner again to go back.
 
@@ -93,3 +93,23 @@ SQL
 ```
 
 When the real category seed lands, start fresh (above) so the categories get their real colours.
+
+## Product categories (for 8 · Products, prices & stock)
+
+The seven product categories are not seeded yet either (they wait for the design's icons), so adding
+a product answers 400 "Pick a category.". To try the folder now, add them **locally** with a
+placeholder icon:
+
+```bash
+docker compose -f infra/docker-compose.dev.yml exec -T postgres psql -U postgres -d veggiepoint <<'SQL'
+insert into catalog.categories (id, name, icon, sort_order) values
+  (1, 'Vegetables', 'placeholder', 1),
+  (2, 'Leafy', 'placeholder', 2),
+  (3, 'Fruits', 'placeholder', 3),
+  (4, 'Dairy', 'placeholder', 4),
+  (5, 'Staples', 'placeholder', 5),
+  (6, 'Oil & Ghee', 'placeholder', 6),
+  (7, 'Snacks', 'placeholder', 7)
+on conflict do nothing;
+SQL
+```
