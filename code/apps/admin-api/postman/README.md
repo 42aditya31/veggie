@@ -61,55 +61,8 @@ file picked by hand), **Change owner approval PIN** and **Open next pay month** 
   month, and **Change owner approval PIN** really changes that PIN.
 - To start fresh: `docker compose -f infra/docker-compose.dev.yml down -v`, then step 1 again.
 
-## Expense categories (for 6 · Expenses & budgets)
+## Categories
 
-The required seed does not add the ten expense categories yet: they wait for the design's colours.
-Until then:
-
-- adding an expense answers 400 "Pick a category.";
-- the expense list and overview fail once any salary has been paid, because payroll entries need the
-  "Salaries & wages" category.
-
-To try the folder now, add the categories to your **local** database with a placeholder colour
-(names, groups and flags are from `docs/admin/data-model.md`):
-
-```bash
-docker compose -f infra/docker-compose.dev.yml exec -T postgres psql -U postgres -d veggiepoint <<'SQL'
-insert into finance.expense_categories
-  (id, name, group_name, color, is_payroll, is_recoverable, sort_order)
-values
-  (1, 'Mandi & suppliers', 'Stock purchases', 'placeholder', false, false, 1),
-  (2, 'Salaries & wages', 'Staff', 'placeholder', true, false, 2),
-  (3, 'Staff advances', 'Staff', 'placeholder', true, true, 3),
-  (4, 'Rent', 'Rent & utilities', 'placeholder', false, false, 4),
-  (5, 'Electricity & water', 'Rent & utilities', 'placeholder', false, false, 5),
-  (6, 'Transport & fuel', 'Running costs', 'placeholder', false, false, 6),
-  (7, 'Packaging & bags', 'Running costs', 'placeholder', false, false, 7),
-  (8, 'Repairs & maintenance', 'Running costs', 'placeholder', false, false, 8),
-  (9, 'Phone & internet', 'Running costs', 'placeholder', false, false, 9),
-  (10, 'Tea, snacks & misc', 'Running costs', 'placeholder', false, false, 10)
-on conflict do nothing;
-SQL
-```
-
-When the real category seed lands, start fresh (above) so the categories get their real colours.
-
-## Product categories (for 8 · Products, prices & stock)
-
-The seven product categories are not seeded yet either (they wait for the design's icons), so adding
-a product answers 400 "Pick a category.". To try the folder now, add them **locally** with a
-placeholder icon:
-
-```bash
-docker compose -f infra/docker-compose.dev.yml exec -T postgres psql -U postgres -d veggiepoint <<'SQL'
-insert into catalog.categories (id, name, icon, sort_order) values
-  (1, 'Vegetables', 'placeholder', 1),
-  (2, 'Leafy', 'placeholder', 2),
-  (3, 'Fruits', 'placeholder', 3),
-  (4, 'Dairy', 'placeholder', 4),
-  (5, 'Staples', 'placeholder', 5),
-  (6, 'Oil & Ghee', 'placeholder', 6),
-  (7, 'Snacks', 'placeholder', 7)
-on conflict do nothing;
-SQL
-```
+`pnpm --filter @vp/database seed:required` (step 1) adds the seven product categories and the ten
+expense categories with their budgets. Their icons and colours are temporary until the design's own
+are copied in; running the seed again then updates them.

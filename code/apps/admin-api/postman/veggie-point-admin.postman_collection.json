@@ -1087,7 +1087,7 @@
     },
     {
       "name": "6 · Expenses & budgets",
-      "description": "Spec 04 §C.12. Needs the ten expense categories, which the required seed does not add yet (they wait for the design's colours): see README → Expense categories. Amounts are shown to the Manager here.",
+      "description": "Spec 04 §C.12. Amounts are shown to the Manager here.",
       "item": [
         {
           "name": "Categories",
@@ -1715,7 +1715,7 @@
     },
     {
       "name": "8 · Products, prices & stock",
-      "description": "Spec 04 §C.3–C.5. Needs the seven product categories, which the required seed does not add yet: see README → Product categories. Costs and margins are left out for the Manager.",
+      "description": "Spec 04 §C.3–C.5. Costs and margins are left out for the Manager.",
       "item": [
         {
           "name": "Categories",
