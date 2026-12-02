@@ -11,6 +11,7 @@ import {
   employeeAlreadyHasLogin,
   fieldInvalid,
   payPeriodExists,
+  priceAboveMrp,
 } from './errors';
 
 /**
@@ -27,9 +28,10 @@ const UNIQUE: Readonly<Record<string, (req: { method: string }) => AppError>> = 
   pay_periods_pkey: () => payPeriodExists(),
 };
 
-/** CHECK constraints a race can break; `products_price_lte_mrp_chk` comes with products. */
+/** CHECK constraints a race can break. */
 const CHECK: Readonly<Record<string, () => AppError>> = {
   customers_udhaar_due_nonneg_chk: () => busyRetry(),
+  products_price_lte_mrp_chk: () => priceAboveMrp(null),
 };
 
 const camelCase = (column: string): string =>

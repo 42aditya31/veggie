@@ -72,6 +72,16 @@ describe('mapPgError (04 §B.6)', () => {
     }
   });
 
+  it('answers a race on a price and its MRP like the check before it', () => {
+    expect(
+      mapPgError(pgError('23514', { constraint: 'products_price_lte_mrp_chk' }), POST),
+    ).toMatchObject({
+      code: 'PRICE_ABOVE_MRP',
+      statusCode: 422,
+      message: 'Price goes above the MRP. Lower the margin.',
+    });
+  });
+
   it('names the field of a broken reference, when its name says which', () => {
     expect(
       mapPgError(

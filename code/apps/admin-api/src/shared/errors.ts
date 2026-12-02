@@ -144,11 +144,16 @@ export const dayAlreadyClosed = () => appError('DAY_ALREADY_CLOSED', 'This day i
 export const duplicateTerminalName = () =>
   appError('DUPLICATE_TERMINAL_NAME', 'A counter with this name already exists.');
 
-/** "Price goes above MRP ₹X. Lower the margin." [Confirmed]; `productId` for batch saves. */
-export const priceAboveMrp = (mrpPaise: number, productId?: number) =>
+/**
+ * "Price goes above MRP ₹X. Lower the margin." [Confirmed]; `productId` for batch saves. Without
+ * the MRP only when the database itself refuses a race (04 §B.6) [Decision copy].
+ */
+export const priceAboveMrp = (mrpPaise: number | null, productId?: number) =>
   appError(
     'PRICE_ABOVE_MRP',
-    `Price goes above MRP ${formatInr(mrpPaise)}. Lower the margin.`,
+    mrpPaise === null
+      ? 'Price goes above the MRP. Lower the margin.'
+      : `Price goes above MRP ${formatInr(mrpPaise)}. Lower the margin.`,
     productId === undefined ? undefined : { productId },
   );
 
