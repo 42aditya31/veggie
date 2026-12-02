@@ -230,6 +230,7 @@ apps/admin-api/
 │   │   ├── errors.ts            # Admin AppError subclasses + factory per code (C.0.3)
 │   │   ├── pg-error-map.ts      # SQLSTATE + constraint name → AppError
 │   │   ├── pg-errors.ts         # uniqueViolation(error) → constraint name, for check-then-insert races
+│   │   ├── transaction.ts       # inTransaction(db, work): one retry after a deadlock (B.6)
 │   │   ├── clock.ts             # Clock { now(): Date } (system / fixed for tests)
 │   │   ├── pin.ts               # hash, verify, needsRehash, verifyDummy: the only module calling argon2 (E.6)
 │   │   ├── pin-registry.ts      # advisory lock 7101 + "is this PIN an active cashier's?" (02 §6.4, E.6)
@@ -282,11 +283,13 @@ apps/admin-api/
 ├── test/
 │   ├── helpers/  test-db.ts  build-test-app.ts  factories.ts  login.ts  fixed-clock.ts
 │   ├── integration/  money-flows.test.ts  pos-control.test.ts  rbac-matrix.test.ts  field-omission.test.ts
-│   └── contract/  routes-match-contracts.test.ts  responses-match-schemas.test.ts  events-match-schemas.test.ts
+│   └── contract/  routes.contract.test.ts  events.contract.test.ts   # responses: every route serialises through its contract schema
 └── requests/  auth.http prices.http stock.http customers.http payroll.http expenses.http pos-admin.http …
 ```
 
 Rules: a module imports another module only through its service factory passed in by the container (never its repository); `shared/` never imports from `modules/`. Enforced by dependency-cruiser rule `admin-api-module-boundaries` (added to `.dependency-cruiser.cjs` by the first PR).
+
+**As built**: the rules are `admin-api-module-boundaries` (a module reaches another only through its `*.service.ts`) and `admin-api-shared-not-modules`. `pnpm lint:deps` checks admin-api in a run of its own with `--ts-config apps/admin-api/tsconfig.json`, so `@/` imports resolve (the shared run cannot resolve one app's alias).
 
 ### B.2 Fastify bootstrap and plugin order
 
@@ -514,6 +517,8 @@ export type Container = ReturnType<typeof createContainer>;
 
 5xx never expose SQL, table names or stack traces (02 §8.2).
 
+**As built** [Decision]: `registerErrorHandling(app, { mapError })` passes the request, so the employee-mobile copy follows the form (POST add, PATCH edit). A broken foreign key answers **400** `VALIDATION_FAILED` (as the `ValidationError` row and the C.0.3 registry say; the 422 in the table above is read as a slip) with "Refresh and try again." on the field the constraint name `<table>_<column>_fkey` gives, else 500. `products_price_lte_mrp_chk` is mapped when products land: its copy needs the product's MRP. Every service transaction goes through `shared/transaction.ts` `inTransaction`, which retries a deadlock once; a 503 `BUSY_RETRY` is logged at warn and not sent to GlitchTip (F.6).
+
 ### B.7 Configuration and environment
 
 `src/config/env.ts` (validated by `loadEnv` from `@vp/server-core`; process exits listing problems):
@@ -544,6 +549,8 @@ In-process scheduler (`jobs/scheduler.ts`): `setInterval` per job, each run wrap
 | `orphan-files` | 6 h | 7_004 | for `platform.files` rows older than 24 h not referenced by any `finance.expenses.photo_file_id` (incl. soft-deleted rows): unlink the file, delete the row | [Z-3](#appendix-z--proposed-changes-to-foundation-documents); until merged, disabled |
 
 No job changes business data (no automatic pay-period rollover — OD-25; no automatic day close).
+
+**As built** [Decision]: all four jobs run: the migrations already grant the DELETEs of Z-1, Z-2 and Z-3. Cutoffs come from the app clock. `event-retention` acts once per business day, on the first hourly run after 03:00 IST (the business date three hours earlier is today's); hours it skips log nothing. `orphan-files` deletes the row first, and only while no expense uses it, then the file, so a photo attached at that moment is never lost. `main.ts` starts the scheduler after `listen` and on shutdown stops it first, waiting for runs in progress.
 
 ### B.9 SSE stream
 
@@ -892,6 +899,8 @@ Query `date` (default today). `200 { slots: [{ hour: 7..20, salesPaise }] }` —
 #### 8. `GET /dashboard/money-flow`
 Query `range` (as #4). Window [Confirmed]: today−6 … today for `today` and `last_7_days`; 1st … today for `this_month`. `200 { days: [{ date, salesPaise, expensesPaidPaise, inRange }], totals: { moneyInPaise, moneyOutPaise, leftOverPaise } }` — totals cover the **whole window** [Confirmed behaviour]; per-day figures use the #4 formulas.
 
+**As built** [Decision, where the sources are silent]: #5 is built from the price, expense, staff and stock services; the other dashboard endpoints wait for the POS bills. The week ends on Sunday (IST). The salary row reads the staff list's total, which the Manager does not get, so it never appears for them.
+
 ---
 
 ### C.3 Prices & stock
@@ -945,6 +954,8 @@ Source: [prices.md](../admin/pages/prices.md). Formulas live in `@vp/domain/pric
 | Rules | only `track_stock = false` → else `422 PRODUCT_TRACKED`; archived → `409 PRODUCT_ARCHIVED`; same value → `200`, no event; not role-limited beyond the key (both roles) |
 | Transaction | lock product → update `available` → outbox → audit `product.availability` |
 | Events | `product.updated` · activity `null` (prototype writes none [Confirmed]) · `{ productIds: [id], fields: ['availability'] }` — POS shows the tile "OUT" and disables it |
+
+**As built** [Decision, where the sources are silent]: #9's `summary` covers every listed product, whatever the filters. #10 answers 404 for unknown or removed products; #11 answers 409 `PRODUCT_ARCHIVED` for removed ones. The activity line counts items ("1 item", "2 items"), and a cost that does not move the price still saves and is counted; `price_changed_at` moves only with the price. #12 writes no activity line.
 
 ---
 
@@ -1002,6 +1013,8 @@ Owner (`products:edit_pricing`; [Decision] OD-19). Sets `archived_at = now()`; a
 | Response 200 | `{ changed, items: [{ productId, marginPct, pricePaise, priceChanged }] }` (FE toast "Margins saved for {n} products · prices updated") |
 | Transaction | lock products by id → for each with a different margin: `priceFromCost(cost_paise, marginPct)`, MRP check (`422 PRICE_ABOVE_MRP`, whole batch, AB-OQ-5) → update margin + price (+ `price_changed_at` only if the price changed [Confirmed]) → `price_history` (`margin_update`) → outbox → audit `prices.margin_update` |
 | Events | `product.updated` · `price` · "Margins updated for {n} product(s)" [Confirmed] · `{ productIds, fields: ['margin', 'price'] }`; none when `changed = 0` |
+
+**As built** [Decision, where the sources are silent]: a product's `icon` is its own, else its category's; lists are in catalogue order (category, then id). #14's chip counts cover every listed product and ignore `q`. #16: "Pick a category." for a category id that does not exist; opening stock is ignored for an untracked product; the cap on a unit cost is #11's ₹1,00,000. #17: after a cost or margin change, a price above MRP is `PRICE_ABOVE_MRP`; an MRP below an unchanged price is `MRP_BELOW_PRICE`, for every role; `onHandMilli` on an untracked product is `PRODUCT_NOT_TRACKED`; the audit row holds only the changed columns; a save that changes nothing writes nothing. #18 answers the same `archivedAt` each time. #19 lists every requested product, each id once (400 "Refresh and try again." otherwise), and checks every price against its MRP before writing anything.
 
 ---
 
@@ -1061,6 +1074,8 @@ Query `date` (default today); cursor list, `-createdAt`. `200 { items: [{ id, pr
 | Transaction | lock stock level → movement (`count_correction`) when delta ≠ 0 → `UPDATE stock_levels SET on_hand_milli = $counted, mismatch = false, mismatch_since = NULL` → insert `stock_counts` (`previous_milli`, `movement_id` or NULL, `cleared_mismatch` = previous flag) → outbox → audit `stock.count` |
 | Events | `stock.changed` · `stock` · "{name} counted & corrected" [Confirmed] · `{ productIds: [id], reason: 'count_correction' }` |
 
+**As built** [Decision, where the sources are silent]: the stock value counts negative stock as none (stock.md KPI). `mismatchCount` and #24 list every flagged product still listed. Quantities are capped at 10 000 units. #22 moves the stored level of untracked products too (AB-OQ-4) but answers `onHandMilli: null` for them; reasons are stored as the design's labels and sent as codes. #23's cursor is the last entry's id. The activity lines write quantities as plain numbers ("+5", "1.5"), as the prototype.
+
 ---
 
 ### C.6 Customers
@@ -1094,6 +1109,8 @@ Cursor list, `-createdAt`. `200 { items: [{ billNo, createdAt, totalPaise, statu
 | Transaction | allocate `VP-P` for `fyCode(today)` (`FOR UPDATE` on `number_series`; FY row created `ON CONFLICT DO NOTHING` on first use — OD-11 reset) → `SELECT customer FOR UPDATE` → cap → insert `udhaar_ledger` (`payment`, −amount, "Payment received {code}" [Confirmed text]) → insert `finance.udhaar_receipts` → `UPDATE customers SET udhaar_due_paise = udhaar_due_paise − amount` → outbox → audit `customer.udhaar_payment`. Lock order per [Z-8](#appendix-z--proposed-changes-to-foundation-documents); code in [B.3](#b3-module-anatomy). |
 | Events | `customer.updated` · `sale` · "Udhaar payment ₹{a} received" [Confirmed] · `{ customerId, change: 'udhaar_payment', receiptCode }` |
 | Effect on totals | Included in Payments "Cash" ("counter sales + udhaar received" [Confirmed]) and in expected cash; **not** in Dashboard "Sales" (OD-31) |
+
+**As built** [Decision, where the sources are silent]: #30 is built; #26–#29 wait for the POS bills. The year's `VP-P` row is made on first use with six digits (OD-11). The ledger row keeps `receipt_id` empty (the app may not update the ledger); the receipt points at the ledger row by `ledger_entry_id`.
 
 ---
 
@@ -1195,6 +1212,8 @@ flowchart TD
 | Response 200 | `{ businessDate, status: 'reopened', reopenedBy, reopenedAt }` |
 | Errors | `404` no row; `409 DAY_NOT_CLOSED` when status ≠ `closed` |
 | Transaction | lock row → `status = 'reopened'`, `reopened_by_user_id`, `reopened_at`, `reopen_reason` → outbox `day_close.changed` (`status: 'reopened'`) → audit `day_close.reopen`. The chosen reason chip is not kept across reopen (fixes [Confirmed] sticky chip). |
+
+**As built** [Decision, where the sources are silent]: #38 is built; counting and closing a day (#34–#37) wait for the POS payments. An empty `reason` is stored as none.
 
 ---
 
@@ -1352,7 +1371,7 @@ Cursor list, `-decidedOn`. `200 { items: [{ code, employee: { code, name }, amou
 #### 53. `GET /advances/employee-options`
 `200 { items: [{ code, name, designation, paysCashOnly, advanceBalancePaise, advanceEmiPaise, monthlySalaryPaise‡ }] }` — active employees for the modal select "{name} · {role}" and context line "Salary ₹X · advance running ₹Y (₹Z / month)" [Confirmed]; the salary is omitted for the Manager (02 §7.1; the FE renders "Salary ₹ ••••"; AB-OQ-14).
 
-**As built** [Decision, where the sources are silent]: #46's contract needs only a session; the service checks `payroll:pay` or `advances:pay` by `kind` before any work. The recovery is booked by the salary payment that finds none booked in the pay month and equals `payStatus`'s planned recovery, which is exactly `min(emi, balance)` whenever salary is left to pay (the cap checks run first). For the Manager (an advance from the drawer), #46's `payments` and `salaryCard` leave out the ‡ figures, as #43 does. `Idempotency-Key` missing or not a UUID v4 → `400 VALIDATION_FAILED` "Refresh and try again." on `headers.idempotency-key` (as If-Match); a retry that arrives while the first request is still running waits 200 ms and replays it (B.6); if the first is still running then, `409 IDEMPOTENCY_KEY_REUSED` "This request is still being saved. Try again in a moment." with `details.inProgress: true` (the shared plugin's answer, 06 §D.4); 5xx answers are not stored. #47: "Enter the monthly deduction." when the value is missing or not a whole number ≥ 0; a value equal to the stored one writes nothing (no event, no audit), as #88. #49: "Pick the due date." for a malformed `dueOn`; the event's entity is `pay_period` with the month as id. #51's cursor is opaque (the last row's `decided_on` and id); one the API did not issue → `400 VALIDATION_FAILED` "Refresh and try again." on `cursor`. #52: `payPeriod` is `null` before any pay month exists; an inactive employee with a balance has no planned recovery, so their row shows "From next month’s salary" or "Set a monthly deduction". #53 lists active employees in code order.
+**As built** [Decision, where the sources are silent]: #46's contract needs only a session; the service checks `payroll:pay` or `advances:pay` by `kind` before any work. The recovery is booked by the salary payment that finds none booked in the pay month and equals `payStatus`'s planned recovery, which is exactly `min(emi, balance)` whenever salary is left to pay (the cap checks run first). For the Manager (an advance from the drawer), #46's `payments` and `salaryCard` leave out the ‡ figures, as #43 does. Every payment writes the audit row `payroll.payment`; an advance (#46 or #50) also writes `advance.create` for its ADV record (E.9). `Idempotency-Key` missing or not a UUID v4 → `400 VALIDATION_FAILED` "Refresh and try again." on `headers.idempotency-key` (as If-Match); a retry that arrives while the first request is still running waits 200 ms and replays it (B.6); if the first is still running then, `409 IDEMPOTENCY_KEY_REUSED` "This request is still being saved. Try again in a moment." with `details.inProgress: true` (the shared plugin's answer, 06 §D.4); 5xx answers are not stored. #47: "Enter the monthly deduction." when the value is missing or not a whole number ≥ 0; a value equal to the stored one writes nothing (no event, no audit), as #88. #49: "Pick the due date." for a malformed `dueOn`; the event's entity is `pay_period` with the month as id. #51's cursor is opaque (the last row's `decided_on` and id); one the API did not issue → `400 VALIDATION_FAILED` "Refresh and try again." on `cursor`. #52: `payPeriod` is `null` before any pay month exists; an inactive employee with a balance has no planned recovery, so their row shows "From next month’s salary" or "Set a monthly deduction". #53 lists active employees in code order.
 
 ---
 
@@ -1538,6 +1557,8 @@ Set `locked = true/false`; the assignment is unchanged [Confirmed]. Already in t
 | Rate limit | 10/min per user |
 | Transaction | advisory lock 7101 → lock cashier → generate until unique (≤ 20 attempts, else `500`) → hash → update → outbox → audit `cashier.reset_pin` (no PIN, no hash) |
 | Events | `cashier.updated` · `pos` · "Cashier {CSH-id} updated" [Confirmed] · `{ cashierCode, change: 'pin_reset' }` |
+
+**As built** [Decision, where the sources are silent]: #75 and #81 are built, because they need no POS data; the other endpoints answer with counter or cashier rows that show bills or live counters, so they come with the POS tables. Making a new pairing code ends the counter's earlier codes at once. #81 never ends the cashier's open session.
 
 ---
 
