@@ -2,6 +2,9 @@ import type { EndpointContract } from '@vp/api-core';
 
 import { listActivity, streamEvents } from './activity';
 import { login, logout, me } from './auth';
+import { receiveUdhaarPayment } from './customers';
+import { getDashboardAttention } from './dashboard';
+import { reopenDayClose } from './day-close';
 import { addEmployee, getEmployee, listEmployees, updateEmployee } from './employees';
 import {
   createExpense,
@@ -29,6 +32,17 @@ import {
   payEmployee,
   setAdvanceEmi,
 } from './payroll';
+import { createPairingCode, resetCashierPin } from './pos-admin';
+import { listPrices, previewDailyCosts, saveDailyCosts, setAvailability } from './prices';
+import {
+  archiveProduct,
+  createProduct,
+  getProduct,
+  listCategories,
+  listProducts,
+  updateMargins,
+  updateProduct,
+} from './products';
 import { changeOwnerApprovalPin, getSettings, updateSettings } from './settings';
 import {
   createManagerLogin,
@@ -36,15 +50,30 @@ import {
   getPermissionMatrix,
   resetManagerPin,
 } from './staff';
+import {
+  countStock,
+  getStockOverview,
+  listMismatches,
+  listWastage,
+  receiveStock,
+  recordWastage,
+} from './stock';
 
 export * from './common';
 export * from './activity';
+export * from './customers';
+export * from './pos-admin';
+export * from './dashboard';
+export * from './day-close';
 export * from './auth';
 export * from './employees';
 export * from './expenses';
 export * from './payroll';
+export * from './products';
+export * from './prices';
 export * from './settings';
 export * from './staff';
+export * from './stock';
 
 /**
  * Registry of every Admin API endpoint descriptor, keyed by operation name (13 §1: the contract is
@@ -56,6 +85,23 @@ export const adminContracts = {
   login,
   logout,
   me,
+  getStockOverview,
+  receiveStock,
+  recordWastage,
+  listWastage,
+  listMismatches,
+  countStock,
+  listPrices,
+  previewDailyCosts,
+  saveDailyCosts,
+  setAvailability,
+  listCategories,
+  listProducts,
+  getProduct,
+  createProduct,
+  updateProduct,
+  archiveProduct,
+  updateMargins,
   listEmployees,
   getEmployee,
   addEmployee,
@@ -87,6 +133,11 @@ export const adminContracts = {
   changeOwnerApprovalPin,
   listActivity,
   streamEvents,
+  receiveUdhaarPayment,
+  createPairingCode,
+  resetCashierPin,
+  getDashboardAttention,
+  reopenDayClose,
   getPermissionMatrix,
   createManagerLogin,
   resetManagerPin,
