@@ -229,6 +229,7 @@ apps/admin-api/
 │   │   ├── actor.ts             # AdminActor type
 │   │   ├── errors.ts            # Admin AppError subclasses + factory per code (C.0.3)
 │   │   ├── pg-error-map.ts      # SQLSTATE + constraint name → AppError
+│   │   ├── pg-errors.ts         # uniqueViolation(error) → constraint name, for check-then-insert races
 │   │   ├── clock.ts             # Clock { now(): Date } (system / fixed for tests)
 │   │   ├── pin.ts               # hash, verify, needsRehash, verifyDummy: the only module calling argon2 (E.6)
 │   │   ├── pin-registry.ts      # advisory lock 7101 + "is this PIN an active cashier's?" (02 §6.4, E.6)
@@ -242,6 +243,7 @@ apps/admin-api/
 │   │       ├── audit.repository.ts          # insertAudit(trx, AuditInput)
 │   │       ├── number-series.repository.ts  # allocate(trx, key, fyCode?) → code
 │   │       ├── pin-registry.repository.ts   # lock 7101, active cashier PIN hashes
+│   │       ├── idempotency.repository.ts    # IdempotencyStore over platform.idempotency_keys
 │   │       └── files.repository.ts
 │   ├── modules/
 │   │   ├── auth/            auth.routes.ts auth.service.ts auth.repository.ts auth.mapper.ts auth.int.test.ts
@@ -261,7 +263,7 @@ apps/admin-api/
 │   │   │                    pos-admin.mapper.ts pos-admin.int.test.ts
 │   │   ├── staff/           staff.routes.ts staff.service.ts staff.repository.ts staff.int.test.ts
 │   │   ├── settings/        settings.routes.ts settings.service.ts settings.repository.ts settings.int.test.ts
-│   │   ├── activity/        activity.routes.ts activity.repository.ts activity.int.test.ts
+│   │   ├── activity/        activity.routes.ts activity.service.ts activity.repository.ts activity.int.test.ts
 │   │   ├── events/          events.routes.ts events.int.test.ts
 │   │   └── health/          health.routes.ts
 │   ├── jobs/
@@ -548,24 +550,33 @@ No job changes business data (no automatic pay-period rollover — OD-25; no aut
 Uses `SseHub` and `OutboxListener` from `@vp/server-core` (expected interface below; if server-core's final API differs, server-core wins and this section is updated in the same PR).
 
 ```ts
-// src/plugins/sse.ts
-const hub = new SseHub({
-  heartbeatMs: 15_000,                                   // ": ping" (13 §7)
-  audience: (e: AppEventRow) => e.type !== 'session.ended', // Admin audience = everything except POS-private
-  loadSince: (afterSeq, limit) => repo.eventsAfter(afterSeq, limit),   // SELECT … FROM platform.app_events WHERE seq > $1 ORDER BY seq LIMIT $2
-  oldestSeq: () => repo.oldestSeq(),                     // for resync.required decision
+// src/plugins/sse.ts (as built)
+const hub = new SseHub<AppEventRow>({
+  heartbeatMs: 15_000, revalidateMs: 60_000, maxStreamsPerUser: 5, pageSize: 500,
+  audience: (e) => e.type !== 'session.ended',           // Admin audience = everything except POS-private
+  loadSince: (afterSeq, limit) => outbox.eventsAfter(db, afterSeq, limit), // WHERE seq > $1 ORDER BY seq LIMIT $2
+  oldestSeq: () => outbox.oldestSeq(db),                 // for the resync.required decision
+  latestSeq: () => outbox.latestSeq(db),                 // where a fresh stream starts
   toEnvelope: (e) => ({ seq: e.seq, type: e.type, at: e.created_at.toISOString(),
                         entity: { type: e.entity_type, id: e.entity_id }, payload: e.payload }),
+  now: () => clock.now(), onError: (err) => logger.error({ err }, 'event stream failed'),
 });
-const listener = new OutboxListener({ connectionString: env.DATABASE_URL, channel: 'vp_events',
-  onSeq: () => hub.pump() });                            // NOTIFY is a wake-up only; hub reads rows by seq
-app.addHook('onReady', () => listener.start());
+const listener = new OutboxListener({                     // server-core imports no pg driver:
+  connect: () => connectListener({ connectionString: env.DATABASE_URL,   // @vp/database opens the
+                                   applicationName: 'vp-admin-api-listen' }), // connection
+  channel: 'vp_events', retryMs: 5_000,
+  onNotify: () => void hub.pump(),                        // NOTIFY is a wake-up only; hub reads rows by seq
+  onError: (err) => logger.warn({ err }, 'event listener connection failed; retrying'),
+});
+app.addHook('onReady', async () => { hub.start(); await listener.start(); });
 app.addHook('onClose', async () => { await listener.stop(); hub.closeAll(); });
 ```
 
 Route `GET /events/stream` (authenticated, any role): sets `Content-Type: text/event-stream`, `Cache-Control: no-store`, `X-Accel-Buffering: no`; registers the client with `Last-Event-ID` (header or `?lastEventId=`). Replay: if `lastEventId < oldestSeq − 1` → send one `resync.required` and continue live; else replay `seq > lastEventId` in pages of 500. Max 5 concurrent streams per admin user (oldest closed). Every 60 s the hub re-validates each client's session (revoked/expired → close stream; the client's next request gets 401). Events are not filtered by role: Admin event payloads never contain cost, margin, salary or PIN data (rule enforced by `events-match-schemas.test.ts`).
 
 Events streamed to Admin: `product.updated`, `stock.changed`, `cashier.updated`, `terminal.updated`, `settings.updated`, `bill.completed`, `bill.edited`, `bill.customer_set`, `customer.updated`, `terminal_session.changed`, `terminal.heartbeat_lost`, `terminal.heartbeat_restored`, `terminal_device.paired`, `expense.changed`, `staff.changed`, `day_close.changed`, `resync.required`, and any future type except `session.ended` (clients ignore unknown types, 13 §7). Admin-emitted payloads: [C.16.3](#c163-events-emitted-by-the-admin-backend).
+
+**As built** [Decision]: the route hands each stream to the hub with `connect({ userId, lastEventId, write, end, isValid })`. The minute's session check is `auth.isSessionLive`, which does not count as activity, so an open tab does not keep an idle session alive (E.2). A `Last-Event-ID` ahead of the newest event (a reset database) also gets `resync.required`, sent as `{ seq: <newest>, type: 'resync.required', entity: { type: 'stream', id: '' }, payload: {} }`; a malformed one starts a fresh stream; the header wins over `?lastEventId=`. Tests run without the LISTEN connection (`createContainer(env, { listen: false })`) and pump the hub themselves. Known limit, for the tech lead: streams follow events by sequence, so an event whose transaction commits after a later sequence was already sent is missed by open streams (one hint lost until the next refetch); holding back for a moment past a gap in the sequence would close it.
 
 ### B.10 Logging
 
@@ -1221,6 +1232,8 @@ Advance and Bonus never count towards `salaryPaid`. No pro-rating, leaves are di
 
 **EmployeeRow**: `{ code, name, designation, shiftText, joinedOn, monthlySalaryPaise‡, mobile, status: 'active'|'inactive', pay: { status, leftPaise‡, lastSalaryPaidOn: BusinessDate | null }, posLogin: { cashierCode, role: 'cashier'|'manager', active } | null, version }`.
 
+**As built** [Decision, where the sources are silent]: `lastSalaryPaidOn` is the latest salary payment of the current pay month (03 shows it as "Paid on {date}" in that month's column). #42's `summary` counts everyone; `q` and `payStatus` narrow `items` only. #43 `salaryPaymentsCount` counts every salary payment on file (product doc), `salaryCard` is `null` only before any pay month exists, and a stale #45 returns the #43 detail in `details.current`. #44's 10/min limit (E.8) covers every add, since the limit runs before the body is read. A choice the design never shows (no role chip on add) → "Role is required."; text over its length limit → "Use at most {n} characters.". A #45 body equal to what is stored writes nothing (no event, no audit), as #88.
+
 #### 42. `GET /employees`
 | | |
 |---|---|
@@ -1339,6 +1352,8 @@ Cursor list, `-decidedOn`. `200 { items: [{ code, employee: { code, name }, amou
 #### 53. `GET /advances/employee-options`
 `200 { items: [{ code, name, designation, paysCashOnly, advanceBalancePaise, advanceEmiPaise, monthlySalaryPaise‡ }] }` — active employees for the modal select "{name} · {role}" and context line "Salary ₹X · advance running ₹Y (₹Z / month)" [Confirmed]; the salary is omitted for the Manager (02 §7.1; the FE renders "Salary ₹ ••••"; AB-OQ-14).
 
+**As built** [Decision, where the sources are silent]: #46's contract needs only a session; the service checks `payroll:pay` or `advances:pay` by `kind` before any work. The recovery is booked by the salary payment that finds none booked in the pay month and equals `payStatus`'s planned recovery, which is exactly `min(emi, balance)` whenever salary is left to pay (the cap checks run first). For the Manager (an advance from the drawer), #46's `payments` and `salaryCard` leave out the ‡ figures, as #43 does. `Idempotency-Key` missing or not a UUID v4 → `400 VALIDATION_FAILED` "Refresh and try again." on `headers.idempotency-key` (as If-Match); a retry that arrives while the first request is still running waits 200 ms and replays it (B.6); if the first is still running then, `409 IDEMPOTENCY_KEY_REUSED` "This request is still being saved. Try again in a moment." with `details.inProgress: true` (the shared plugin's answer, 06 §D.4); 5xx answers are not stored. #47: "Enter the monthly deduction." when the value is missing or not a whole number ≥ 0; a value equal to the stored one writes nothing (no event, no audit), as #88. #49: "Pick the due date." for a malformed `dueOn`; the event's entity is `pay_period` with the month as id. #51's cursor is opaque (the last row's `decided_on` and id); one the API did not issue → `400 VALIDATION_FAILED` "Refresh and try again." on `cursor`. #52: `payPeriod` is `null` before any pay month exists; an inactive employee with a balance has no planned recovery, so their row shows "From next month’s salary" or "Set a monthly deduction". #53 lists active employees in code order.
+
 ---
 
 ### C.12 Expenses & budgets
@@ -1434,6 +1449,8 @@ Streams the photo ([B.11](#b11-file-uploads-expense-bill-photos)); authorization
 | Validation | recoverable category (Staff advances) → `400` "Staff advances are recovered from salary and have no budget." [Decision] (no input is shown for it [Confirmed]) |
 | Response 200 | same as #66 (FE toast "Monthly budgets saved" [Confirmed]) |
 | Events | `expense.changed` · `expense` · "Expense budgets updated" [Confirmed] · `{ expenseCode: null, change: 'budgets' }`; audit `budgets.update` |
+
+**As built** [Decision, where the sources are silent]: a category id the form may not use → `400` `fieldErrors.categoryId` "Pick a category."; amounts in budgets keep #60's ₹1,00,00,000 cap with "Enter a budget of ₹0 or more.". The duplicate rule compares **entry dates** ("Paid on" for paid rows, the bill date for unpaid ones), the prototype's single `date`. #55: "Stock purchases" sums the categories of the group *Stock purchases* (only Mandi & suppliers in the design); for a month other than the current one the comparison window is the whole month before (D = month end, clamped); `deltaPct` is `null` when that window has no spending, `stockPurchasesSharePct` and `usedPct` are 0 when there is nothing to divide by, and percentages round half away from zero; `nextDueOn` is the earliest due date of all unpaid bills, overdue ones included; `recent` is the newest 6 paid entries of any month. #56: `limit` 1–200 (default 50); the cursor is opaque (the last row's entry date and code), and one the API did not issue → `400` "Refresh and try again." on `cursor`; codes order by byte (`EXP-…` < `SAL-…`). #57 ends lines with CRLF and names the file after the current month when no `month` is sent. #59: a payroll row has `version: null` and no `ETag`. #60–#62 answer `SavedExpense` (the row and `version`) with an `ETag`. #61: a body equal to what is stored writes nothing (no event, no audit), as #88; paid → unpaid keeps the bill date unless `date` is sent; a paid expense has no due date. #63's audit `before` holds the stored fields, the code and `enteredByUserId`. #66: `version` = the latest budget change (0 before any). #67: an unknown category or one listed twice → `400` "Refresh and try again."; unchanged figures write nothing; the event and audit entity is `expense` / `budgets` (C.16.3). #64: no `photo` file, any other field, or a request that is not a multipart form → `400` "Pick a photo (JPG or PNG)" on `photo`; an empty file is not a photo (`415`); the new file's id is also its name on disk; `@fastify/multipart` 10.1.9 is pinned as a draft for the tech lead's approval (11 §3). #65: a file row whose bytes are missing on disk → `404`.
 
 ---
 
@@ -1540,13 +1557,13 @@ Source: [staff-and-roles.md](../admin/pages/staff-and-roles.md). The page is Own
 | Body | `{ name: 1..80, mobile: string, employeeCode?: string }` |
 | Validation [Decision] | "Enter the full name." · "Enter a 10-digit mobile number." · `409 DUPLICATE_ADMIN_MOBILE` · linked employee must be active (`422 EMPLOYEE_INACTIVE`) and not linked to another admin user (`409 EMPLOYEE_ALREADY_HAS_LOGIN`, message here "This employee already has a back-office login.") |
 | Response 201 | `{ user: { id, name, role: 'manager', mobile, active, employeeCode }, pin }` — 6-digit PIN (OD-03) generated server-side, returned once |
-| Rules | role is always `manager` (one active owner, created by CLI — 14 §8); no outbox event (no other screen shows admin users); audit `admin_user.create` |
+| Rules | role is always `manager` (one active owner, created by CLI — 14 §8); no outbox event (no other screen shows admin users); audit `admin_user.create` (`after`: name, role, employeeCode — no mobile, no PIN). An unknown `employeeCode` → `404 NOT_FOUND` [Decision]. Rate limit 10/min (E.8). |
 
 #### 85. `POST /admin-users/{id}/pin-reset`
-Manager accounts only (owner's own PIN: CLI `reset-owner-pin`, 02 §6.1) → owner target `400` "Use the server command to reset the owner PIN." [Decision]. Generates a new 6-digit PIN, `failed_attempts = 0`, `locked_until = NULL`, **revokes all sessions** of that user. `200 { id, pin }` (once). Rate limit 10/min. Audit `admin_user.reset_pin`.
+Manager accounts only (owner's own PIN: CLI `reset-owner-pin`, 02 §6.1) → owner target `400` "Use the server command to reset the owner PIN." [Decision]. Generates a new 6-digit PIN, `failed_attempts = 0`, `locked_until = NULL`, **revokes all sessions** of that user. `200 { id, pin }` (once). Rate limit 10/min. Audit `admin_user.reset_pin`. A deactivated Manager can be given a new PIN too; the login stays off [Decision]. Unknown id → `404`.
 
 #### 86. `POST /admin-users/{id}/deactivate`
-`active = false`, revoke all sessions (the next request of that browser gets `401`). Owner → `422 CANNOT_DEACTIVATE_OWNER`. Already inactive → `200`. `200 { id, active: false }`. Audit `admin_user.deactivate`. Reactivation is not in the OD-05 default.
+`active = false`, revoke all sessions (the next request of that browser gets `401`). Owner → `422 CANNOT_DEACTIVATE_OWNER`. Already inactive → `200` (nothing written). `200 { id, active: false }`. Audit `admin_user.deactivate`. Reactivation is not in the OD-05 default. Unknown id → `404`.
 
 ---
 
@@ -1606,6 +1623,8 @@ Payload schemas go into `@vp/api-core/events.ts` (K3). Payloads carry ids and ch
 | `day_close.changed` ★ | `{ businessDate: string, status: 'closed'|'reopened' }` | 37, 38 | none |
 
 `entity_type`/`entity_id`: `product`/id (first id for batches), `customer`/id, `cashier`/code, `terminal`/code, `settings`/`1`, `expense`/code or `budgets`, `employee`/code, `day_close`/date. `actor_type = 'admin_user'`, `actor_id` = user id, `source_app = 'admin'`.
+
+**As built** [Decision]: #90's `cursor` and `nextCursor` are the last item's `seq` as text; an unknown type in `types` → `400`; `terminalCode` comes from `staff.terminals`. The activity module has a small service between its routes and repository, like every module.
 
 ---
 
