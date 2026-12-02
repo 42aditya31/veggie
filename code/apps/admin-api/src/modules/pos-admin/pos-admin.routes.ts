@@ -6,6 +6,7 @@ import {
 } from '@/config/constants';
 import { requireActor } from '@/shared/actor';
 import type { ApiInstance } from '@/shared/api-instance';
+import { pairingLogger } from '@/shared/pairing-code';
 import { routePath } from '@/shared/route-path';
 
 import type { PosAdminService } from './pos-admin.service';
@@ -23,6 +24,7 @@ export function registerPosAdminRoutes(app: ApiInstance, service: PosAdminServic
         permission: createPairingCode.auth,
         rateLimit: { max: PAIRING_CODE_RATE_LIMIT_PER_MINUTE, timeWindow: 60_000 },
       },
+      childLoggerFactory: pairingLogger,
     },
     async (req, reply) =>
       reply

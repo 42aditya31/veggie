@@ -16,9 +16,11 @@ describe('admin-api foundation', () => {
     await app.close();
   });
 
-  it('GET /readyz is 200 when the database answers', async () => {
-    const app = await buildTestApp();
-    expect((await app.inject('/readyz')).json()).toEqual({ status: 'ready' });
+  it('GET /readyz is 503 when the newest migration is not applied', async () => {
+    const app = await buildTestApp(); // the stub database answers, with no rows
+    const res = await app.inject('/readyz');
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toEqual({ status: 'not_ready', reason: 'migrations' });
     await app.close();
   });
 

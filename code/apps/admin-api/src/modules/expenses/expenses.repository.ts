@@ -176,16 +176,6 @@ export function createExpensesRepository() {
       return BookRows.parse(rows);
     },
 
-    /** Every row the filters match, for the CSV export (#57). */
-    async bookAll(db: Database, filters: BookFilters): Promise<BookRow[]> {
-      const rows = await filteredBook(db, filters)
-        .select(BOOK_COLUMNS)
-        .orderBy('b.entry_date', 'desc')
-        .orderBy(sql`b.code collate "C"`, 'desc')
-        .execute();
-      return BookRows.parse(rows);
-    },
-
     /** "{n} entries · ₹X paid · ₹Y to pay" over everything the filters match (#56). */
     bookSummary: (db: Database, filters: BookFilters) =>
       filteredBook(db, filters)

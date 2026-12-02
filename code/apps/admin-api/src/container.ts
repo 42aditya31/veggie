@@ -59,10 +59,25 @@ export interface ContainerOverrides {
  * test database and a fixed clock.
  */
 export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
-  const logger = overrides.logger ?? createLogger({ name: 'admin-api', level: env.LOG_LEVEL });
+  const logger =
+    overrides.logger ?? createLogger({ name: 'admin-api', level: env.LOG_LEVEL, mobileEnd: true });
   const db =
     overrides.db ??
-    createDb({ connectionString: env.DATABASE_URL, applicationName: 'vp-admin-api' });
+    createDb({
+      connectionString: env.DATABASE_URL,
+      applicationName: 'vp-admin-api',
+      onConnectionLost: (error) => {
+        logger.error({ err: error }, 'database connection lost');
+      },
+      // SQL times, in development only (04 §F.6).
+      ...(env.NODE_ENV === 'development'
+        ? {
+            onQuery: (query: { sql: string; ms: number }) => {
+              logger.debug(query, 'query');
+            },
+          }
+        : {}),
+    });
   const clock = overrides.clock ?? systemClock;
   const audit = createAuditRepository();
   const outbox = createOutboxRepository();
@@ -201,7 +216,7 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
       eventRetentionJob({ clock }),
       idempotencyCleanupJob({ clock }),
       sessionCleanupJob({ clock }),
-      orphanFilesJob({ clock, files }),
+      orphanFilesJob({ clock, files, logger }),
     ],
     onError: (error, job) => {
       captureError(error, { job: job.name });

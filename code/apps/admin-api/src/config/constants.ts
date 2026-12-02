@@ -19,6 +19,9 @@ export const LOGIN_LOCK_MS = 15 * 60 * 1000;
 export const RATE_LIMIT_PER_MINUTE = 300;
 export const LOGIN_RATE_LIMIT_PER_MINUTE = 20;
 
+/** A stopping server gives open requests this long (04 §G). */
+export const SHUTDOWN_LIMIT_MS = 10_000;
+
 /** Requests slower than this are logged at warn (04 §F.6). */
 export const SLOW_REQUEST_MS = 1000;
 
@@ -34,8 +37,9 @@ export const ADMIN_PIN_DIGITS = 6;
 /** Advisory lock taken by every PIN change, so two can never pick the same PIN (04 §D.5). */
 export const PIN_CHANGE_LOCK_KEY = 7101;
 
-/** `GET /expenses/export.csv`: 10 a minute per user (04 §E.8). */
+/** `GET /expenses/export.csv`: 10 a minute per user (04 §E.8), read 1 000 rows at a time (§F.5). */
 export const EXPENSES_EXPORT_RATE_LIMIT_PER_MINUTE = 10;
+export const EXPENSES_EXPORT_PAGE_SIZE = 1_000;
 
 /** Bill photos (04 §B.11): up to 5 MB, 30 uploads a minute per user (04 §E.8). */
 export const EXPENSE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
@@ -47,6 +51,8 @@ export const SSE_REVALIDATE_MS = 60_000;
 export const SSE_MAX_STREAMS_PER_USER = 5;
 /** Stored events read per query when a stream replays or catches up. */
 export const SSE_REPLAY_PAGE_SIZE = 500;
+/** A reconnect that missed more events than this is logged at warn (04 §F.6). */
+export const SSE_LONG_REPLAY_EVENTS = 2_000;
 /** `GET /events/stream` connects: 10 a minute per user (04 §E.8). */
 export const SSE_CONNECT_RATE_LIMIT_PER_MINUTE = 10;
 /** Wait before reopening a dropped LISTEN connection. */

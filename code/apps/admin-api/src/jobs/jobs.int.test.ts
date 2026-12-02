@@ -24,6 +24,7 @@ const DAY = 24 * HOUR;
 const NOW = new Date('2026-12-02T00:00:00.000Z');
 const clock = fixedClock(NOW.toISOString());
 const ago = (ms: number) => new Date(NOW.getTime() - ms);
+const { logger } = captureLogs();
 
 let tdb: TestDb;
 
@@ -280,7 +281,7 @@ describe('orphan-files', () => {
       .where('id', '=', expense.id)
       .execute();
 
-    await run(orphanFilesJob({ clock, files: createFileStore(testEnvSource.FILES_DIR) }));
+    await run(orphanFilesJob({ clock, files: createFileStore(testEnvSource.FILES_DIR), logger }));
 
     const left = await tdb.db
       .selectFrom('platform.files')
@@ -291,5 +292,38 @@ describe('orphan-files', () => {
     expect(await onDisk(orphan.full)).toBe(false);
     expect(await onDisk(onDeletedExpense.full)).toBe(true);
     expect(await onDisk(fresh.full)).toBe(true);
+  });
+
+  it('goes on past a file it cannot remove, with a warning', async () => {
+    const owner = await createAdminUser(tdb.db, { role: 'owner' });
+    const keys: string[] = [];
+    for (let n = 0; n < 2; n += 1) {
+      const storageKey = `expense-photos/test/${randomUUID()}.jpg`;
+      keys.push(storageKey);
+      await tdb.db
+        .insertInto('platform.files')
+        .values({
+          storage_key: storageKey,
+          mime_type: 'image/jpeg',
+          size_bytes: 3,
+          sha256: randomBytes(32),
+          created_by_user_id: owner.id,
+          created_at: ago(25 * HOUR),
+        })
+        .execute();
+    }
+    const remove = vi.fn((key: string) =>
+      key === keys[0] ? Promise.reject(new Error('EACCES')) : Promise.resolve(),
+    );
+    const files = { ...createFileStore(testEnvSource.FILES_DIR), remove };
+    const logs = captureLogs();
+
+    const { outcome } = await run(orphanFilesJob({ clock, files, logger: logs.logger }));
+
+    expect(outcome).toBe('ran');
+    expect(remove.mock.calls.flat()).toEqual(expect.arrayContaining(keys));
+    expect(logs.entries().filter((e) => e.level === 40)).toMatchObject([
+      { msg: 'unused photo could not be removed from disk', storageKey: keys[0] },
+    ]);
   });
 });

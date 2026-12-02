@@ -3,7 +3,8 @@
  * spreadsheet apps read ₹ and Indian names correctly, and a guard against formula injection.
  */
 
-const BOM = '﻿';
+/** Opens every file. */
+export const CSV_BOM = '\ufeff';
 
 /** A cell a spreadsheet would run as a formula starts with one of these (04 #57 [Decision]). */
 const FORMULA_START = /^[=+\-@\t\r]/;
@@ -14,8 +15,5 @@ export function csvCell(value: string): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
-/** The whole file: header row, then one line per row, CRLF after every line. */
-export function csvFile(header: readonly string[], rows: readonly (readonly string[])[]): string {
-  const lines = [header, ...rows].map((cells) => cells.map(csvCell).join(','));
-  return `${BOM}${lines.map((line) => `${line}\r\n`).join('')}`;
-}
+/** One row, with the CRLF every line ends with. */
+export const csvLine = (cells: readonly string[]): string => `${cells.map(csvCell).join(',')}\r\n`;

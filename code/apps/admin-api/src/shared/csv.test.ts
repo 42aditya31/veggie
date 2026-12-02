@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { csvCell, csvFile } from './csv';
+import { CSV_BOM, csvCell, csvLine } from './csv';
 
 describe('csvCell (RFC 4180, 04 #57)', () => {
   it('leaves plain text alone', () => {
@@ -23,14 +23,12 @@ describe('csvCell (RFC 4180, 04 #57)', () => {
   });
 });
 
-describe('csvFile', () => {
-  it('starts with a byte-order mark and ends every line with CRLF', () => {
-    expect(csvFile(['Date', 'Amount'], [['22-11-2026', '9800']])).toBe(
-      '﻿Date,Amount\r\n22-11-2026,9800\r\n',
-    );
+describe('csvLine', () => {
+  it('joins the cells with commas and ends with CRLF', () => {
+    expect(csvLine(['22-11-2026', 'Rent, Nov', '9800'])).toBe('22-11-2026,"Rent, Nov",9800\r\n');
   });
 
-  it('is just the header without rows', () => {
-    expect(csvFile(['Date'], [])).toBe('﻿Date\r\n');
+  it('a file starts with the byte-order mark spreadsheets look for', () => {
+    expect(CSV_BOM).toBe('\ufeff');
   });
 });

@@ -1,3 +1,5 @@
+import { Readable } from 'node:stream';
+
 import {
   ADMIN_API_PREFIX,
   createExpense,
@@ -70,7 +72,7 @@ export function registerExpensesRoutes(app: ApiInstance, service: ExpensesServic
         .header('content-type', 'text/csv; charset=utf-8')
         .header('content-disposition', `attachment; filename="${file.filename}"`)
         .header('x-total-count', String(file.count))
-        .send(file.body);
+        .send(Readable.from(file.body));
     },
   );
 

@@ -20,6 +20,7 @@ import type { Database } from '@vp/database';
 import { businessDate } from '@vp/domain';
 import { z } from 'zod';
 
+import { EXPENSES_EXPORT_PAGE_SIZE } from '@/config/constants';
 import type { PayrollService } from '@/modules/payroll/payroll.service';
 import { activityText } from '@/shared/activity-text';
 import type { AdminActor } from '@/shared/actor';
@@ -43,9 +44,14 @@ import type { OutboxRepository } from '@/shared/repositories/outbox.repository';
 import { inTransaction } from '@/shared/transaction';
 import { versionOf } from '@/shared/version';
 
-import { expensesCsv } from './expenses.csv';
+import { expensesCsvHead, expensesCsvLines } from './expenses.csv';
 import { toExpenseDetail, toExpenseRow } from './expenses.mapper';
-import type { BookFilters, ExpensesRepository, ExpenseValues } from './expenses.repository';
+import type {
+  BookFilters,
+  BookRow,
+  ExpensesRepository,
+  ExpenseValues,
+} from './expenses.repository';
 
 type ExpenseRecord = NonNullable<Awaited<ReturnType<ExpensesRepository['lockExpense']>>>;
 
@@ -463,19 +469,35 @@ export function createExpensesService(d: {
       };
     },
 
-    /** #57: every matching row as the design's CSV. */
+    /**
+     * #57: every matching row as the design's CSV, in pieces: `body` reads at most 1 000 rows at a
+     * time while the file is sent (04 §F.5).
+     */
     async exportCsv(
       query: ExpensesExportQuery,
-    ): Promise<{ filename: string; count: number; body: string }> {
-      const rows = await d.repo.bookAll(d.db, filtersOf(query));
+    ): Promise<{ filename: string; count: number; body: AsyncIterable<string> }> {
+      const filters = filtersOf(query);
+      const { count } = await d.repo.bookSummary(d.db, filters);
       const categories = await d.repo.categories(d.db);
       const names = new Map(categories.map((c) => [c.id, c.name]));
       const monthKey = query.month ?? today().slice(0, 7);
-      return {
-        filename: `veggie-point-expenses-${monthKey}.csv`,
-        count: rows.length,
-        body: expensesCsv(rows, names),
-      };
+      async function* body(): AsyncIterable<string> {
+        yield expensesCsvHead();
+        let after: { date: string; code: string } | null = null;
+        for (;;) {
+          const rows: BookRow[] = await d.repo.bookPage(
+            d.db,
+            filters,
+            EXPENSES_EXPORT_PAGE_SIZE,
+            after,
+          );
+          const last = rows.at(-1);
+          if (!last) return;
+          yield expensesCsvLines(rows, names);
+          after = { date: last.entry_date, code: last.code };
+        }
+      }
+      return { filename: `veggie-point-expenses-${monthKey}.csv`, count, body: body() };
     },
 
     /** Unpaid bills, earliest due first (the dashboard's attention list, #5). */

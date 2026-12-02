@@ -48,6 +48,26 @@ const pay = (
 const errorOf = (res: LightMyRequestResponse) => ErrorEnvelope.parse(res.json()).error;
 
 describe('POST /customers/{id}/udhaar-receipts (04 #30)', () => {
+  it.each([
+    ['2026-12-02T18:29:59.000Z', '2026-12-02'],
+    ['2026-12-02T18:30:00.000Z', '2026-12-03'],
+  ])('a receipt made at %s belongs to %s: the day ends at midnight in India', async (now, day) => {
+    await app.close();
+    await start(now);
+    const khan = await createCustomer(tdb.db, { udhaarDuePaise: 10_000 });
+
+    const { receipt } = ReceiveUdhaarResponse.parse((await pay(khan.id, 10_000)).json());
+
+    expect(receipt.businessDate).toBe(day);
+    const rows = await tdb.db
+      .selectFrom('finance.udhaar_receipts as r')
+      .innerJoin('customers.udhaar_ledger as l', 'l.id', 'r.ledger_entry_id')
+      .select(['r.business_date as receipt', 'l.business_date as ledger'])
+      .where('r.code', '=', receipt.code)
+      .execute();
+    expect(rows).toEqual([{ receipt: day, ledger: day }]);
+  });
+
   it('takes a payment, gives a receipt number and leaves the rest of the debt', async () => {
     const khan = await createCustomer(tdb.db, { udhaarDuePaise: 120_000 });
 

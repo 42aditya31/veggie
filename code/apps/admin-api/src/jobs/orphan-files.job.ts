@@ -1,3 +1,5 @@
+import type { Logger } from '@vp/server-core';
+
 import { HOUR_MS, JOB_LOCK_KEYS, ORPHAN_FILE_HOURS } from '@/config/constants';
 import type { Clock } from '@/shared/clock';
 import type { FileStore } from '@/shared/file-store';
@@ -7,9 +9,9 @@ import type { Job } from './scheduler';
 /**
  * Removes uploads that no expense uses, deleted ones included, 24 h after upload (04 §B.8). The
  * row goes first, and only while still unused, so a photo attached at that moment is kept; then
- * the file.
+ * the file. A file that cannot be removed stays on disk with a warning; the others go on.
  */
-export function orphanFilesJob(d: { clock: Clock; files: FileStore }): Job {
+export function orphanFilesJob(d: { clock: Clock; files: FileStore; logger: Logger }): Job {
   return {
     name: 'orphan-files',
     everyMs: 6 * HOUR_MS,
@@ -41,8 +43,15 @@ export function orphanFilesJob(d: { clock: Clock; files: FileStore }): Job {
           .where((eb) => eb.not(eb.exists(usedBy(file.id))))
           .executeTakeFirst();
         if (Number(result.numDeletedRows) === 0) continue;
-        await d.files.remove(file.storage_key);
-        removed += 1;
+        try {
+          await d.files.remove(file.storage_key);
+          removed += 1;
+        } catch (error) {
+          d.logger.warn(
+            { err: error, storageKey: file.storage_key },
+            'unused photo could not be removed from disk',
+          );
+        }
       }
       return { removed };
     },

@@ -1,10 +1,11 @@
 import { connectListener, type Database } from '@vp/database';
-import { type Logger, OutboxListener, SseHub } from '@vp/server-core';
+import { captureError, type Logger, OutboxListener, SseHub } from '@vp/server-core';
 import type { FastifyInstance } from 'fastify';
 
 import {
   LISTEN_RETRY_MS,
   SSE_HEARTBEAT_MS,
+  SSE_LONG_REPLAY_EVENTS,
   SSE_MAX_STREAMS_PER_USER,
   SSE_REPLAY_PAGE_SIZE,
   SSE_REVALIDATE_MS,
@@ -42,30 +43,55 @@ export function createEventHub(d: {
     onError: (error) => {
       d.logger.error({ err: error }, 'event stream failed');
     },
+    onReplay: (events) => {
+      if (events > SSE_LONG_REPLAY_EVENTS) d.logger.warn({ events }, 'long event replay');
+    },
   });
 }
 
-/** `LISTEN vp_events` on a connection of its own; each NOTIFY wakes the hub (04 §B.9). */
+/**
+ * `LISTEN vp_events` on a connection of its own; each NOTIFY wakes the hub (04 §B.9). Losing the
+ * connection is reported once (04 §F.6); the retries that fail until it is back are warnings.
+ */
 export function createOutboxListener(d: {
   databaseUrl: string;
   hub: AdminEventHub;
   logger: Logger;
 }): OutboxListener {
+  let lost = false;
   return new OutboxListener({
     connect: () =>
       connectListener({ connectionString: d.databaseUrl, applicationName: 'vp-admin-api-listen' }),
     channel: 'vp_events',
+    // Also called on every successful connect.
     onNotify: () => {
+      lost = false;
       void d.hub.pump();
     },
     onError: (error) => {
-      d.logger.warn({ err: error }, 'event listener connection failed; retrying');
+      if (lost) {
+        d.logger.warn({ err: error }, 'event listener still not connected; retrying');
+        return;
+      }
+      lost = true;
+      d.logger.error({ err: error }, 'event listener connection lost; retrying');
+      captureError(error, { job: 'event-listener' });
     },
     retryMs: LISTEN_RETRY_MS,
   });
 }
 
-/** Starts the hub's timers and the listener when the app is ready; stops both on close. */
+/** Readiness (04 §C.17): without its LISTEN connection the server would send no live events. */
+export function checkListening(listener: OutboxListener | null): Promise<void> {
+  return listener?.listening === false
+    ? Promise.reject(new Error('the event listener is not connected'))
+    : Promise.resolve();
+}
+
+/**
+ * Starts the hub's timers and the listener when the app is ready, and stops both as soon as the
+ * app closes: `preClose` runs before Fastify waits for open responses, and a stream is one.
+ */
 export function registerSse(
   app: FastifyInstance,
   events: { hub: AdminEventHub; listener: OutboxListener | null },
@@ -74,8 +100,8 @@ export function registerSse(
     events.hub.start();
     await events.listener?.start();
   });
-  app.addHook('onClose', async () => {
-    await events.listener?.stop();
+  app.addHook('preClose', async () => {
     events.hub.closeAll();
+    await events.listener?.stop();
   });
 }

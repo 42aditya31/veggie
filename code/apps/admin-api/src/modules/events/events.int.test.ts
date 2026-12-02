@@ -168,6 +168,18 @@ describe('GET /events/stream (04 #91, §B.9)', () => {
     await Promise.all(others);
   });
 
+  it('lets the server stop while a browser has the stream open (04 §G)', async () => {
+    const address = await app.listen({ host: '127.0.0.1', port: 0 });
+    const response = await fetch(`${address}${STREAM}`, { headers: { cookie } });
+    await streamsOpen(1);
+
+    await app.close(); // a stream left open would keep it waiting until the test times out
+
+    expect(response.status).toBe(200);
+    await response.text(); // the stream has ended
+    expect(hub.size).toBe(0);
+  });
+
   it('needs a session', async () => {
     const res = await app.inject({ method: 'GET', url: STREAM });
 

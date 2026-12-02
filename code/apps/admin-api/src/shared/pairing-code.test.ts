@@ -1,7 +1,9 @@
 import { PairingCodeResponse } from '@vp/admin-contracts';
+import Fastify, { type FastifyBaseLogger } from 'fastify';
 import { describe, expect, it } from 'vitest';
 
-import { generatePairingCode, pairingCodeHash } from './pairing-code';
+import { captureLogs } from '../../test/helpers/log-capture';
+import { generatePairingCode, pairingCodeHash, pairingLogger } from './pairing-code';
 
 describe('pairing codes (04 #75)', () => {
   it('are eight characters of the safe alphabet with a dash in the middle', () => {
@@ -10,6 +12,22 @@ describe('pairing codes (04 #75)', () => {
     for (let i = 0; i < 50; i += 1) {
       expect(PairingCodeResponse.shape.code.safeParse(generatePairingCode()).success).toBe(true);
     }
+  });
+
+  it('stay out of every log line of a pairing route (04 §B.10)', async () => {
+    const logs = captureLogs();
+    const loggerInstance: FastifyBaseLogger = logs.logger;
+    const app = Fastify({ loggerInstance });
+    app.get('/pairing', { childLoggerFactory: pairingLogger }, (req) => {
+      req.log.info({ result: { code: 'K7QM-3XTP' }, device: { pin: '1234' } }, 'made');
+      return 'ok';
+    });
+
+    await app.inject('/pairing');
+    await app.close();
+
+    expect(logs.text()).toContain('"msg":"made"');
+    expect(logs.text()).not.toMatch(/K7QM-3XTP|1234/);
   });
 
   it('are stored as a hash that ignores the dash', () => {

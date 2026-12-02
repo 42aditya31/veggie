@@ -13,6 +13,7 @@ import {
 import { ErrorEnvelope } from '@vp/api-core';
 import { formatDate, formatPayMonth } from '@vp/domain';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import { sql } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { latestEventSeq } from '../../../test/helpers/audit';
@@ -389,6 +390,28 @@ describe('the expense book (04 #56–#59)', () => {
     expect(all.headers['content-disposition']).toBe(
       'attachment; filename="veggie-point-expenses-all.csv"',
     );
+  });
+
+  it('exports more rows than one read holds, each once, newest first', async () => {
+    const tag = uniqueTag();
+    const total = 2_500; // three reads of at most 1 000 rows
+    await sql`
+      insert into finance.expenses (code, expense_date, category_id, payee, amount_paise, mode,
+        status, paid_on, entered_by_user_id)
+      select 'EXP-X' || lpad(n::text, 5, '0'), ${dayOfPeriod(1)}::date + (n % 5), ${cats.tea},
+        ${tag}, 100, 'cash', 'paid', ${dayOfPeriod(1)}::date + (n % 5), ${owner.id}
+      from generate_series(1, ${total}) n`.execute(tdb.db);
+
+    const res = await get(`/expenses/export.csv?month=all&q=${tag}`);
+
+    expect(res.headers['x-total-count']).toBe(String(total));
+    const lines = res.body.trimEnd().split('\r\n').slice(1);
+    const rows = lines.map((line) => {
+      const [date = '', code = ''] = line.split(',');
+      return `${date.slice(6)}-${date.slice(3, 5)}-${date.slice(0, 2)} ${code}`;
+    });
+    expect(new Set(rows).size).toBe(total);
+    expect(rows).toEqual([...rows].sort().reverse());
   });
 
   it('answers the duplicate pre-check, never matching the expense being edited', async () => {

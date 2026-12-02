@@ -44,6 +44,7 @@ export function registerEventsRoutes(
         'x-accel-buffering': 'no',
         'x-request-id': req.id,
       });
+      res.flushHeaders(); // now, not with the first event: the browser knows the stream is open
       try {
         const remove = await hub.connect({
           userId: actor.userId,

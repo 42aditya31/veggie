@@ -1,6 +1,6 @@
 import fastifyCookie from '@fastify/cookie';
 import { ADMIN_API_PREFIX } from '@vp/admin-contracts';
-import { checkConnection } from '@vp/database';
+import { checkConnection, checkMigrations } from '@vp/database';
 import {
   registerErrorHandling,
   registerHealthRoutes,
@@ -22,7 +22,7 @@ import { registerIfMatch } from './plugins/if-match';
 import { registerRateLimit } from './plugins/rate-limit';
 import { registerRbac } from './plugins/rbac';
 import { registerRequestLog } from './plugins/request-log';
-import { registerSse } from './plugins/sse';
+import { checkListening, registerSse } from './plugins/sse';
 import { registerRoutes } from './routes';
 import { mapPgError } from './shared/pg-error-map';
 
@@ -42,13 +42,21 @@ export async function buildApp(c: Container) {
   base.setSerializerCompiler(serializerCompiler);
 
   // First, so every encapsulated context inherits the error envelope.
-  registerErrorHandling(base, { mapError: mapPgError }); // SQLSTATE + constraint → AppError (B.6)
+  registerErrorHandling(base, {
+    mapError: mapPgError, // SQLSTATE + constraint → AppError (B.6)
+    // Health routes sit outside the API scope, where no session plugin sets an actor.
+    actorOf: (req) => (req.actor ? { id: req.actor.userId, role: req.actor.role } : null),
+  });
   registerRequestId(base);
   registerRequestLog(base); // 04 §F.6, every route including health
   registerSse(base, c.events); // event hub timers and LISTEN start on ready, stop on close
   registerHealthRoutes(base, {
     release: c.env.RELEASE,
-    checks: { database: () => checkConnection(c.db) },
+    checks: {
+      database: () => checkConnection(c.db),
+      migrations: () => checkMigrations(c.db),
+      events: () => checkListening(c.events.listener),
+    },
   });
 
   // Routes get Zod-typed request/reply; the infrastructure above is provider-agnostic.
