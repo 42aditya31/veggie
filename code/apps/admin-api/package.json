@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@fastify/cookie": "catalog:",
+    "@fastify/multipart": "catalog:",
     "@fastify/rate-limit": "catalog:",
     "@sentry/node": "catalog:",
     "@vp/admin-contracts": "workspace:*",
