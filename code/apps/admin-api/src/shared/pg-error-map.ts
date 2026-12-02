@@ -8,6 +8,7 @@ import {
   duplicateCashierName,
   duplicateEmployeeMobile,
   duplicateTerminalName,
+  employeeAlreadyHasLogin,
   fieldInvalid,
   payPeriodExists,
 } from './errors';
@@ -22,6 +23,7 @@ const UNIQUE: Readonly<Record<string, (req: { method: string }) => AppError>> = 
   terminals_name_lower_uidx: () => duplicateTerminalName(),
   day_closes_business_date_key: () => dayAlreadyClosed(),
   admin_users_mobile_key: () => duplicateAdminMobile(),
+  admin_users_employee_id_key: () => employeeAlreadyHasLogin('back-office'),
   pay_periods_pkey: () => payPeriodExists(),
 };
 

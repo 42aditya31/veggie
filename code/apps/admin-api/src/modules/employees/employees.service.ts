@@ -20,7 +20,6 @@ import type { AdminActor } from '@/shared/actor';
 import type { Clock } from '@/shared/clock';
 import { duplicateEmployeeMobile, notFound, preconditionFailed } from '@/shared/errors';
 import { can } from '@/shared/permissions';
-import { uniqueViolation } from '@/shared/pg-errors';
 import type { AuditRepository } from '@/shared/repositories/audit.repository';
 import type { NumberSeriesRepository } from '@/shared/repositories/number-series.repository';
 import type { OutboxRepository } from '@/shared/repositories/outbox.repository';
@@ -229,119 +228,108 @@ export function createEmployeesService(d: {
      * then the EMP code, the employee, and the login. An active cashier with the same name
      * rolls everything back (`409 DUPLICATE_CASHIER_NAME`).
      */
-    async add(actor: AdminActor, input: AddEmployeeRequest): Promise<AddEmployeeResponse> {
+    add(actor: AdminActor, input: AddEmployeeRequest): Promise<AddEmployeeResponse> {
       const loginRole = input.createPosLogin ? POS_LOGIN_ROLES[input.designation] : undefined;
-      try {
-        return await inTransaction(d.db, async (trx): Promise<AddEmployeeResponse> => {
-          if (await d.repo.findIdByMobile(trx, input.mobile)) throw duplicateEmployeeMobile('add');
-          const cashierCode = loginRole ? await d.posAdmin.reserveCashierCode(trx) : null;
-          const code = await d.series.allocate(trx, 'EMP');
-          const employee = await d.repo.insert(trx, {
-            code,
-            name: input.name,
-            designation: DESIGNATION_LABELS[input.designation],
-            joinedOn: input.joinedOn,
-            monthlySalaryPaise: input.monthlySalaryPaise,
-            mobile: input.mobile,
-            shiftText: input.shiftText,
-          });
-          await d.outbox.insert(trx, {
-            type: 'staff.changed',
-            entityType: 'employee',
-            entityId: code,
-            actorId: actor.userId,
-            payload: { employeeCode: code, change: 'employee_created' },
-            activity: { type: 'staff', text: activityText.employeeAdded(employee.name) },
-          });
-          await d.audit.insert(trx, {
-            actorType: 'admin_user',
-            actorId: actor.userId,
-            action: 'employee.create',
-            entityType: 'employee',
-            entityId: code,
-            after: {
-              name: employee.name,
-              designation: employee.designation,
-              monthlySalaryPaise: employee.monthly_salary_paise,
-              joinedOn: employee.joined_on,
-            },
-            requestId: actor.requestId,
-          });
-          const posLogin =
-            loginRole && cashierCode
-              ? await d.posAdmin.createCashierForEmployee(trx, actor, {
-                  cashierCode,
-                  role: loginRole,
-                  employee: { id: employee.id, code, name: employee.name, mobile: employee.mobile },
-                })
-              : null;
-          return { employee: await rowOf(trx, actor, employee), posLogin };
+      return inTransaction(d.db, async (trx): Promise<AddEmployeeResponse> => {
+        if (await d.repo.findIdByMobile(trx, input.mobile)) throw duplicateEmployeeMobile('add');
+        const cashierCode = loginRole ? await d.posAdmin.reserveCashierCode(trx) : null;
+        const code = await d.series.allocate(trx, 'EMP');
+        const employee = await d.repo.insert(trx, {
+          code,
+          name: input.name,
+          designation: DESIGNATION_LABELS[input.designation],
+          joinedOn: input.joinedOn,
+          monthlySalaryPaise: input.monthlySalaryPaise,
+          mobile: input.mobile,
+          shiftText: input.shiftText,
         });
-      } catch (error) {
-        if (uniqueViolation(error) === 'employees_mobile_key') throw duplicateEmployeeMobile('add');
-        throw error;
-      }
+        await d.outbox.insert(trx, {
+          type: 'staff.changed',
+          entityType: 'employee',
+          entityId: code,
+          actorId: actor.userId,
+          payload: { employeeCode: code, change: 'employee_created' },
+          activity: { type: 'staff', text: activityText.employeeAdded(employee.name) },
+        });
+        await d.audit.insert(trx, {
+          actorType: 'admin_user',
+          actorId: actor.userId,
+          action: 'employee.create',
+          entityType: 'employee',
+          entityId: code,
+          after: {
+            name: employee.name,
+            designation: employee.designation,
+            monthlySalaryPaise: employee.monthly_salary_paise,
+            joinedOn: employee.joined_on,
+          },
+          requestId: actor.requestId,
+        });
+        const posLogin =
+          loginRole && cashierCode
+            ? await d.posAdmin.createCashierForEmployee(trx, actor, {
+                cashierCode,
+                role: loginRole,
+                employee: { id: employee.id, code, name: employee.name, mobile: employee.mobile },
+              })
+            : null;
+        return { employee: await rowOf(trx, actor, employee), posLogin };
+      });
     },
 
     /**
      * #45: lock → version check → mobile check → update the changed fields; turning the employee
      * inactive also switches off their active POS login (cascade, 04 #45).
      */
-    async update(
+    update(
       actor: AdminActor,
       code: string,
       version: number,
       input: UpdateEmployeeRequest,
     ): Promise<UpdateEmployeeResponse> {
-      try {
-        return await inTransaction(d.db, async (trx): Promise<UpdateEmployeeResponse> => {
-          const employee = await d.repo.lockByCode(trx, code);
-          if (!employee) throw notFound();
-          if (versionOf(employee.updated_at) !== version) {
-            throw preconditionFailed(await detailOf(trx, actor, employee));
-          }
-          if (input.mobile !== undefined && input.mobile !== employee.mobile) {
-            const holder = await d.repo.findIdByMobile(trx, input.mobile);
-            if (holder && holder.id !== employee.id) throw duplicateEmployeeMobile('edit');
-          }
-          const diff = diffEmployee(employee, input);
-          if (!diff.changed) {
-            return { employee: await rowOf(trx, actor, employee), cashierDisabled: false };
-          }
+      return inTransaction(d.db, async (trx): Promise<UpdateEmployeeResponse> => {
+        const employee = await d.repo.lockByCode(trx, code);
+        if (!employee) throw notFound();
+        if (versionOf(employee.updated_at) !== version) {
+          throw preconditionFailed(await detailOf(trx, actor, employee));
+        }
+        if (input.mobile !== undefined && input.mobile !== employee.mobile) {
+          const holder = await d.repo.findIdByMobile(trx, input.mobile);
+          if (holder && holder.id !== employee.id) throw duplicateEmployeeMobile('edit');
+        }
+        const diff = diffEmployee(employee, input);
+        if (!diff.changed) {
+          return { employee: await rowOf(trx, actor, employee), cashierDisabled: false };
+        }
 
-          const updated = await d.repo.update(trx, employee.id, diff.changes);
-          const leaving = isActive(employee) && !isActive(updated);
-          const disabledCashier = leaving
-            ? await d.posAdmin.disableCashierOfEmployee(trx, actor, employee.id)
-            : null;
-          await d.outbox.insert(trx, {
-            type: 'staff.changed',
-            entityType: 'employee',
-            entityId: code,
-            actorId: actor.userId,
-            payload: { employeeCode: code, change: 'employee_updated' },
-            activity: { type: 'staff', text: activityText.employeeUpdated(updated.name) },
-          });
-          await d.audit.insert(trx, {
-            actorType: 'admin_user',
-            actorId: actor.userId,
-            action: 'employee.update',
-            entityType: 'employee',
-            entityId: code,
-            before: diff.before,
-            after: diff.after,
-            requestId: actor.requestId,
-          });
-          return {
-            employee: await rowOf(trx, actor, updated),
-            cashierDisabled: disabledCashier !== null,
-          };
+        const updated = await d.repo.update(trx, employee.id, diff.changes);
+        const leaving = isActive(employee) && !isActive(updated);
+        const disabledCashier = leaving
+          ? await d.posAdmin.disableCashierOfEmployee(trx, actor, employee.id)
+          : null;
+        await d.outbox.insert(trx, {
+          type: 'staff.changed',
+          entityType: 'employee',
+          entityId: code,
+          actorId: actor.userId,
+          payload: { employeeCode: code, change: 'employee_updated' },
+          activity: { type: 'staff', text: activityText.employeeUpdated(updated.name) },
         });
-      } catch (error) {
-        if (uniqueViolation(error) === 'employees_mobile_key')
-          throw duplicateEmployeeMobile('edit');
-        throw error;
-      }
+        await d.audit.insert(trx, {
+          actorType: 'admin_user',
+          actorId: actor.userId,
+          action: 'employee.update',
+          entityType: 'employee',
+          entityId: code,
+          before: diff.before,
+          after: diff.after,
+          requestId: actor.requestId,
+        });
+        return {
+          employee: await rowOf(trx, actor, updated),
+          cashierDisabled: disabledCashier !== null,
+        };
+      });
     },
   };
 }

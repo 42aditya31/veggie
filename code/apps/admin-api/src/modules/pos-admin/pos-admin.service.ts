@@ -1,4 +1,8 @@
-import type { PairingCodeResponse, ResetCashierPinResponse } from '@vp/admin-contracts';
+import {
+  CashierRole,
+  type PairingCodeResponse,
+  type ResetCashierPinResponse,
+} from '@vp/admin-contracts';
 import type { Database } from '@vp/database';
 
 import { PAIRING_CODE_MINUTES } from '@/config/constants';
@@ -7,7 +11,6 @@ import type { AdminActor } from '@/shared/actor';
 import type { Clock } from '@/shared/clock';
 import { duplicateCashierName, notFound } from '@/shared/errors';
 import { generatePairingCode, pairingCodeHash } from '@/shared/pairing-code';
-import { uniqueViolation } from '@/shared/pg-errors';
 import type { PinService } from '@/shared/pin';
 import type { PinRegistry } from '@/shared/pin-registry';
 import type { AuditRepository } from '@/shared/repositories/audit.repository';
@@ -31,7 +34,7 @@ export interface NewCashierLogin {
 }
 
 /** "Packer & helper" → "Packer"; the POS shows the short name (04 #78 `short_name` = first word). */
-const firstWord = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
+const firstWord = (name: string): string => name.trim().replace(/\s.*$/s, '');
 
 /**
  * Cashiers & POS control fields (04 §C.13). So far the parts other modules call inside their own
@@ -56,20 +59,10 @@ export function createPosAdminService(d: {
     ): Promise<Map<number, PosLogin>> {
       const rows = await d.repo.findCashiersOfEmployees(db, employeeIds);
       return new Map(
-        rows.flatMap((row) =>
-          row.employee_id === null
-            ? []
-            : [
-                [
-                  row.employee_id,
-                  {
-                    cashierCode: row.code,
-                    role: row.role === 'manager' ? 'manager' : 'cashier',
-                    active: row.active,
-                  },
-                ],
-              ],
-        ),
+        rows.map((row) => [
+          row.employee_id,
+          { cashierCode: row.code, role: CashierRole.parse(row.role), active: row.active },
+        ]),
       );
     },
 
@@ -86,6 +79,7 @@ export function createPosAdminService(d: {
      * #44: the new employee's POS login with a server-generated 4-digit PIN that no active
      * cashier and not the owner approval PIN uses (02 §6.4). Runs in the caller's transaction,
      * after {@link reserveCashierCode}; an active cashier with the same name rolls it all back.
+     * (The PIN-change lock makes two new cashiers wait for each other, so the check is enough.)
      */
     async createCashierForEmployee(
       trx: Database,
@@ -100,21 +94,16 @@ export function createPosAdminService(d: {
       if (await d.repo.activeCashierNamed(trx, employee.name)) throw duplicateCashierName();
       const pin = await d.pinRegistry.freeCashierPin(trx);
       const pinHash = await d.pins.hash(pin);
-      try {
-        await d.repo.insertCashier(trx, {
-          code: cashierCode,
-          name: employee.name,
-          shortName: firstWord(employee.name),
-          role,
-          pinHash,
-          employeeId: employee.id,
-          mobile: employee.mobile,
-          createdByUserId: actor.userId,
-        });
-      } catch (error) {
-        if (uniqueViolation(error) === 'cashiers_active_name_uidx') throw duplicateCashierName();
-        throw error;
-      }
+      await d.repo.insertCashier(trx, {
+        code: cashierCode,
+        name: employee.name,
+        shortName: firstWord(employee.name),
+        role,
+        pinHash,
+        employeeId: employee.id,
+        mobile: employee.mobile,
+        createdByUserId: actor.userId,
+      });
       await d.outbox.insert(trx, {
         type: 'cashier.updated',
         entityType: 'cashier',

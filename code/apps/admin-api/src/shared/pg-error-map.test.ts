@@ -18,6 +18,11 @@ describe('mapPgError (04 §B.6)', () => {
         'DUPLICATE_ADMIN_MOBILE',
         'This mobile number already has a back-office login.',
       ],
+      [
+        'admin_users_employee_id_key',
+        'EMPLOYEE_ALREADY_HAS_LOGIN',
+        'This employee already has a back-office login.',
+      ],
       ['pay_periods_pkey', 'PAY_PERIOD_EXISTS', 'This pay month is already open.'],
       ['day_closes_business_date_key', 'DAY_ALREADY_CLOSED', 'This day is already closed.'],
       [

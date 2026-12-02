@@ -1,5 +1,5 @@
 import type { Database } from '@vp/database';
-import { sql } from 'kysely';
+import { type NotNull, sql } from 'kysely';
 
 /** `staff.cashiers` and `staff.terminals`: the control fields Admin writes (04 §C.13, §D.1). */
 export function createPosAdminRepository() {
@@ -12,6 +12,7 @@ export function createPosAdminRepository() {
             .selectFrom('staff.cashiers')
             .select(['employee_id', 'code', 'role', 'active'])
             .where('employee_id', 'in', employeeIds)
+            .$narrowType<{ employee_id: NotNull }>()
             .execute(),
 
     /** True when an active cashier already has this name, in any case (E15). */

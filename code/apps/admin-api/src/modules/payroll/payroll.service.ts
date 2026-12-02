@@ -29,12 +29,10 @@ import {
   forbidden,
   noOpenPayPeriod,
   notFound,
-  payPeriodExists,
   salaryAlreadyPaid,
   salaryExceedsRemaining,
 } from '@/shared/errors';
 import { can } from '@/shared/permissions';
-import { uniqueViolation } from '@/shared/pg-errors';
 import type { AuditRepository } from '@/shared/repositories/audit.repository';
 import type { NumberSeriesRepository } from '@/shared/repositories/number-series.repository';
 import type { OutboxRepository } from '@/shared/repositories/outbox.repository';
@@ -477,42 +475,34 @@ export function createPayrollService(d: {
      * #49: the month after the latest one (the current calendar month when there is none), due
      * on the 5th of the month after by default; earlier open months close (OD-25, AB-OQ-2).
      */
-    async openPeriod(
-      actor: AdminActor,
-      input: { dueOn?: string | undefined },
-    ): Promise<PayPeriodRow> {
-      try {
-        return await inTransaction(d.db, async (trx): Promise<PayPeriodRow> => {
-          const latest = await d.repo.lockLatestPeriod(trx);
-          const month = latest
-            ? addMonths(latest.month, 1)
-            : `${businessDate(d.clock.now()).slice(0, 8)}01`;
-          const dueOn = input.dueOn ?? `${addMonths(month, 1).slice(0, 8)}05`;
-          await d.repo.closeOpenPeriods(trx, d.clock.now());
-          await d.repo.insertPeriod(trx, month, dueOn);
-          await d.outbox.insert(trx, {
-            type: 'staff.changed',
-            entityType: 'pay_period',
-            entityId: month,
-            actorId: actor.userId,
-            payload: { change: 'pay_period_opened', month },
-            activity: { type: 'staff', text: activityText.payMonthOpened(month) },
-          });
-          await d.audit.insert(trx, {
-            actorType: 'admin_user',
-            actorId: actor.userId,
-            action: 'pay_period.open',
-            entityType: 'pay_period',
-            entityId: month,
-            after: { month, dueOn },
-            requestId: actor.requestId,
-          });
-          return { month, dueOn, closedAt: null, isCurrent: true };
+    openPeriod(actor: AdminActor, input: { dueOn?: string | undefined }): Promise<PayPeriodRow> {
+      return inTransaction(d.db, async (trx): Promise<PayPeriodRow> => {
+        const latest = await d.repo.lockLatestPeriod(trx);
+        const month = latest
+          ? addMonths(latest.month, 1)
+          : `${businessDate(d.clock.now()).slice(0, 8)}01`;
+        const dueOn = input.dueOn ?? `${addMonths(month, 1).slice(0, 8)}05`;
+        await d.repo.closeOpenPeriods(trx, d.clock.now());
+        await d.repo.insertPeriod(trx, month, dueOn);
+        await d.outbox.insert(trx, {
+          type: 'staff.changed',
+          entityType: 'pay_period',
+          entityId: month,
+          actorId: actor.userId,
+          payload: { change: 'pay_period_opened', month },
+          activity: { type: 'staff', text: activityText.payMonthOpened(month) },
         });
-      } catch (error) {
-        if (uniqueViolation(error) === 'pay_periods_pkey') throw payPeriodExists();
-        throw error;
-      }
+        await d.audit.insert(trx, {
+          actorType: 'admin_user',
+          actorId: actor.userId,
+          action: 'pay_period.open',
+          entityType: 'pay_period',
+          entityId: month,
+          after: { month, dueOn },
+          requestId: actor.requestId,
+        });
+        return { month, dueOn, closedAt: null, isCurrent: true };
+      });
     },
 
     /** #51: paid advances, newest first, a page at a time. */
