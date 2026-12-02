@@ -64,6 +64,28 @@ module.exports = {
       },
     },
     {
+      name: 'admin-api-module-boundaries',
+      severity: 'error',
+      comment:
+        'An admin-api module reaches another module only through its service, never its repository, ' +
+        'mapper or routes (04 §B.1). Needs @/ resolved: pnpm lint:deps runs admin-api with its tsconfig.',
+      from: { path: '^apps/admin-api/src/modules/([^/]+)/' },
+      to: {
+        path: '^apps/admin-api/src/modules/[^/]+/',
+        pathNot: [
+          '^apps/admin-api/src/modules/$1/',
+          '^apps/admin-api/src/modules/[^/]+/[^/]+\\.service\\.ts$',
+        ],
+      },
+    },
+    {
+      name: 'admin-api-shared-not-modules',
+      severity: 'error',
+      comment: 'admin-api shared/ code never imports from modules/ (04 §B.1).',
+      from: { path: '^apps/admin-api/src/shared/' },
+      to: { path: '^apps/admin-api/src/modules/' },
+    },
+    {
       name: 'no-orphans',
       severity: 'warn',
       from: {
