@@ -24,6 +24,7 @@ import { registerRbac } from './plugins/rbac';
 import { registerRequestLog } from './plugins/request-log';
 import { registerSse } from './plugins/sse';
 import { registerRoutes } from './routes';
+import { mapPgError } from './shared/pg-error-map';
 
 /** Builds the Fastify instance (04 §B.2). main.ts listens; tests use app.inject(). */
 export async function buildApp(c: Container) {
@@ -41,7 +42,7 @@ export async function buildApp(c: Container) {
   base.setSerializerCompiler(serializerCompiler);
 
   // First, so every encapsulated context inherits the error envelope.
-  registerErrorHandling(base);
+  registerErrorHandling(base, { mapError: mapPgError }); // SQLSTATE + constraint → AppError (B.6)
   registerRequestId(base);
   registerRequestLog(base); // 04 §F.6, every route including health
   registerSse(base, c.events); // event hub timers and LISTEN start on ready, stop on close

@@ -24,6 +24,7 @@ import { uniqueViolation } from '@/shared/pg-errors';
 import type { AuditRepository } from '@/shared/repositories/audit.repository';
 import type { NumberSeriesRepository } from '@/shared/repositories/number-series.repository';
 import type { OutboxRepository } from '@/shared/repositories/outbox.repository';
+import { inTransaction } from '@/shared/transaction';
 import { versionOf } from '@/shared/version';
 
 import { toEmployeeDetail, toEmployeeRow } from './employees.mapper';
@@ -231,7 +232,7 @@ export function createEmployeesService(d: {
     async add(actor: AdminActor, input: AddEmployeeRequest): Promise<AddEmployeeResponse> {
       const loginRole = input.createPosLogin ? POS_LOGIN_ROLES[input.designation] : undefined;
       try {
-        return await d.db.transaction().execute(async (trx): Promise<AddEmployeeResponse> => {
+        return await inTransaction(d.db, async (trx): Promise<AddEmployeeResponse> => {
           if (await d.repo.findIdByMobile(trx, input.mobile)) throw duplicateEmployeeMobile('add');
           const cashierCode = loginRole ? await d.posAdmin.reserveCashierCode(trx) : null;
           const code = await d.series.allocate(trx, 'EMP');
@@ -293,7 +294,7 @@ export function createEmployeesService(d: {
       input: UpdateEmployeeRequest,
     ): Promise<UpdateEmployeeResponse> {
       try {
-        return await d.db.transaction().execute(async (trx): Promise<UpdateEmployeeResponse> => {
+        return await inTransaction(d.db, async (trx): Promise<UpdateEmployeeResponse> => {
           const employee = await d.repo.lockByCode(trx, code);
           if (!employee) throw notFound();
           if (versionOf(employee.updated_at) !== version) {

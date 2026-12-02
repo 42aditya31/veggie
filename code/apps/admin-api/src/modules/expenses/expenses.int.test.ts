@@ -15,6 +15,7 @@ import { formatDate, formatPayMonth } from '@vp/domain';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { latestEventSeq } from '../../../test/helpers/audit';
 import { buildTestApp, testEnvSource } from '../../../test/helpers/build-test-app';
 import {
   createAdminUser,
@@ -34,6 +35,7 @@ const OWNER_PIN = '482913';
 const PAYROLL_COPY = 'Salaries and advances come in automatically from Employees & salary.';
 
 let tdb: TestDb;
+let eventStart = 0;
 let app: FastifyInstance;
 let owner: { id: number; mobile: string };
 let ownerCookie: string;
@@ -45,6 +47,7 @@ const TODAY = () => dayOfPeriod(17);
 
 beforeEach(async () => {
   tdb = await openTestDb();
+  eventStart = await latestEventSeq(tdb.db);
   period = await currentPayMonth(tdb.db);
   app = await buildTestApp({ db: tdb.db, clock: fixedClock(`${TODAY()}T06:00:00.000Z`) });
   owner = await createAdminUser(tdb.db, { role: 'owner', pin: OWNER_PIN });
@@ -90,6 +93,7 @@ const events = (entityId: string) =>
   tdb.db
     .selectFrom('platform.app_events')
     .select(['text', 'payload'])
+    .where('seq', '>', eventStart)
     .where('type', '=', 'expense.changed')
     .where('entity_id', '=', entityId)
     .orderBy('seq')

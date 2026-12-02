@@ -3,6 +3,7 @@ import { Readable, Writable } from 'node:stream';
 import argon2 from 'argon2';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { latestAuditId } from '../../test/helpers/audit';
 import { buildTestApp, createTestContainer } from '../../test/helpers/build-test-app';
 import { createAdminUser, createCashier } from '../../test/helpers/factories';
 import { fixedClock, type TestClock } from '../../test/helpers/fixed-clock';
@@ -11,10 +12,12 @@ import { openTestDb, type TestDb } from '../../test/helpers/test-db';
 import { runCli } from './run';
 
 let tdb: TestDb;
+let auditStart = 0;
 let clock: TestClock;
 
 beforeEach(async () => {
   tdb = await openTestDb();
+  auditStart = await latestAuditId(tdb.db);
   clock = fixedClock('2026-12-01T08:00:00.000Z');
   // Start without an owner (a developer's database may already have one; this is rolled back).
   await tdb.db
@@ -65,6 +68,7 @@ const audits = (action: string) =>
   tdb.db
     .selectFrom('platform.audit_log')
     .select(['actor_type', 'actor_id', 'entity_type', 'entity_id', 'after'])
+    .where('id', '>', auditStart)
     .where('action', '=', action)
     .execute();
 

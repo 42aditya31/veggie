@@ -18,6 +18,7 @@ import { invalidCredentials, loginLocked, unauthenticated, wrongPin } from '@/sh
 import { ROLE_PERMISSIONS } from '@/shared/permissions';
 import type { PinService } from '@/shared/pin';
 import type { AuditRepository } from '@/shared/repositories/audit.repository';
+import { inTransaction } from '@/shared/transaction';
 
 import { toMeResponse } from './auth.mapper';
 import type { AuthRepository } from './auth.repository';
@@ -63,7 +64,7 @@ export function createAuthService(d: {
    * locked, by this attempt or by a parallel one.
    */
   async function recordFailure(userId: number, now: Date, requestId: string): Promise<Date | null> {
-    const outcome = await d.db.transaction().execute(async (trx) => {
+    const outcome = await inTransaction(d.db, async (trx) => {
       const state = await d.repo.lockLoginState(trx, userId);
       if (state.locked_until && state.locked_until > now) {
         return { lockedUntil: state.locked_until, lockedNow: false };
@@ -123,7 +124,7 @@ export function createAuthService(d: {
 
       const token = randomBytes(32).toString('base64url');
       const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS);
-      await d.db.transaction().execute(async (trx) => {
+      await inTransaction(d.db, async (trx) => {
         // Re-check under the row lock: the user may have been deactivated or locked meanwhile.
         const state = await d.repo.lockLoginState(trx, user.id);
         if (!state.active) throw invalidCredentials();
@@ -225,7 +226,7 @@ export function createAuthService(d: {
     async logout(actor: AdminActor | null): Promise<void> {
       if (!actor) return;
       const now = d.clock.now();
-      await d.db.transaction().execute(async (trx) => {
+      await inTransaction(d.db, async (trx) => {
         if (!(await d.repo.revokeSession(trx, actor.sessionId, now))) return;
         await d.audit.insert(trx, {
           actorType: 'admin_user',

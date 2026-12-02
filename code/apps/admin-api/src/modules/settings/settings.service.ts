@@ -15,6 +15,7 @@ import type { PinService } from '@/shared/pin';
 import type { PinRegistry } from '@/shared/pin-registry';
 import type { AuditRepository } from '@/shared/repositories/audit.repository';
 import type { OutboxRepository } from '@/shared/repositories/outbox.repository';
+import { inTransaction } from '@/shared/transaction';
 import { versionOf } from '@/shared/version';
 
 import { toSettingsResponse } from './settings.mapper';
@@ -90,7 +91,7 @@ export function createSettingsService(d: {
       version: number,
       input: UpdateSettingsRequest,
     ): Promise<SettingsResponse> {
-      return d.db.transaction().execute(async (trx) => {
+      return inTransaction(d.db, async (trx) => {
         const row = requireRow(await d.repo.lock(trx));
         if (versionOf(row.updated_at) !== version) {
           throw preconditionFailed(await present(trx, row));
@@ -137,7 +138,7 @@ export function createSettingsService(d: {
       await d.auth.confirmPin(actor, input.currentPin);
       const pinHash = await d.pins.hash(input.newPin);
 
-      await d.db.transaction().execute(async (trx) => {
+      await inTransaction(d.db, async (trx) => {
         await d.pinRegistry.lock(trx);
         if (await d.pinRegistry.usedByActiveCashier(trx, input.newPin)) throw duplicateCashierPin();
 

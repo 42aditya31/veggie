@@ -24,6 +24,7 @@ import { uniqueViolation } from '@/shared/pg-errors';
 import { generatePin, type PinService } from '@/shared/pin';
 import type { PinRegistry } from '@/shared/pin-registry';
 import type { AuditRepository } from '@/shared/repositories/audit.repository';
+import { inTransaction } from '@/shared/transaction';
 
 import { toAdminUserRow } from './staff.mapper';
 import type { StaffRepository } from './staff.repository';
@@ -100,7 +101,7 @@ export function createStaffService(d: {
       const pin = generatePin(ADMIN_PIN_DIGITS);
       const pinHash = await d.pins.hash(pin);
       try {
-        const user = await d.db.transaction().execute(async (trx) => {
+        const user = await inTransaction(d.db, async (trx) => {
           if (await d.repo.findUserByMobile(trx, input.mobile)) throw duplicateAdminMobile();
           let employee: { id: number; code: string } | null = null;
           if (input.employeeCode !== undefined) {
@@ -152,7 +153,7 @@ export function createStaffService(d: {
       if (user.role === 'owner') throw ownerPinResetRefused();
       const pin = generatePin(ADMIN_PIN_DIGITS);
       const pinHash = await d.pins.hash(pin);
-      await d.db.transaction().execute(async (trx) => {
+      await inTransaction(d.db, async (trx) => {
         const locked = await d.repo.lockUser(trx, userId);
         if (!locked) throw notFound();
         if (locked.role === 'owner') throw ownerPinResetRefused();
@@ -172,7 +173,7 @@ export function createStaffService(d: {
 
     /** #86: the login stops working at once (its sessions end); the owner's cannot be. */
     deactivateManager(actor: AdminActor, userId: number): Promise<DeactivateManagerResponse> {
-      return d.db.transaction().execute(async (trx): Promise<DeactivateManagerResponse> => {
+      return inTransaction(d.db, async (trx): Promise<DeactivateManagerResponse> => {
         const user = await d.repo.lockUser(trx, userId);
         if (!user) throw notFound();
         if (user.role === 'owner') throw cannotDeactivateOwner();
@@ -194,7 +195,7 @@ export function createStaffService(d: {
 
     /** A quick check so the command can stop before asking for PINs. */
     createOwnerBlocker: (mobile: string) =>
-      d.db.transaction().execute((trx) => createOwnerBlocker(trx, mobile)),
+      inTransaction(d.db, (trx) => createOwnerBlocker(trx, mobile)),
 
     /**
      * Creates the one owner with both PIN hashes, and names them as the approver (04 §D.7, §E.6).
@@ -207,7 +208,7 @@ export function createStaffService(d: {
         d.pins.hash(input.approvalPin),
       ]);
       try {
-        return await d.db.transaction().execute(async (trx): Promise<CreateOwnerResult> => {
+        return await inTransaction(d.db, async (trx): Promise<CreateOwnerResult> => {
           await d.pinRegistry.lock(trx);
           const blocker = await createOwnerBlocker(trx, input.mobile);
           if (blocker) return { ok: false, reason: blocker };
@@ -265,7 +266,7 @@ export function createStaffService(d: {
       requestId: string,
     ): Promise<ResetOwnerPinResult> {
       const pinHash = await d.pins.hash(pin);
-      return d.db.transaction().execute(async (trx): Promise<ResetOwnerPinResult> => {
+      return inTransaction(d.db, async (trx): Promise<ResetOwnerPinResult> => {
         const user = await d.repo.lockUser(trx, userId);
         if (user?.role !== 'owner' || !user.active) {
           return { ok: false, reason: 'not_active_owner' };

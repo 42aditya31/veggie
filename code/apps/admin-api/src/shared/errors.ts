@@ -135,3 +135,36 @@ export const fileTooLarge = () =>
 
 /** [Decision] No `photo` file in the request, or not a multipart form at all (04 #64). */
 export const photoMissing = () => fieldInvalid('photo', 'Pick a photo (JPG or PNG)');
+
+/** A lock timeout, a second deadlock or a race on a CHECK (04 §B.6) [Decision copy]. */
+export const busyRetry = () => appError('BUSY_RETRY', 'Someone else is saving this. Try again.');
+
+export const dayAlreadyClosed = () => appError('DAY_ALREADY_CLOSED', 'This day is already closed.');
+
+export const duplicateTerminalName = () =>
+  appError('DUPLICATE_TERMINAL_NAME', 'A counter with this name already exists.');
+
+/** "Price goes above MRP ₹X. Lower the margin." [Confirmed]; `productId` for batch saves. */
+export const priceAboveMrp = (mrpPaise: number, productId?: number) =>
+  appError(
+    'PRICE_ABOVE_MRP',
+    `Price goes above MRP ${formatInr(mrpPaise)}. Lower the margin.`,
+    productId === undefined ? undefined : { productId },
+  );
+
+export const mrpBelowPrice = (pricePaise: number) =>
+  appError('MRP_BELOW_PRICE', `MRP can't be below the selling price ${formatInr(pricePaise)}.`);
+
+export const productArchived = () =>
+  appError('PRODUCT_ARCHIVED', 'This product was removed from the list.');
+
+export const productTracked = () =>
+  appError('PRODUCT_TRACKED', "This item's stock is counted. Use Stock & wastage.");
+
+export const productNotTracked = () =>
+  appError('PRODUCT_NOT_TRACKED', 'Turn on stock tracking for this item first.');
+
+/** Nothing is owed, or the amount is not above 0 (04 #30 [Confirmed copy]). */
+export const udhaarAmountInvalid = () => appError('UDHAAR_AMOUNT_INVALID', 'Enter an amount');
+
+export const dayNotClosed = () => appError('DAY_NOT_CLOSED', 'This day is not closed.');

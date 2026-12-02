@@ -1,0 +1,9 @@
+### What needs attention (04 #5): only the rows that apply
+GET http://localhost:4001/api/admin/v1/dashboard/attention
+
+### Reopen a closed day (04 #38), owner only
+POST http://localhost:4001/api/admin/v1/day-closes/2026-12-01/reopen
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{ "reason": "Recount the notes" }

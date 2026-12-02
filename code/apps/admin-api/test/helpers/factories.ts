@@ -1,5 +1,6 @@
 import type { AdminRole, GstMode } from '@vp/admin-contracts';
 import type { Database } from '@vp/database';
+import { priceFromCost } from '@vp/domain';
 
 import { createPinService } from '@/shared/pin';
 
@@ -310,5 +311,123 @@ export async function createFile(db: Database, input: { createdByUserId: number 
       created_by_user_id: input.createdByUserId,
     })
     .returning(['id'])
+    .executeTakeFirstOrThrow();
+}
+
+/** The seven product categories of the docs (admin/data-model.md), with a placeholder icon. */
+const PRODUCT_CATEGORIES = [
+  'Vegetables',
+  'Leafy',
+  'Fruits',
+  'Dairy',
+  'Staples',
+  'Oil & Ghee',
+  'Snacks',
+] as const;
+
+/** The product categories, added when the required seed has not (it waits for the icons). */
+export async function productCategories(db: Database) {
+  await db
+    .insertInto('catalog.categories')
+    .values(
+      PRODUCT_CATEGORIES.map((name, i) => ({ id: i + 1, name, icon: 'test', sort_order: i + 1 })),
+    )
+    .onConflict((oc) => oc.doNothing())
+    .execute();
+  const rows = await db.selectFrom('catalog.categories').select(['id', 'name']).execute();
+  const id = (name: string): number => {
+    const row = rows.find((r) => r.name === name);
+    if (!row) throw new Error(`no category ${name}`);
+    return row.id;
+  };
+  return { vegetables: id('Vegetables'), leafy: id('Leafy'), fruits: id('Fruits') };
+}
+
+let productSequence = 0;
+
+/** A product (₹28 at 40 % → ₹39 unless said otherwise) and its stock level. */
+export async function createProduct(
+  db: Database,
+  input: {
+    categoryId: number;
+    name?: string;
+    costPaise?: number;
+    marginPct?: number;
+    pricePaise?: number;
+    mrpPaise?: number;
+    trackStock?: boolean;
+    available?: boolean;
+    onHandMilli?: number;
+    mismatch?: boolean;
+  },
+) {
+  const n = ++productSequence;
+  const costPaise = input.costPaise ?? 2_800;
+  const marginPct = input.marginPct ?? 40;
+  const row = await db
+    .insertInto('catalog.products')
+    .values({
+      name: input.name ?? `Test product ${String(n)}`,
+      category_id: input.categoryId,
+      unit: 'kg',
+      cost_paise: costPaise,
+      margin_pct: marginPct,
+      price_paise: input.pricePaise ?? priceFromCost(costPaise, marginPct),
+      mrp_paise: input.mrpPaise ?? null,
+      track_stock: input.trackStock ?? true,
+      available: input.available ?? true,
+    })
+    .returning(['id', 'name', 'updated_at'])
+    .executeTakeFirstOrThrow();
+  await db
+    .updateTable('inventory.stock_levels')
+    .set({
+      on_hand_milli: input.onHandMilli ?? 0,
+      mismatch: input.mismatch ?? false,
+      mismatch_since: input.mismatch ? new Date() : null,
+    })
+    .where('product_id', '=', row.id)
+    .execute();
+  return row;
+}
+
+/** A customer, owing `udhaarDuePaise` (0 by default). */
+export async function createCustomer(
+  db: Database,
+  input: { udhaarDuePaise?: number; name?: string } = {},
+) {
+  return db
+    .insertInto('customers.customers')
+    .values({
+      mobile: nextMobile(),
+      name: input.name ?? 'Mr. Khan',
+      name_is_placeholder: false,
+      last_seen_at: new Date(),
+      udhaar_due_paise: input.udhaarDuePaise ?? 0,
+    })
+    .returning(['id', 'udhaar_due_paise'])
+    .executeTakeFirstOrThrow();
+}
+
+/** A day-close record, as the owner approved it; closed unless said otherwise. */
+export async function createDayClose(
+  db: Database,
+  input: { businessDate: string; approvedByUserId: number; status?: 'closed' | 'reopened' },
+) {
+  return db
+    .insertInto('finance.day_closes')
+    .values({
+      business_date: input.businessDate,
+      opening_float_paise: 200_000,
+      expected_cash_paise: 500_000,
+      counted_cash_paise: 500_000,
+      denominations: JSON.stringify({ '500': 10 }),
+      difference_paise: 0,
+      upi_total_paise: 0,
+      status: input.status ?? 'closed',
+      approved_by_user_id: input.approvedByUserId,
+      approved_at: new Date(),
+    })
+    .returning(['id', 'status'])
     .executeTakeFirstOrThrow();
 }

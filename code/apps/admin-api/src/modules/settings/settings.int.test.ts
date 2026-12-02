@@ -4,6 +4,7 @@ import argon2 from 'argon2';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { latestAuditId, latestEventSeq } from '../../../test/helpers/audit';
 import { buildTestApp } from '../../../test/helpers/build-test-app';
 import {
   createAdminUser,
@@ -21,6 +22,8 @@ const APPROVAL_PIN_URL = '/api/admin/v1/settings/owner-approval-pin';
 const OWNER_PIN = '482913';
 
 let tdb: TestDb;
+let auditStart = 0;
+let eventStart = 0;
 let clock: TestClock;
 let app: FastifyInstance;
 let owner: { id: number; mobile: string };
@@ -30,6 +33,8 @@ let version: number;
 
 beforeEach(async () => {
   tdb = await openTestDb();
+  auditStart = await latestAuditId(tdb.db);
+  eventStart = await latestEventSeq(tdb.db);
   clock = fixedClock('2026-11-30T08:00:00.000Z');
   app = await buildTestApp({ db: tdb.db, clock });
   owner = await createAdminUser(tdb.db, { role: 'owner', pin: OWNER_PIN });
@@ -74,6 +79,7 @@ const settingsEvents = () =>
   tdb.db
     .selectFrom('platform.app_events')
     .select(['entity_type', 'entity_id', 'actor_type', 'actor_id', 'activity_type', 'payload'])
+    .where('seq', '>', eventStart)
     .where('type', '=', 'settings.updated')
     .orderBy('seq')
     .execute();
@@ -81,6 +87,7 @@ const audits = (action: string) =>
   tdb.db
     .selectFrom('platform.audit_log')
     .select(['actor_type', 'actor_id', 'entity_type', 'entity_id', 'before', 'after'])
+    .where('id', '>', auditStart)
     .where('action', '=', action)
     .orderBy('id')
     .execute();

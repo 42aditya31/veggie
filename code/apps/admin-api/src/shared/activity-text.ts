@@ -1,4 +1,4 @@
-import { formatInr, formatPayMonth } from '@vp/domain';
+import { formatInr, formatPayMonth, formatQtyNumber } from '@vp/domain';
 
 /**
  * Every activity-feed sentence the Admin Backend stores, in one place (04 §C.0.1 "Events"). The
@@ -19,6 +19,21 @@ export const activityText = {
   expenseUpdated: (code: string) => `Expense ${code} updated`,
   expenseDeleted: (code: string) => `Expense ${code} deleted`,
   budgetsUpdated: () => 'Expense budgets updated',
+  /** "{name} added" / "removed" are [Decision]; "updated" and the margins line are [Confirmed]. */
+  productAdded: (name: string) => `${name} added`,
+  productUpdated: (name: string) => `${name} updated`,
+  productRemoved: (name: string) => `${name} removed`,
+  /** Quantities as plain numbers in the product's unit ("Stock added: Tomato +5"). */
+  stockAdded: (name: string, qtyMilli: number) =>
+    `Stock added: ${name} +${formatQtyNumber(qtyMilli)}`,
+  wastageRecorded: (name: string, qtyMilli: number, reason: string) =>
+    `Wastage: ${name} ${formatQtyNumber(qtyMilli)} · ${reason}`,
+  stockCounted: (name: string) => `${name} counted & corrected`,
+  udhaarReceived: (amountPaise: number) => `Udhaar payment ${formatInr(amountPaise)} received`,
+  dailyCostsEntered: (count: number) =>
+    `Today's cost entered for ${String(count)} ${count === 1 ? 'item' : 'items'} · prices updated`,
+  marginsUpdated: (count: number) =>
+    `Margins updated for ${String(count)} ${count === 1 ? 'product' : 'products'}`,
 } as const;
 
 const PAYMENT_LABELS = { salary: 'Salary', advance: 'Advance', bonus: 'Bonus' } as const;

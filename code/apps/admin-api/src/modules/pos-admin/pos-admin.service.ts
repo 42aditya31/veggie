@@ -1,14 +1,19 @@
+import type { PairingCodeResponse, ResetCashierPinResponse } from '@vp/admin-contracts';
 import type { Database } from '@vp/database';
 
+import { PAIRING_CODE_MINUTES } from '@/config/constants';
 import { activityText } from '@/shared/activity-text';
 import type { AdminActor } from '@/shared/actor';
-import { duplicateCashierName } from '@/shared/errors';
+import type { Clock } from '@/shared/clock';
+import { duplicateCashierName, notFound } from '@/shared/errors';
+import { generatePairingCode, pairingCodeHash } from '@/shared/pairing-code';
 import { uniqueViolation } from '@/shared/pg-errors';
 import type { PinService } from '@/shared/pin';
 import type { PinRegistry } from '@/shared/pin-registry';
 import type { AuditRepository } from '@/shared/repositories/audit.repository';
 import type { NumberSeriesRepository } from '@/shared/repositories/number-series.repository';
 import type { OutboxRepository } from '@/shared/repositories/outbox.repository';
+import { inTransaction } from '@/shared/transaction';
 
 import type { PosAdminRepository } from './pos-admin.repository';
 
@@ -34,12 +39,14 @@ const firstWord = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
  * (#45). The cashier and counter endpoints (#68–#81) join it with the POS views they read.
  */
 export function createPosAdminService(d: {
+  db: Database;
   repo: PosAdminRepository;
   series: NumberSeriesRepository;
   pinRegistry: PinRegistry;
   pins: PinService;
   outbox: OutboxRepository;
   audit: AuditRepository;
+  clock: Clock;
 }) {
   return {
     /** The POS login linked to each employee, by employee id. */
@@ -126,6 +133,80 @@ export function createPosAdminService(d: {
         requestId: actor.requestId,
       });
       return { cashierCode, role, pin };
+    },
+
+    /**
+     * #75: a one-time code that a counter device types to pair. It is shown only here; the table
+     * keeps its hash. Making a new code ends the counter's earlier ones.
+     */
+    createPairingCode(actor: AdminActor, terminalCode: string): Promise<PairingCodeResponse> {
+      return inTransaction(d.db, async (trx): Promise<PairingCodeResponse> => {
+        const terminal = await d.repo.lockTerminal(trx, terminalCode);
+        if (!terminal) throw notFound();
+        const now = d.clock.now();
+        const expiresAt = new Date(now.getTime() + PAIRING_CODE_MINUTES * 60_000);
+        await d.repo.expirePairingCodes(trx, terminal.id, now);
+        const code = generatePairingCode();
+        await d.repo.insertPairingCode(trx, {
+          terminalId: terminal.id,
+          codeHash: pairingCodeHash(code),
+          expiresAt,
+          createdByUserId: actor.userId,
+        });
+        await d.outbox.insert(trx, {
+          type: 'terminal.updated',
+          entityType: 'terminal',
+          entityId: terminal.code,
+          actorId: actor.userId,
+          payload: {
+            terminalCode: terminal.code,
+            changes: ['pairing_code'],
+            assignedCashierCode: terminal.assignedCashierCode,
+            locked: terminal.locked,
+          },
+        });
+        await d.audit.insert(trx, {
+          actorType: 'admin_user',
+          actorId: actor.userId,
+          action: 'terminal.pairing_code',
+          entityType: 'terminal',
+          entityId: terminal.code,
+          after: { expiresAt: expiresAt.toISOString() },
+          requestId: actor.requestId,
+        });
+        return { code, expiresAt: expiresAt.toISOString() };
+      });
+    },
+
+    /**
+     * #81: a new 4-digit PIN for a cashier (active or not), shown once. No other active cashier
+     * and not the owner's approval PIN uses it (E.6). The cashier's open POS session goes on.
+     */
+    resetCashierPin(actor: AdminActor, cashierCode: string): Promise<ResetCashierPinResponse> {
+      return inTransaction(d.db, async (trx): Promise<ResetCashierPinResponse> => {
+        await d.pinRegistry.lock(trx);
+        const cashier = await d.repo.lockCashierByCode(trx, cashierCode);
+        if (!cashier) throw notFound();
+        const pin = await d.pinRegistry.freeCashierPin(trx);
+        await d.repo.setCashierPin(trx, cashier.id, await d.pins.hash(pin));
+        await d.outbox.insert(trx, {
+          type: 'cashier.updated',
+          entityType: 'cashier',
+          entityId: cashier.code,
+          actorId: actor.userId,
+          payload: { cashierCode: cashier.code, change: 'pin_reset' },
+          activity: { type: 'pos', text: activityText.cashierUpdated(cashier.code) },
+        });
+        await d.audit.insert(trx, {
+          actorType: 'admin_user',
+          actorId: actor.userId,
+          action: 'cashier.reset_pin',
+          entityType: 'cashier',
+          entityId: cashier.code,
+          requestId: actor.requestId,
+        });
+        return { cashierCode: cashier.code, pin };
+      });
     },
 
     /**

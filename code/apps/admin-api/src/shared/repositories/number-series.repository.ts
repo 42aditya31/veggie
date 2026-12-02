@@ -26,6 +26,23 @@ export function createNumberSeriesRepository() {
         .execute();
     },
 
+    /**
+     * The row of a financial-year series, made on its first use (OD-11: a new year restarts at 1).
+     * Call before {@link allocate}; the number keeps no gap when the command rolls back.
+     */
+    async ensure(
+      db: Database,
+      seriesKey: AdminSeriesKey,
+      fyCode: string,
+      pad: number,
+    ): Promise<void> {
+      await db
+        .insertInto('platform.number_series')
+        .values({ series_key: seriesKey, fy_code: fyCode, next_value: 1, pad, owner_app: 'admin' })
+        .onConflict((oc) => oc.columns(['series_key', 'fy_code']).doNothing())
+        .execute();
+    },
+
     async allocate(db: Database, seriesKey: AdminSeriesKey, fyCode = ''): Promise<string> {
       const row = await db
         .updateTable('platform.number_series')

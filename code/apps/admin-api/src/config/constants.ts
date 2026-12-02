@@ -51,3 +51,31 @@ export const SSE_REPLAY_PAGE_SIZE = 500;
 export const SSE_CONNECT_RATE_LIMIT_PER_MINUTE = 10;
 /** Wait before reopening a dropped LISTEN connection. */
 export const LISTEN_RETRY_MS = 5_000;
+
+/** Background jobs (04 §B.8): how often they run and their advisory lock keys. */
+export const HOUR_MS = 60 * 60 * 1000;
+export const DAY_MS = 24 * HOUR_MS;
+export const JOB_LOCK_KEYS = {
+  eventRetention: 7_001,
+  idempotencyCleanup: 7_002,
+  sessionCleanup: 7_003,
+  orphanFiles: 7_004,
+} as const;
+/** Events are kept 30 days (14 §4.1), deleted 5 000 at a time after 03:00 IST. */
+export const EVENT_RETENTION_DAYS = 30;
+export const EVENT_RETENTION_BATCH = 5_000;
+/** Idempotency keys are kept 48 h (13 §6). */
+export const IDEMPOTENCY_KEY_HOURS = 48;
+/** Revoked or expired sessions are kept 7 days after that. */
+export const ENDED_SESSION_DAYS = 7;
+/** An upload no expense uses after 24 h is removed. */
+export const ORPHAN_FILE_HOURS = 24;
+
+/** Pairing codes (04 #75): 15 minutes, 10 a minute per user (04 §E.8). */
+export const PAIRING_CODE_MINUTES = 15;
+export const PAIRING_CODE_RATE_LIMIT_PER_MINUTE = 10;
+/** `VP-P-2627-000001`: six digits (14 §4.1). */
+export const UDHAAR_RECEIPT_PAD = 6;
+
+/** "Running low": 3 or less on hand (04 §C.5, §C.2). */
+export const LOW_STOCK_MILLI = 3_000;

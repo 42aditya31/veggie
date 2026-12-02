@@ -18,8 +18,10 @@ async function main(): Promise<void> {
 
   const shutdown = (signal: NodeJS.Signals) => {
     container.logger.info({ signal }, 'shutting down');
-    void app
-      .close()
+    // Jobs first (running ones finish), then open requests and streams, then the pool.
+    void container.jobs
+      .stop()
+      .then(() => app.close())
       .then(() => container.db.destroy())
       .finally(() => process.exit(0));
   };
@@ -27,6 +29,7 @@ async function main(): Promise<void> {
   process.once('SIGTERM', shutdown);
 
   await app.listen({ host: env.HOST, port: env.PORT });
+  container.jobs.start(); // 04 §B.8
 }
 
 main().catch((err: unknown) => {

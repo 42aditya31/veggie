@@ -4,6 +4,7 @@ import argon2 from 'argon2';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { latestAuditId } from '../../../test/helpers/audit';
 import { buildTestApp } from '../../../test/helpers/build-test-app';
 import { createAdminUser } from '../../../test/helpers/factories';
 import { fixedClock, type TestClock } from '../../../test/helpers/fixed-clock';
@@ -17,11 +18,13 @@ const HOUR = 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
 
 let tdb: TestDb;
+let auditStart = 0;
 let clock: TestClock;
 let app: FastifyInstance;
 
 beforeEach(async () => {
   tdb = await openTestDb();
+  auditStart = await latestAuditId(tdb.db);
   clock = fixedClock('2026-11-30T08:00:00.000Z');
   app = await buildTestApp({ db: tdb.db, clock });
 });
@@ -56,6 +59,7 @@ const auditActions = async (entityId: string) =>
     await tdb.db
       .selectFrom('platform.audit_log')
       .select('action')
+      .where('id', '>', auditStart)
       .where('entity_type', '=', 'admin_user')
       .where('entity_id', '=', entityId)
       .orderBy('id')

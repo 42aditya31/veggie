@@ -40,6 +40,7 @@ import type { AuditRepository } from '@/shared/repositories/audit.repository';
 import type { FilesRepository } from '@/shared/repositories/files.repository';
 import type { NumberSeriesRepository } from '@/shared/repositories/number-series.repository';
 import type { OutboxRepository } from '@/shared/repositories/outbox.repository';
+import { inTransaction } from '@/shared/transaction';
 import { versionOf } from '@/shared/version';
 
 import { expensesCsv } from './expenses.csv';
@@ -477,6 +478,16 @@ export function createExpensesService(d: {
       };
     },
 
+    /** Unpaid bills, earliest due first (the dashboard's attention list, #5). */
+    async unpaidBills(): Promise<{ payee: string; amountPaise: number; dueOn: string }[]> {
+      const bills = await d.repo.unpaidBills(d.db);
+      return bills.flatMap((bill) =>
+        bill.due_on === null
+          ? []
+          : [{ payee: bill.payee, amountPaise: bill.amount_paise, dueOn: bill.due_on }],
+      );
+    },
+
     /** #58: the duplicate pre-check of the form. */
     async duplicate(query: {
       payee: string;
@@ -513,7 +524,7 @@ export function createExpensesService(d: {
         photo_file_id: input.photoFileId ?? null,
       };
       checkDates(values);
-      return d.db.transaction().execute(async (trx): Promise<SavedExpense> => {
+      return inTransaction(d.db, async (trx): Promise<SavedExpense> => {
         const category = await checkCategory(trx, values.category_id);
         // The series row lock also keeps two identical saves from both passing the check.
         const code = await d.series.allocate(trx, 'EXP');
@@ -543,7 +554,7 @@ export function createExpensesService(d: {
       ifMatch: number,
       input: UpdateExpenseRequest,
     ): Promise<SavedExpense> {
-      return d.db.transaction().execute(async (trx): Promise<SavedExpense> => {
+      return inTransaction(d.db, async (trx): Promise<SavedExpense> => {
         const expense = await lockForChange(trx, code, ifMatch);
         const current = valuesOf(expense);
         const next = editedValues(current, input);
@@ -571,7 +582,7 @@ export function createExpensesService(d: {
       ifMatch: number,
       input: MarkExpensePaidRequest,
     ): Promise<SavedExpense> {
-      return d.db.transaction().execute(async (trx): Promise<SavedExpense> => {
+      return inTransaction(d.db, async (trx): Promise<SavedExpense> => {
         const expense = await lockForChange(trx, code, ifMatch);
         if (expense.status === 'paid') throw expenseAlreadyPaid();
         const current = valuesOf(expense);
@@ -606,7 +617,7 @@ export function createExpensesService(d: {
 
     /** #63: the owner's soft delete; the row stays for the audit trail (02 F12). */
     remove(actor: AdminActor, code: string, ifMatch: number): Promise<void> {
-      return d.db.transaction().execute(async (trx): Promise<void> => {
+      return inTransaction(d.db, async (trx): Promise<void> => {
         const expense = await lockForChange(trx, code, ifMatch);
         await d.repo.softDelete(trx, expense.id, actor.userId);
         await recordChange(trx, actor, code, 'deleted', activityText.expenseDeleted(code), {
@@ -679,7 +690,7 @@ export function createExpensesService(d: {
       actor: AdminActor,
       input: UpdateExpenseBudgetsRequest,
     ): Promise<ExpenseBudgetsResponse> {
-      return d.db.transaction().execute(async (trx): Promise<ExpenseBudgetsResponse> => {
+      return inTransaction(d.db, async (trx): Promise<ExpenseBudgetsResponse> => {
         const categories = new Map((await d.repo.categories(trx)).map((c) => [c.id, c]));
         for (const item of input.items) {
           const category = categories.get(item.categoryId);

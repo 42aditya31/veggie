@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ROLE_PERMISSIONS } from '@/shared/permissions';
 
+import { latestAuditId } from '../../../test/helpers/audit';
 import { buildTestApp } from '../../../test/helpers/build-test-app';
 import { createAdminUser, createEmployee } from '../../../test/helpers/factories';
 import { fixedClock } from '../../../test/helpers/fixed-clock';
@@ -21,12 +22,14 @@ const BASE = '/api/admin/v1';
 const OWNER_PIN = '482913';
 
 let tdb: TestDb;
+let auditStart = 0;
 let app: FastifyInstance;
 let owner: { id: number; mobile: string };
 let ownerCookie: string;
 
 beforeEach(async () => {
   tdb = await openTestDb();
+  auditStart = await latestAuditId(tdb.db);
   app = await buildTestApp({ db: tdb.db, clock: fixedClock('2026-12-01T08:00:00.000Z') });
   owner = await createAdminUser(tdb.db, { role: 'owner', pin: OWNER_PIN });
   ownerCookie = await loginCookie(app, owner.mobile, OWNER_PIN);
@@ -53,6 +56,7 @@ const audits = (action: string) =>
   tdb.db
     .selectFrom('platform.audit_log')
     .select(['actor_type', 'actor_id', 'entity_type', 'entity_id', 'after'])
+    .where('id', '>', auditStart)
     .where('action', '=', action)
     .execute();
 const userRow = (id: number) =>

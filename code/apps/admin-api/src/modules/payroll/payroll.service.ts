@@ -38,6 +38,7 @@ import { uniqueViolation } from '@/shared/pg-errors';
 import type { AuditRepository } from '@/shared/repositories/audit.repository';
 import type { NumberSeriesRepository } from '@/shared/repositories/number-series.repository';
 import type { OutboxRepository } from '@/shared/repositories/outbox.repository';
+import { inTransaction } from '@/shared/transaction';
 
 import {
   type EmployeePay,
@@ -214,6 +215,23 @@ export function createPayrollService(d: {
     });
     await d.repo.linkAdvancePayment(trx, row.id, payment.id);
     await d.repo.setEmi(trx, employee.id, employee.advance_emi_paise + perMonthPaise);
+    // The advance record has its own audit row (04 §E.9); the payment gets payroll.payment.
+    await d.audit.insert(trx, {
+      actorType: 'admin_user',
+      actorId: actor.userId,
+      action: 'advance.create',
+      entityType: 'advance',
+      entityId: advanceCode,
+      after: {
+        employeeCode: employee.code,
+        amountPaise: advance.amountPaise,
+        reason: advance.reason,
+        recoveryMonths: advance.months,
+        perMonthPaise,
+        paymentCode: payment.code,
+      },
+      requestId: actor.requestId,
+    });
     return { advanceCode, payment, perMonthPaise };
   }
 
@@ -276,7 +294,7 @@ export function createPayrollService(d: {
     pay(actor: AdminActor, code: string, input: PayEmployeeRequest): Promise<PayEmployeeResponse> {
       if (!can(actor, input.kind === 'advance' ? 'advances:pay' : 'payroll:pay')) throw forbidden();
       const showAmounts = can(actor, 'finance:view_cost_profit');
-      return d.db.transaction().execute(async (trx): Promise<PayEmployeeResponse> => {
+      return inTransaction(d.db, async (trx): Promise<PayEmployeeResponse> => {
         await d.series.lock(trx, input.kind === 'advance' ? ['ADV', 'SAL'] : ['SAL']);
         const { employee, period } = await lockPayable(trx, code);
         const pay = required(await payOf(trx, [toPayrollEmployee(employee)], period), employee.id);
@@ -369,7 +387,7 @@ export function createPayrollService(d: {
     /** #50, the "Pay advance" modal: the same advance as #46, with the typed reason. */
     payAdvance(actor: AdminActor, input: PayAdvanceRequest): Promise<PayAdvanceResponse> {
       const showAmounts = can(actor, 'finance:view_cost_profit');
-      return d.db.transaction().execute(async (trx): Promise<PayAdvanceResponse> => {
+      return inTransaction(d.db, async (trx): Promise<PayAdvanceResponse> => {
         await d.series.lock(trx, ['ADV', 'SAL']);
         const { employee, period } = await lockPayable(trx, input.employeeCode);
         if (input.amountPaise > employee.monthly_salary_paise) {
@@ -410,7 +428,7 @@ export function createPayrollService(d: {
       code: string,
       emiPaise: number,
     ): Promise<{ advanceEmiPaise: number; monthsLeft: number | null }> {
-      return d.db.transaction().execute(async (trx) => {
+      return inTransaction(d.db, async (trx) => {
         const employee = await d.repo.lockEmployee(trx, code);
         if (!employee) throw notFound();
         const [balance] = await d.repo.balances(trx, [employee.id]);
@@ -464,7 +482,7 @@ export function createPayrollService(d: {
       input: { dueOn?: string | undefined },
     ): Promise<PayPeriodRow> {
       try {
-        return await d.db.transaction().execute(async (trx): Promise<PayPeriodRow> => {
+        return await inTransaction(d.db, async (trx): Promise<PayPeriodRow> => {
           const latest = await d.repo.lockLatestPeriod(trx);
           const month = latest
             ? addMonths(latest.month, 1)

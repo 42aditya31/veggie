@@ -226,6 +226,16 @@ describe('POST /employees/{code}/payments (04 #46)', () => {
     expect(advance).toMatchObject({ status: 'paid', reason: 'Advance', recovery_months: 3 });
     expect(advance.staff_payment_id).not.toBeNull();
     expect((await employeeRow(employee.id)).advance_emi_paise).toBe(83_400);
+    const audit = await tdb.db
+      .selectFrom('platform.audit_log')
+      .select(['action', 'entity_type', 'entity_id'])
+      .where('entity_id', 'in', [body.advance?.code ?? '', employee.code])
+      .orderBy('id')
+      .execute();
+    expect(audit).toEqual([
+      { action: 'advance.create', entity_type: 'advance', entity_id: body.advance?.code },
+      { action: 'payroll.payment', entity_type: 'employee', entity_id: employee.code },
+    ]);
     expect(await events(employee.code)).toMatchObject([
       { text: 'Advance ₹2,500 paid · Ravi Kumar', payload: { change: 'advance' } },
     ]);

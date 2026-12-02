@@ -1,0 +1,77 @@
+### Products, prices & stock (04 §C.3–C.5). Sign in first with auth.http; mutations need X-VP-Client.
+# Costs and margins are left out for the Manager. Stock changes take an Idempotency-Key.
+
+### Categories (04 #13)
+GET http://localhost:4001/api/admin/v1/categories
+
+### Products with chip counts (04 #14): filter=all|out_of_stock|not_tracked, q
+GET http://localhost:4001/api/admin/v1/products?filter=all
+
+### Add a product (04 #16), owner only: ₹28 cost at 40 % sells at ₹39
+POST http://localhost:4001/api/admin/v1/products
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{
+  "name": "Tomato",
+  "nameHi": "Tamatar",
+  "categoryId": 1,
+  "unit": "kg",
+  "costPaise": 2800,
+  "marginPct": 40,
+  "trackStock": true,
+  "onHandMilli": 10000
+}
+
+### Edit a product (04 #17). If-Match = the version (ETag) from #15.
+PATCH http://localhost:4001/api/admin/v1/products/1
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+If-Match: "1796025600000"
+
+{ "marginPct": 45, "onHandMilli": 12000 }
+
+### Save margins (04 #19)
+POST http://localhost:4001/api/admin/v1/products/margin-updates
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{ "items": [{ "productId": 1, "marginPct": 50 }] }
+
+### Preview today's costs, then save them (04 #10, #11)
+POST http://localhost:4001/api/admin/v1/prices/daily-costs/preview
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{ "items": [{ "productId": 1, "costPaise": 3000 }] }
+
+### Save & update prices (04 #11)
+POST http://localhost:4001/api/admin/v1/prices/daily-costs
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{ "items": [{ "productId": 1, "costPaise": 3000 }] }
+
+### Add stock (04 #21)
+POST http://localhost:4001/api/admin/v1/stock/receipts
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+Idempotency-Key: {{$uuid}}
+
+{ "productId": 1, "qtyMilli": 5000 }
+
+### Record wastage (04 #22)
+POST http://localhost:4001/api/admin/v1/stock/wastage
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+Idempotency-Key: {{$uuid}}
+
+{ "productId": 1, "qtyMilli": 1500, "reason": "spoiled" }
+
+### Count & correct (04 #25)
+POST http://localhost:4001/api/admin/v1/stock/counts
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+Idempotency-Key: {{$uuid}}
+
+{ "productId": 1, "countedMilli": 20000 }

@@ -1,11 +1,22 @@
 import { createDb, type Database } from '@vp/database';
-import { createLogger, type Logger } from '@vp/server-core';
+import { captureError, createLogger, type Logger } from '@vp/server-core';
 
 import type { Env } from './config/env';
+import { eventRetentionJob } from './jobs/event-retention.job';
+import { idempotencyCleanupJob } from './jobs/idempotency-cleanup.job';
+import { orphanFilesJob } from './jobs/orphan-files.job';
+import { createScheduler } from './jobs/scheduler';
+import { sessionCleanupJob } from './jobs/session-cleanup.job';
 import { createActivityRepository } from './modules/activity/activity.repository';
 import { createActivityService } from './modules/activity/activity.service';
 import { createAuthRepository } from './modules/auth/auth.repository';
 import { createAuthService } from './modules/auth/auth.service';
+import { createCustomersRepository } from './modules/customers/customers.repository';
+import { createCustomersService } from './modules/customers/customers.service';
+import { createDashboardRepository } from './modules/dashboard/dashboard.repository';
+import { createDashboardService } from './modules/dashboard/dashboard.service';
+import { createDayCloseRepository } from './modules/day-close/day-close.repository';
+import { createDayCloseService } from './modules/day-close/day-close.service';
 import { createEmployeesRepository } from './modules/employees/employees.repository';
 import { createEmployeesService } from './modules/employees/employees.service';
 import { createExpensesRepository } from './modules/expenses/expenses.repository';
@@ -14,10 +25,16 @@ import { createPayrollRepository } from './modules/payroll/payroll.repository';
 import { createPayrollService } from './modules/payroll/payroll.service';
 import { createPosAdminRepository } from './modules/pos-admin/pos-admin.repository';
 import { createPosAdminService } from './modules/pos-admin/pos-admin.service';
+import { createPricesRepository } from './modules/prices/prices.repository';
+import { createPricesService } from './modules/prices/prices.service';
+import { createProductsRepository } from './modules/products/products.repository';
+import { createProductsService } from './modules/products/products.service';
 import { createSettingsRepository } from './modules/settings/settings.repository';
 import { createSettingsService } from './modules/settings/settings.service';
 import { createStaffRepository } from './modules/staff/staff.repository';
 import { createStaffService } from './modules/staff/staff.service';
+import { createStockRepository } from './modules/stock/stock.repository';
+import { createStockService } from './modules/stock/stock.service';
 import { createEventHub, createOutboxListener } from './plugins/sse';
 import { type Clock, systemClock } from './shared/clock';
 import { createFileStore } from './shared/file-store';
@@ -52,6 +69,7 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
   const pins = createPinService();
   const pinRegistry = createPinRegistry({ repo: createPinRegistryRepository(), pins });
   const series = createNumberSeriesRepository();
+  const files = createFileStore(env.FILES_DIR);
 
   const auth = createAuthService({
     db,
@@ -81,6 +99,8 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
     clock,
   });
   const posAdmin = createPosAdminService({
+    db,
+    clock,
     repo: createPosAdminRepository(),
     series,
     pinRegistry,
@@ -115,11 +135,56 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
     audit,
     clock,
     payroll,
-    files: createFileStore(env.FILES_DIR),
+    files,
     fileRecords: createFilesRepository(),
   });
 
   const activity = createActivityService({ db, repo: createActivityRepository() });
+  const products = createProductsService({
+    db,
+    repo: createProductsRepository(),
+    outbox,
+    audit,
+    clock,
+  });
+  const prices = createPricesService({
+    db,
+    repo: createPricesRepository(),
+    outbox,
+    audit,
+    clock,
+  });
+  const stock = createStockService({
+    db,
+    repo: createStockRepository(),
+    outbox,
+    audit,
+    clock,
+  });
+  const customers = createCustomersService({
+    db,
+    repo: createCustomersRepository(),
+    series,
+    outbox,
+    audit,
+    clock,
+  });
+  const dashboard = createDashboardService({
+    db,
+    repo: createDashboardRepository(),
+    prices,
+    expenses,
+    employees,
+    stock,
+    clock,
+  });
+  const dayClose = createDayCloseService({
+    db,
+    repo: createDayCloseRepository(),
+    outbox,
+    audit,
+    clock,
+  });
   const hub = createEventHub({ db, outbox, clock, logger });
   const events = {
     hub,
@@ -128,6 +193,20 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
         ? null
         : createOutboxListener({ databaseUrl: env.DATABASE_URL, hub, logger }),
   };
+
+  const jobs = createScheduler({
+    db,
+    logger,
+    jobs: [
+      eventRetentionJob({ clock }),
+      idempotencyCleanupJob({ clock }),
+      sessionCleanupJob({ clock }),
+      orphanFilesJob({ clock, files }),
+    ],
+    onError: (error, job) => {
+      captureError(error, { job: job.name });
+    },
+  });
 
   return {
     env,
@@ -141,7 +220,15 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
     payroll,
     expenses,
     activity,
+    products,
+    prices,
+    stock,
+    customers,
+    posAdmin,
+    dashboard,
+    dayClose,
     events,
+    jobs,
   };
 }
 
