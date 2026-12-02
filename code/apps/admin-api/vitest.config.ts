@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { configDefaults, defineConfig } from 'vitest/config';
@@ -12,10 +13,39 @@ const INTEGRATION = [
   'test/integration/**/*.test.ts',
 ];
 
+/** Money, stock, payroll and PIN rules (04 §F.4): their services and mappers are tested more. */
+const STRICT_MODULES = new Set([
+  'prices',
+  'products',
+  'stock',
+  'customers',
+  'day-close',
+  'payroll',
+  'employees',
+  'expenses',
+  'pos-admin',
+]);
+const modules = readdirSync(new URL('./src/modules', import.meta.url));
+
 export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   test: {
     environment: 'node',
+    // 04 §F.4, per module: checked by every CI test run, and locally by `test:coverage`.
+    coverage: {
+      enabled: process.env.CI !== undefined,
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.test.ts'],
+      reporter: ['text-summary'],
+      thresholds: Object.fromEntries(
+        modules.map((name) =>
+          STRICT_MODULES.has(name)
+            ? [`src/modules/${name}/*.{service,mapper}.ts`, { lines: 90, branches: 85 }]
+            : [`src/modules/${name}/*.ts`, { lines: 80 }],
+        ),
+      ),
+    },
     projects: [
       {
         extends: true,

@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "smoke": "node ../../scripts/smoke-api.mjs",
     "cli": "tsx --env-file-if-exists=.env src/cli/index.ts"
   },

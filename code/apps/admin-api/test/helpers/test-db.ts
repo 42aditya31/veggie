@@ -50,6 +50,8 @@ class SavepointDriver extends PostgresDriver {
 
 export interface TestDb {
   db: Database;
+  /** Runs `work`, then undoes what it wrote: the next request sees the same rows again. */
+  undone<T>(work: () => Promise<T>): Promise<T>;
   /** Rolls back everything the test wrote and closes the connection. */
   rollback(): Promise<void>;
 }
@@ -84,6 +86,15 @@ export async function openTestDb(): Promise<TestDb> {
   });
   return {
     db,
+    undone: async (work) => {
+      await client.query('savepoint undone');
+      try {
+        return await work();
+      } finally {
+        await client.query('rollback to savepoint undone');
+        await client.query('release savepoint undone');
+      }
+    },
     rollback: async () => {
       await client.query('rollback');
       await client.end();

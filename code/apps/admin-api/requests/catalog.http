@@ -7,6 +7,9 @@ GET http://localhost:4001/api/admin/v1/categories
 ### Products with chip counts (04 #14): filter=all|out_of_stock|not_tracked, q
 GET http://localhost:4001/api/admin/v1/products?filter=all
 
+### One product (04 #15); its ETag is the version for #17
+GET http://localhost:4001/api/admin/v1/products/1
+
 ### Add a product (04 #16), owner only: ₹28 cost at 40 % sells at ₹39
 POST http://localhost:4001/api/admin/v1/products
 Content-Type: application/json
@@ -31,12 +34,26 @@ If-Match: "1796025600000"
 
 { "marginPct": 45, "onHandMilli": 12000 }
 
+### Remove a product from the list (04 #18), owner only
+POST http://localhost:4001/api/admin/v1/products/1/archive
+X-VP-Client: admin-web@dev
+
 ### Save margins (04 #19)
 POST http://localhost:4001/api/admin/v1/products/margin-updates
 Content-Type: application/json
 X-VP-Client: admin-web@dev
 
 { "items": [{ "productId": 1, "marginPct": 50 }] }
+
+### The cost grid (04 #9): categoryId, q
+GET http://localhost:4001/api/admin/v1/prices
+
+### In stock or out, for an item whose stock is not counted (04 #12)
+PUT http://localhost:4001/api/admin/v1/products/2/availability
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{ "available": false }
 
 ### Preview today's costs, then save them (04 #10, #11)
 POST http://localhost:4001/api/admin/v1/prices/daily-costs/preview
@@ -51,6 +68,15 @@ Content-Type: application/json
 X-VP-Client: admin-web@dev
 
 { "items": [{ "productId": 1, "costPaise": 3000 }] }
+
+### Stock cards and the counted items (04 #20)
+GET http://localhost:4001/api/admin/v1/stock/overview
+
+### The day's wastage (04 #23): date, limit, cursor
+GET http://localhost:4001/api/admin/v1/stock/wastage
+
+### Items the counter oversold (04 #24)
+GET http://localhost:4001/api/admin/v1/stock/mismatches
 
 ### Add stock (04 #21)
 POST http://localhost:4001/api/admin/v1/stock/receipts
