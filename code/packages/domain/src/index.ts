@@ -6,6 +6,8 @@ export { formatSeriesCode, fyCode } from './codes';
 export { businessDate, formatDate, formatPayMonth } from './dates';
 export { normaliseMobile } from './mobile';
 export { formatInr, formatRupeesPlain } from './money';
+export { isBigCostChange, priceFromCost } from './pricing';
+export { costOfQtyPaise, formatQtyNumber } from './quantity';
 export {
   advanceInstalmentPaise,
   monthsLeft,
