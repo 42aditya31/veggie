@@ -2,12 +2,12 @@
 
 There is one PostgreSQL 17 database, with one migration stream and one generated type file (ADR-004). Spec: [14](../../../docs/SPEC_TECHNICAL/14_DATABASE_ARCHITECTURE.md), [07 §4](../../../docs/SPEC_TECHNICAL/07_PNPM_WORKSPACE_ARCHITECTURE.md#4-shared-packages).
 
-|                      |                                                                                                                                                                         |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Owner**            | Tech lead (DB owner). Migrations for a schema are written by that schema's owner (table below)                                                                          |
-| **Consumers**        | `@vp/admin-api`, `@vp/pos-api` only. Frontends must never depend on it (`no-frontend-to-server` rule)                                                                   |
-| **Public API**       | `createDb`, `checkConnection`, `Database`, `DB` (generated), `SCHEMA_NAMES`/`SCHEMA_OWNERS`. Test-only: `@vp/database/testing` (`createDummyDb`, `createUnreachableDb`) |
-| **Must not contain** | Business queries (repositories live in each backend), service logic                                                                                                     |
+|                      |                                                                                                                                                                                                                                   |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Owner**            | Tech lead (DB owner). Migrations for a schema are written by that schema's owner (table below)                                                                                                                                    |
+| **Consumers**        | `@vp/admin-api`, `@vp/pos-api` only. Frontends must never depend on it (`no-frontend-to-server` rule)                                                                                                                             |
+| **Public API**       | `createDb`, `checkConnection`, `connectListener` (a connection of its own for `LISTEN`), `Database`, `DB` (generated), `SCHEMA_NAMES`/`SCHEMA_OWNERS`. Test-only: `@vp/database/testing` (`createDummyDb`, `createUnreachableDb`) |
+| **Must not contain** | Business queries (repositories live in each backend), service logic                                                                                                                                                               |
 
 Importing the package registers the `pg` type parsers, so `int8` arrives as a `number` and `date` as a `'YYYY-MM-DD'` string (never a JS `Date` at local midnight). `pnpm db:codegen` types them the same way (14 §7).
 

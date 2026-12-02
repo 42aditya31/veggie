@@ -45,6 +45,19 @@ export function createDb({
   return new Kysely<DB>({ dialect: new PostgresDialect({ pool }) });
 }
 
+/**
+ * A connection of its own for `LISTEN` (04 §B.9), outside the pool: it stays open for the life of
+ * the process. The caller ends it.
+ */
+export async function connectListener({
+  connectionString,
+  applicationName,
+}: Omit<CreateDbOptions, 'max'>): Promise<pg.Client> {
+  const client = new pg.Client({ connectionString, application_name: applicationName });
+  await client.connect();
+  return client;
+}
+
 /** Readiness probe: `SELECT 1` must answer within `timeoutMs` (04 §C.17, 06 §G). */
 export async function checkConnection<T>(db: Kysely<T>, timeoutMs = 1000): Promise<void> {
   let timer: NodeJS.Timeout | undefined;
