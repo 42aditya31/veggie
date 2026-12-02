@@ -3,7 +3,7 @@ import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 
 import { AppError } from './errors';
-import { captureError } from './glitchtip';
+import { captureError, type ErrorActor } from './glitchtip';
 
 export interface ErrorHandlingOptions {
   /**
@@ -11,6 +11,8 @@ export interface ErrorHandlingOptions {
    * the request lets the copy depend on the route. Return undefined for the generic handling.
    */
   mapError?: (err: unknown, req: FastifyRequest) => AppError | undefined;
+  /** Who is signed in, for the report of an unexpected error. */
+  actorOf?: (req: FastifyRequest) => ErrorActor | null;
 }
 
 const VALIDATION_MESSAGE = 'Some fields are not valid.';
@@ -83,7 +85,11 @@ export function registerErrorHandling(app: FastifyInstance, opts: ErrorHandlingO
       return send(reply, req, appErr);
     }
     req.log.error({ err }, 'unexpected error');
-    captureError(err, { requestId: req.id, route: req.routeOptions.url ?? req.url });
+    captureError(err, {
+      requestId: req.id,
+      route: req.routeOptions.url ?? req.url,
+      actor: opts.actorOf?.(req) ?? null,
+    });
     return send(
       reply,
       req,

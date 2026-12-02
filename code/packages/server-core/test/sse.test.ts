@@ -235,3 +235,16 @@ describe('SseHub', () => {
     expect(isValid).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('a reconnecting client', () => {
+  it('is reported with how far back it starts', async () => {
+    const onReplay = vi.fn();
+    const { hub } = hubOver(rowsUpTo(10), { onReplay });
+
+    await hub.connect(client(1, 4).options); // events 5 to 10
+    await hub.connect(client(2, null).options); // a fresh stream replays nothing
+
+    expect(onReplay.mock.calls).toEqual([[6]]);
+    hub.closeAll();
+  });
+});

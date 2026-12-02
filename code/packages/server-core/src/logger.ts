@@ -1,37 +1,53 @@
 import { pino, type Logger, type LevelWithSilent } from 'pino';
 
-/**
- * Paths never written to logs (02 §8.2, 06 §F.4): PINs, pairing codes, tokens, cookies and the
- * Authorization header.
- */
-export const REDACT_PATHS = [
-  'req.headers.authorization',
-  'req.headers.cookie',
-  'res.headers["set-cookie"]',
-  '*.pin',
-  '*.approvalPin',
-  '*.currentPin',
-  '*.newPin',
-  '*.pairingCode',
-  '*.password',
-  '*.token',
+/** Hidden in every log line, on the line itself or one level down (02 §8.2, 04 §B.10, 06 §F.4). */
+const HIDDEN_FIELDS = [
+  'pin',
+  'approvalPin',
+  'currentPin',
+  'newPin',
+  'pinHash',
+  'pairingCode',
+  'password',
+  'token',
+  'mobile',
 ];
+
+/**
+ * What a log hides: PINs, their hashes, pairing codes, tokens, mobile numbers, cookies and the
+ * Authorization header. With `mobileEnd` a mobile number keeps its last 5 digits (Admin, 04 §B.10);
+ * the POS hides all of it (06 §F.4).
+ */
+export const redaction = ({ mobileEnd = false }: { mobileEnd?: boolean } = {}) => ({
+  paths: [
+    'req.headers.authorization',
+    'req.headers.cookie',
+    'res.headers["set-cookie"]',
+    ...HIDDEN_FIELDS.flatMap((field) => [field, `*.${field}`]),
+  ],
+  censor: (value: unknown, path: string[]): string =>
+    mobileEnd && path.at(-1) === 'mobile' && typeof value === 'string'
+      ? `XXXXX${value.slice(-5)}`
+      : '[REDACTED]',
+});
 
 export interface CreateLoggerOptions {
   /** Service name in every line, e.g. "admin-api". */
   name: string;
   level: LevelWithSilent;
+  /** Show the last 5 digits of mobile numbers; otherwise they are hidden ({@link redaction}). */
+  mobileEnd?: boolean;
 }
 
 /**
  * Structured JSON logs to stdout (02 §13). In development, pipe through pino-pretty
  * (the apps' `dev` script does this). There is no transport in-process.
  */
-export function createLogger({ name, level }: CreateLoggerOptions): Logger {
+export function createLogger({ name, level, mobileEnd = false }: CreateLoggerOptions): Logger {
   return pino({
     name,
     level,
-    redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
+    redact: redaction({ mobileEnd }),
     // The URL is logged without its query string: lookups carry mobiles in the query (06 §B.2).
     serializers: {
       req: (req: { method: string; url: string; id: string }) => ({

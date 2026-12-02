@@ -29,6 +29,8 @@ export interface SseHubOptions<Row extends { seq: number }> {
   toEnvelope: (row: Row) => SseEnvelope;
   now: () => Date;
   onError: (error: unknown) => void;
+  /** A client reconnected this many events back (at most: sequence numbers can skip). */
+  onReplay?: (events: number) => void;
 }
 
 interface Stream extends SseClient {
@@ -101,6 +103,7 @@ export class SseHub<Row extends { seq: number }> {
         );
       } else {
         delivered = client.lastEventId;
+        this.#options.onReplay?.(latest - delivered);
       }
     }
     const theirs = [...this.#streams].filter((s) => s.userId === client.userId);

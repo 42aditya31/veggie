@@ -70,22 +70,33 @@ export function initGlitchTip({
     // No user info, cookies, bodies or query strings leave the process (02 §13).
     dataCollection: { userInfo: false, cookies: false, httpBodies: [], urlQueryParams: false },
     tracesSampleRate: 0,
+    initialScope: { tags: { app: serverName.replace(/^vp-/, '') } }, // e.g. "admin-api" (04 §F.6)
     beforeSend: scrubEvent,
   });
   return true;
 }
 
+/** Who made a request: id and role only, never a name or a mobile number (02 §8.2). */
+export interface ErrorActor {
+  id: number;
+  role: string;
+}
+
 /**
- * Reports an unexpected error: a 5xx with its request, or a failed background job by name.
- * It is a no-op when GlitchTip is not initialised.
+ * Reports an unexpected error: a 5xx with its request and who was signed in, or a background job
+ * by name. It is a no-op when GlitchTip is not initialised.
  */
 export function captureError(
   err: unknown,
-  context: { requestId: string; route?: string } | { job: string },
+  context: { requestId: string; route?: string; actor?: ErrorActor | null } | { job: string },
 ): void {
   const tags =
     'job' in context
       ? { job: context.job }
-      : { requestId: context.requestId, ...(context.route ? { route: context.route } : {}) };
+      : {
+          request_id: context.requestId,
+          ...(context.route ? { route: context.route } : {}),
+          ...(context.actor ? { actor_id: context.actor.id, actor_role: context.actor.role } : {}),
+        };
   Sentry.captureException(err, { tags });
 }

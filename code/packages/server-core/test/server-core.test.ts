@@ -21,7 +21,7 @@ import {
   scrubEvent,
   serverEnvSchema,
 } from '../src';
-import { REDACT_PATHS } from '../src/logger';
+import { redaction } from '../src/logger';
 
 const PEPPER = Buffer.alloc(32, 7).toString('base64');
 
@@ -224,16 +224,39 @@ describe('scrubEvent', () => {
 });
 
 describe('log redaction', () => {
-  it('never writes a PIN field, whatever the request names it', () => {
+  /** One log line, as the app's logger would write it. */
+  function logged(entry: object, options?: { mobileEnd: boolean }): string {
     const lines: string[] = [];
-    const log = pino(
-      { redact: { paths: REDACT_PATHS, censor: '[REDACTED]' } },
-      {
-        write: (line: string) => lines.push(line),
-      },
+    const sink = { write: (line: string) => lines.push(line) };
+    pino({ redact: redaction(options) }, sink).info(entry);
+    return lines.join('');
+  }
+
+  it('never writes a PIN field, whatever the request names it', () => {
+    const line = logged({
+      body: { pin: '1111', approvalPin: '2222', currentPin: '482913', newPin: '4321' },
+    });
+    expect(line).not.toMatch(/1111|2222|482913|4321/);
+  });
+
+  it('never writes a PIN hash, nor a secret put straight on the line', () => {
+    const line = logged({ pin: '5555', pinHash: '$argon2id$a', user: { pinHash: '$argon2id$b' } });
+    expect(line).not.toMatch(/5555|argon2id/);
+  });
+
+  it('hides a mobile number completely (06 §F.4)', () => {
+    const line = logged({ mobile: '9820012345', user: { mobile: '9820054321' } });
+    expect(line).not.toMatch(/98200|12345|54321/);
+  });
+
+  it('shows its last 5 digits where the app asks for that (Admin, 04 §B.10)', () => {
+    const line = logged(
+      { mobile: '9820012345', user: { mobile: '9820054321', pin: '1234' } },
+      { mobileEnd: true },
     );
-    log.info({ body: { pin: '1111', approvalPin: '2222', currentPin: '482913', newPin: '4321' } });
-    expect(lines.join('')).not.toMatch(/1111|2222|482913|4321/);
+    expect(line).toContain('"mobile":"XXXXX12345"');
+    expect(line).toContain('"user":{"mobile":"XXXXX54321","pin":"[REDACTED]"}');
+    expect(line).not.toContain('98200');
   });
 });
 
