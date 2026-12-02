@@ -115,6 +115,7 @@ Each app validates its environment at startup. A missing or invalid value stops 
 | pos-api | `MIN_CLIENT_VERSION` | no | Oldest pos-web allowed (default 0.0.0) |
 | database | `MIGRATION_DATABASE_URL` | yes | Role `vp_migrator` (migrations and codegen only) |
 | admin-api tests | `ADMIN_API_TEST_DATABASE_URL` | no | Database for API tests, role `vp_admin_app`. Default: the local `pnpm db:up` database; CI sets it |
+| admin-api tests | `ADMIN_API_TEST_SUPERUSER_URL` | no | Superuser of the same server: the race tests create a scratch database and drop it. Localhost only. Default: the local `pnpm db:up` one |
 | admin-web, pos-web | `VITE_API_BASE`, `VITE_GLITCHTIP_DSN`, `VITE_RELEASE`, `VITE_API_MOCKS` | no | API path, GlitchTip, release, MSW mock mode |
 | pos-web | `VITE_ENABLE_DEMO_SCALE` | no | Simulated scale (refused in production builds) |
 

@@ -517,7 +517,7 @@ export type Container = ReturnType<typeof createContainer>;
 
 5xx never expose SQL, table names or stack traces (02 §8.2).
 
-**As built** [Decision]: `registerErrorHandling(app, { mapError })` passes the request, so the employee-mobile copy follows the form (POST add, PATCH edit). A broken foreign key answers **400** `VALIDATION_FAILED` (as the `ValidationError` row and the C.0.3 registry say; the 422 in the table above is read as a slip) with "Refresh and try again." on the field the constraint name `<table>_<column>_fkey` gives, else 500. `products_price_lte_mrp_chk` is mapped when products land: its copy needs the product's MRP. Every service transaction goes through `shared/transaction.ts` `inTransaction`, which retries a deadlock once; a 503 `BUSY_RETRY` is logged at warn and not sent to GlitchTip (F.6).
+**As built** [Decision]: `registerErrorHandling(app, { mapError })` passes the request, so the employee-mobile copy follows the form (POST add, PATCH edit). A broken foreign key answers **400** `VALIDATION_FAILED` (as the `ValidationError` row and the C.0.3 registry say; the 422 in the table above is read as a slip) with "Refresh and try again." on the field the constraint name `<table>_<column>_fkey` gives, else 500. `products_price_lte_mrp_chk` is mapped when products land: its copy needs the product's MRP. Services check for a taken value first; when two requests race for it, the map gives the loser the same message, so services do not catch unique violations themselves. Every service transaction goes through `shared/transaction.ts` `inTransaction`, which retries a deadlock once; a 503 `BUSY_RETRY` is logged at warn and not sent to GlitchTip (F.6).
 
 ### B.7 Configuration and environment
 
@@ -536,6 +536,8 @@ export type Container = ReturnType<typeof createContainer>;
 | `PUBLIC_ORIGIN` | `string().url()` | `https://admin.<domain>`; used by the Origin check |
 
 No other variables in v1 (07 §10.1). Feature constants (limits, TTLs) live in code (`src/config/constants.ts`).
+
+**As built** [Decision]: in production a missing `FILES_DIR` stops the start (making it would hide a forgotten volume); in development it is made. A folder that cannot be written to stops the start everywhere.
 
 ### B.8 Background jobs
 
@@ -573,21 +575,24 @@ const listener = new OutboxListener({                     // server-core imports
                                    applicationName: 'vp-admin-api-listen' }), // connection
   channel: 'vp_events', retryMs: 5_000,
   onNotify: () => void hub.pump(),                        // NOTIFY is a wake-up only; hub reads rows by seq
-  onError: (err) => logger.warn({ err }, 'event listener connection failed; retrying'),
+  onError: …,                                            // lost: error + GlitchTip, once; retries: warn (F.6)
 });
 app.addHook('onReady', async () => { hub.start(); await listener.start(); });
-app.addHook('onClose', async () => { await listener.stop(); hub.closeAll(); });
+// preClose, not onClose: Fastify waits for open responses first, and a stream never ends by itself
+app.addHook('preClose', async () => { hub.closeAll(); await listener.stop(); });
 ```
 
 Route `GET /events/stream` (authenticated, any role): sets `Content-Type: text/event-stream`, `Cache-Control: no-store`, `X-Accel-Buffering: no`; registers the client with `Last-Event-ID` (header or `?lastEventId=`). Replay: if `lastEventId < oldestSeq − 1` → send one `resync.required` and continue live; else replay `seq > lastEventId` in pages of 500. Max 5 concurrent streams per admin user (oldest closed). Every 60 s the hub re-validates each client's session (revoked/expired → close stream; the client's next request gets 401). Events are not filtered by role: Admin event payloads never contain cost, margin, salary or PIN data (rule enforced by `events-match-schemas.test.ts`).
 
 Events streamed to Admin: `product.updated`, `stock.changed`, `cashier.updated`, `terminal.updated`, `settings.updated`, `bill.completed`, `bill.edited`, `bill.customer_set`, `customer.updated`, `terminal_session.changed`, `terminal.heartbeat_lost`, `terminal.heartbeat_restored`, `terminal_device.paired`, `expense.changed`, `staff.changed`, `day_close.changed`, `resync.required`, and any future type except `session.ended` (clients ignore unknown types, 13 §7). Admin-emitted payloads: [C.16.3](#c163-events-emitted-by-the-admin-backend).
 
-**As built** [Decision]: the route hands each stream to the hub with `connect({ userId, lastEventId, write, end, isValid })`. The minute's session check is `auth.isSessionLive`, which does not count as activity, so an open tab does not keep an idle session alive (E.2). A `Last-Event-ID` ahead of the newest event (a reset database) also gets `resync.required`, sent as `{ seq: <newest>, type: 'resync.required', entity: { type: 'stream', id: '' }, payload: {} }`; a malformed one starts a fresh stream; the header wins over `?lastEventId=`. Tests run without the LISTEN connection (`createContainer(env, { listen: false })`) and pump the hub themselves. Known limit, for the tech lead: streams follow events by sequence, so an event whose transaction commits after a later sequence was already sent is missed by open streams (one hint lost until the next refetch); holding back for a moment past a gap in the sequence would close it.
+**As built** [Decision]: the route hands each stream to the hub with `connect({ userId, lastEventId, write, end, isValid })`. The minute's session check is `auth.isSessionLive`, which does not count as activity, so an open tab does not keep an idle session alive (E.2). A `Last-Event-ID` ahead of the newest event (a reset database) also gets `resync.required`, sent as `{ seq: <newest>, type: 'resync.required', entity: { type: 'stream', id: '' }, payload: {} }`; a malformed one starts a fresh stream; the header wins over `?lastEventId=`. The stream's headers are sent at once, so the browser knows it is open before the first event. Tests run without the LISTEN connection (`createContainer(env, { listen: false })`) and pump the hub themselves. Known limit, for the tech lead: streams follow events by sequence, so an event whose transaction commits after a later sequence was already sent is missed by open streams (one hint lost until the next refetch); holding back for a moment past a gap in the sequence would close it.
 
 ### B.10 Logging
 
-`createLogger()` from `@vp/server-core` (pino JSON to stdout). Admin adds redaction paths: `req.headers.cookie`, `req.headers.authorization`, `res.headers["set-cookie"]`, `*.pin`, `*.newPin`, `*.currentPin`, `*.pinHash`, `*.pairingCode`, `*.code` **only** on pairing routes (by route-level child logger), `*.mobile` (masked `XXXXX` + last 5). Request/response bodies are never logged. Levels: F.5.
+`createLogger()` from `@vp/server-core` (pino JSON to stdout). Admin adds redaction paths: `req.headers.cookie`, `req.headers.authorization`, `res.headers["set-cookie"]`, `*.pin`, `*.newPin`, `*.currentPin`, `*.pinHash`, `*.pairingCode`, `*.code` **only** on pairing routes (by route-level child logger), `*.mobile` (masked `XXXXX` + last 5). Request/response bodies are never logged. Levels: F.6.
+
+**As built** [Decision]: the shared paths are `redaction()` in `@vp/server-core` (a draft for the tech lead), on the line itself and one level down; mobile numbers are hidden unless the app asks for their last 5 digits, as the Admin does (`mobileEnd`; the POS hides them, 06 §F.4); the pairing route adds `*.code` with a route-level child logger. `test/integration/secrets-in-logs.test.ts` checks every endpoint that makes or takes a secret.
 
 ### B.11 File uploads (expense bill photos)
 
@@ -1653,6 +1658,8 @@ Payload schemas go into `@vp/api-core/events.ts` (K3). Payloads carry ids and ch
 
 `GET /healthz` → `200 { status: 'ok', release }` (process alive; no DB). `GET /readyz` → `200 { status: 'ready' }` when `SELECT 1` succeeds within 1 s **and** the LISTEN connection is connected; else `503 { status: 'not_ready', reason }`. Both at the process root (not under `/api/admin`), not proxied by nginx, no auth, excluded from rate limiting and request logging at `info`.
 
+**As built** [Decision]: `reason` names the first check that failed: `database`, `migrations` (G) or `events` (the LISTEN connection).
+
 ---
 
 ## D. Database usage
@@ -1879,6 +1886,8 @@ Same-origin `SameSite=Strict` cookie **plus** on every `POST/PUT/PATCH/DELETE`: 
 - **Field omission**: only in `*.mapper.ts`, keyed on `can(actor, 'finance:view_cost_profit')`; response schemas strip unknown keys as a second guard. Omitted for the Manager: product `costPaise`, `marginPct`, `earnPerUnitPaise`; preview `oldCostPaise`/`newCostPaise`; stock and dashboard `stockValueAtCostPaise`; dashboard `estGrossProfit`, `salaryStillToPayPaise`, the `salary_still_to_pay` attention row; every employee amount (salary, payroll totals, paid/left/due/gross/recovery, salary paid this year, advance balance/EMI on the Employees endpoints, payment amounts, salary account); advance-options `monthlySalaryPaise`; the amount inside `ADVANCE_EXCEEDS_SALARY` messages.
 - The "Viewing as" preview never reaches the server (02 §7.1).
 
+**As built** [Decision]: a payment `note` is a sentence with amounts in it ("Part payment · ₹4,000 balance", "Advance balance ₹802", "ADV-002 · recover ₹1,000 × 2 months"). On the Employees endpoints (#43, #46) the Manager gets the words, with every amount shown as "₹ ••••" (AB-OQ-29). The bell's `staff` lines (#90) are treated the same (AB-OQ-30); the stored text and the owner's view keep the amounts. The sweep test (F.3 I4) compares the owner's and the Manager's answers key by key on every endpoint, so a new leak fails it.
+
 ### E.6 PINs
 
 | Rule | Detail |
@@ -1950,6 +1959,8 @@ Exceeded → `429 RATE_LIMITED` with `Retry-After`.
 
 Local: `pnpm db:up && pnpm db:migrate && pnpm --filter @vp/admin-api test`. CI: PostgreSQL 17 service container (07 §11 `api` job). Time is injected (`fixedClock`) — tests never depend on wall clock; IST boundary tests use instants `…T18:29:59Z` / `…T18:30:00Z`.
 
+**As built** [Decision]: `test/integration/` holds the checks over every endpoint (who may call it: `rbac-matrix`; what the Manager never gets: `field-omission`), `readiness`, and `races`. Race tests commit on several connections, so they run in a scratch database of their own (`test/helpers/scratch-db.ts`): created on the local or CI server, migrated, seeded and dropped. Nothing is truncated, so a developer's data stays. Creating it needs the server's superuser (`ADMIN_API_TEST_SUPERUSER_URL`, default the local Docker one; only localhost is accepted).
+
 ### F.3 Critical test cases (must exist before a module is "done")
 
 | # | Case | Expected |
@@ -1997,9 +2008,13 @@ Local: `pnpm db:up && pnpm db:migrate && pnpm --filter @vp/admin-api test`. CI: 
 - Coverage via `vitest --coverage` (v8) per module glob; CI fails below threshold.
 - Contract tests per 13 §11 run in the `api` job; fixture validity runs in `packages/admin-contracts`.
 
+**As built** [Decision]: the thresholds are in `apps/admin-api/vitest.config.ts`, one per module. They are checked on every test run in CI (`CI` is set) and locally with `pnpm --filter @vp/admin-api test:coverage`.
+
 ### F.5 Performance considerations
 
 Targets on the 14 §9 volume (single SM-L2 VPS): p95 ≤ 150 ms for reads, ≤ 300 ms for `/dashboard/summary` and reports (≤ 92 days), ≤ 300 ms for commands, ≤ 1.5 s for PIN-creating commands (Argon2). Pool max 10; long work (CSV of `all`) streams rows with a cursor (`pg` query stream through Kysely `.stream()`), never buffering more than 1 000 rows. SSE clients cost one in-memory entry each; replay reads ≤ 500 rows per page.
+
+**As built** [Decision]: the CSV export reads the book page by page (1 000 rows, by date and code) while it is sent, which needs no cursor package (`pg-cursor` would be a new dependency).
 
 ### F.6 Observability
 
@@ -2012,6 +2027,8 @@ Targets on the 14 §9 volume (single SM-L2 VPS): p95 ≤ 150 ms for reads, ≤ 3
 
 GlitchTip (`vp-admin-api`, `@sentry/node` via `initGlitchTip`): only 5xx/unexpected; tags `app=admin-api`, `release`, `route` (pattern), `request_id`, `actor_id`, `actor_role`; no user names, mobiles, PINs, cookies, bodies; performance tracing off (02 §13).
 
+**As built** [Decision]: an idle database connection that breaks (a database restart) is logged at `error` and replaced; without that handling the process would stop. The actor tags come from `registerErrorHandling({ actorOf })`, the replay warning from `SseHub`'s `onReplay` (both in `@vp/server-core`, a draft for the tech lead).
+
 ---
 
 ## G. Infrastructure integration
@@ -2023,9 +2040,11 @@ GlitchTip (`vp-admin-api`, `@sentry/node` via `initGlitchTip`): only 5xx/unexpec
 | Volume | host `/var/lib/veggiepoint/files` mounted at the same path, `FILES_DIR` points to it; writable by `node` |
 | Health | Docker `HEALTHCHECK` `wget -qO- http://127.0.0.1:4001/healthz`; deploy waits for `/readyz` |
 | Migrations | run by the one-off migrator container **before** the new admin-api starts (14 §7); the app never runs migrations itself and refuses to start if the latest migration in the bundle is not applied (`kysely_migration` check in `/readyz` and at boot) |
+| Migrations, as built [Decision] | The app roles may not read `public` (provisioning), so the check reads the view `platform.applied_migrations` (14 §4.1) and looks for `LATEST_MIGRATION` of `@vp/database`. Not applied: the app exits and names the command to run. Database not reachable at boot: a warning, and `/readyz` stays 503 until it answers |
 | GlitchTip | `GLITCHTIP_DSN`, `RELEASE` = image tag |
 | nginx | `admin.<domain>`: `location /api/admin/ { proxy_pass http://admin-api:4001; }`; `client_max_body_size 6m` (photo upload); for `/api/admin/v1/events/stream`: `proxy_buffering off; proxy_read_timeout 1h;` (02 §12) |
 | Shutdown | `SIGTERM` → stop accepting, close SSE streams, stop jobs and LISTEN, finish in-flight requests (10 s), close the pool |
+| Shutdown, as built [Decision] | `src/shutdown.ts`: requests and jobs stop together, then the pool closes; after 10 s the process exits with code 1 |
 | Backups | not owned by the app (02 §12); note [Z-17](#appendix-z--proposed-changes-to-foundation-documents): `FILES_DIR` must be in the backup scope |
 
 ---
@@ -2259,6 +2278,8 @@ OD-09, OD-13 and OD-22 do not affect this app (POS rules, Android scale, release
 | AB-OQ-26 | Product create/archive permission (no key in 02) | Owner (`products:edit_pricing`) | #16, #18 |
 | AB-OQ-27 | Duplicate expense: block or warn? (design blocks; 14 says warn) | Block unless `confirmDuplicate`, which the v1 FE never sends | #60–#62 |
 | AB-OQ-28 | "Wastage today" scope (prototype summed all entries) | Today's business date | #4, #20, #23 |
+| AB-OQ-29 | Payment notes carry salary and advance amounts; the design shows them to the Manager too | Words kept, amounts as "₹ ••••" for the Manager | #43, #46 |
+| AB-OQ-30 | The bell line "Salary ₹X paid · {name}" reaches the Manager | Words kept, amounts as "₹ ••••" for the Manager on every `staff` line (decided 2026-12-02; the design shows them). The expense book still shows them (AB-OQ-13) | #90 |
 
 ### Not specifiable for lack of product information
 

@@ -83,6 +83,7 @@ Each app role has `statement_timeout = '10s'`, `idle_in_transaction_session_time
 | `platform.audit_log` | S I | I |
 | `platform.files` | S I U D (D for orphan-upload cleanup) | — |
 | `platform.idempotency_keys` | S I U D | — |
+| `platform.applied_migrations` (view) | S | — |
 | `catalog.*` | S I U | S |
 | `inventory.stock_levels` | S I U | S U(`on_hand_milli`, `mismatch`, `mismatch_since`, `updated_at`) |
 | `inventory.stock_movements` | S I | S I — types `sale`, `bill_edit` only (RLS §5.3) |
@@ -202,6 +203,9 @@ Indexes: `(created_at)`, `(activity_type, seq DESC) WHERE activity_type IS NOT N
 
 #### `platform.files`
 `id` uuid PK default `gen_random_uuid()` · `storage_key` text NN UNIQUE (relative path under the files volume) · `mime_type` text NN CHECK in (`image/jpeg`, `image/png`, `image/webp`) · `size_bytes` int NN ≤ 5 MB · `sha256` bytea NN · `created_by_user_id` FK NN.
+
+#### `platform.applied_migrations` (view)
+`name` text: the migrations this database has, read from Kysely's bookkeeping table in `public`, which no app role may use. The Admin Backend checks it before it starts (04 §G).
 
 #### `platform.idempotency_keys` (Admin) and `sales.idempotency_keys` (POS) — same shape
 `key` text · `scope` text (route id, e.g. `POST /customers/:code/payments`) · `actor_id` bigint · `request_hash` bytea NN · `status_code` smallint · `response_body` jsonb · `created_at`. PK (`scope`, `actor_id`, `key`). Rows older than 48 h deleted daily.
