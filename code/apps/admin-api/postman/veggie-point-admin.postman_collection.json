@@ -1,0 +1,1845 @@
+{
+  "info": {
+    "_postman_id": "6f1d2c9e-8b3a-4c5d-9e7f-1a2b3c4d5e6f",
+    "name": "Veggie Point · Admin API (local)",
+    "description": "Every Admin API endpoint built so far, against your local `admin-api`. Setup and order: `apps/admin-api/postman/README.md`.\n\n1. Pick the **Veggie Point · local** environment and fill `ownerMobile` and `ownerPin`.\n2. Send **1 · Sign in → Sign in (owner)** first.\n3. Go through the folders in order: requests save codes and versions (ETags) for the next ones.\n\nMoney is in paise (₹1 = 100). Every request gets the `X-VP-Client` header and the saved session from the collection's pre-request script.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Before every request in this collection.",
+          "// 1. Changes need X-VP-Client (CSRF guard, spec 04 §E.4); harmless on reads.",
+          "pm.request.headers.upsert({ key: 'X-VP-Client', value: 'admin-web@postman' });",
+          "// 2. The session saved by \"Sign in\". The API marks its cookie Secure, which Postman may",
+          "//    not send back over http://, so the session is kept in a variable and sent here.",
+          "const sessionId = pm.collectionVariables.get('sessionId');",
+          "if (sessionId) pm.request.headers.upsert({ key: 'Cookie', value: 'vp_admin_sid=' + sessionId });",
+          "// 3. Values for request bodies: today's shop date (IST), a week later, a fresh mobile.",
+          "const day = (offsetDays) => new Date(Date.now() + 330 * 60000 + offsetDays * 86400000).toISOString().slice(0, 10);",
+          "pm.variables.set('today', day(0));",
+          "pm.variables.set('inAWeek', day(7));",
+          "pm.variables.set('randomMobile', '+91 9' + String(Math.floor(Math.random() * 1e9)).padStart(9, '0'));"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// After every request: a server error is never expected.",
+          "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));",
+          "// Refusals: show the error code and message in the console.",
+          "const type = pm.response.headers.get('Content-Type') || '';",
+          "if (pm.response.code >= 400 && type.indexOf('json') !== -1) {",
+          "  const error = pm.response.json().error;",
+          "  if (error) console.log(error.code + ': ' + error.message, error.details || '');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "api",
+      "value": "{{baseUrl}}/api/admin/v1"
+    },
+    {
+      "key": "sessionId",
+      "value": "",
+      "description": "Set by Sign in"
+    },
+    {
+      "key": "newApprovalPin",
+      "value": "5678",
+      "description": "Used by Change owner approval PIN"
+    },
+    {
+      "key": "settingsEtag",
+      "value": ""
+    },
+    {
+      "key": "adminUserId",
+      "value": ""
+    },
+    {
+      "key": "managerMobile",
+      "value": ""
+    },
+    {
+      "key": "managerPin",
+      "value": ""
+    },
+    {
+      "key": "employeeCode",
+      "value": ""
+    },
+    {
+      "key": "employeeEtag",
+      "value": ""
+    },
+    {
+      "key": "categoryId",
+      "value": "1"
+    },
+    {
+      "key": "photoFileId",
+      "value": ""
+    },
+    {
+      "key": "expenseCode",
+      "value": ""
+    },
+    {
+      "key": "expenseEtag",
+      "value": ""
+    },
+    {
+      "key": "billCode",
+      "value": ""
+    },
+    {
+      "key": "billEtag",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0 · Health",
+      "description": "Process checks at the server root (not under `/api/admin/v1`). No sign-in needed.",
+      "item": [
+        {
+          "name": "Liveness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/healthz",
+              "host": ["{{baseUrl}}"],
+              "path": ["healthz"]
+            },
+            "description": "The process is running."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Readiness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/readyz",
+              "host": ["{{baseUrl}}"],
+              "path": ["readyz"]
+            },
+            "description": "The process can reach the database."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 · Sign in",
+      "description": "Spec 04 §C.1. Run **Sign in (owner)** before anything else: it saves the session for every other request.",
+      "item": [
+        {
+          "name": "Sign in (owner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/auth/login",
+              "host": ["{{api}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "#1. Uses `ownerMobile` and `ownerPin` from the environment and saves the session.\n\nCareful: 5 wrong PINs within 15 minutes lock sign-in for 15 minutes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobile\": \"{{ownerMobile}}\",\n  \"pin\": \"{{ownerPin}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const cookie = pm.response.headers.all()",
+                  "  .find((h) => h.key.toLowerCase() === 'set-cookie' && h.value.startsWith('vp_admin_sid='));",
+                  "if (cookie) pm.collectionVariables.set('sessionId', cookie.value.split(';')[0].slice('vp_admin_sid='.length));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in (Manager)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/auth/login",
+              "host": ["{{api}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "#1 as the Manager made by **3 · Staff & roles → Add a Manager login** (it saves the mobile and PIN). The Manager sees no salary figures and gets 403 on owner-only requests. Sign in as the owner again to go back.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobile\": \"{{managerMobile}}\",\n  \"pin\": \"{{managerPin}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const cookie = pm.response.headers.all()",
+                  "  .find((h) => h.key.toLowerCase() === 'set-cookie' && h.value.startsWith('vp_admin_sid='));",
+                  "if (cookie) pm.collectionVariables.set('sessionId', cookie.value.split(';')[0].slice('vp_admin_sid='.length));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Who am I",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/auth/me",
+              "host": ["{{api}}"],
+              "path": ["auth", "me"]
+            },
+            "description": "#3. The signed-in user, role, permissions and session."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/auth/logout",
+              "host": ["{{api}}"],
+              "path": ["auth", "logout"]
+            },
+            "description": "#2. Always 204; forgets the saved session."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));",
+                  "pm.collectionVariables.set('sessionId', '');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 · Settings (owner)",
+      "description": "Spec 04 §C.15. The Manager can read, not change.",
+      "item": [
+        {
+          "name": "Read settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/settings",
+              "host": ["{{api}}"],
+              "path": ["settings"]
+            },
+            "description": "#87. Saves the version (ETag) for **Change settings**."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const etag = pm.response.headers.get('ETag');",
+                  "if (etag) pm.collectionVariables.set('settingsEtag', etag);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change settings",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{settingsEtag}}",
+                "description": "The version (ETag) saved by an earlier request."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/settings",
+              "host": ["{{api}}"],
+              "path": ["settings"]
+            },
+            "description": "#88. Needs `If-Match`: with an old version the answer is 412 and the current settings.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopPhone\": \"+91 98200 12345\",\n  \"upiId\": \"veggiepoint@okaxis\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const etag = pm.response.headers.get('ETag');",
+                  "if (etag) pm.collectionVariables.set('settingsEtag', etag);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change owner approval PIN",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/settings/owner-approval-pin",
+              "host": ["{{api}}"],
+              "path": ["settings", "owner-approval-pin"]
+            },
+            "description": "#89. Your 6-digit PIN, then a new 4-digit approval PIN (collection variable `newApprovalPin`). It must differ from every active cashier PIN. This really changes the PIN in your database.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPin\": \"{{ownerPin}}\",\n  \"newPin\": \"{{newApprovalPin}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 204', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 · Staff & roles (owner)",
+      "description": "Spec 04 §C.14.",
+      "item": [
+        {
+          "name": "Permission matrix",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/permissions/matrix",
+              "host": ["{{api}}"],
+              "path": ["permissions", "matrix"]
+            },
+            "description": "#83. Who may do what, as the server enforces it."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add a Manager login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/admin-users",
+              "host": ["{{api}}"],
+              "path": ["admin-users"]
+            },
+            "description": "#84. A random mobile each time. The 6-digit PIN is in the response once; it is saved so **Sign in (Manager)** works straight away.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sunita Rao\",\n  \"mobile\": \"{{randomMobile}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('adminUserId', body.user.id);",
+                  "  pm.collectionVariables.set('managerMobile', body.user.mobile);",
+                  "  pm.collectionVariables.set('managerPin', body.pin);",
+                  "  console.log('New Manager PIN (shown once):', body.pin);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reset a Manager's PIN",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/admin-users/{{adminUserId}}/pin-reset",
+              "host": ["{{api}}"],
+              "path": ["admin-users", "{{adminUserId}}", "pin-reset"]
+            },
+            "description": "#85. Ends the Manager's sessions; the new PIN is shown once and saved."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set('managerPin', pm.response.json().pin);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deactivate a Manager",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/admin-users/{{adminUserId}}/deactivate",
+              "host": ["{{api}}"],
+              "path": ["admin-users", "{{adminUserId}}", "deactivate"]
+            },
+            "description": "#86. The login stops working at once."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4 · Employees",
+      "description": "Spec 04 §C.10. Salary figures are left out for the Manager.",
+      "item": [
+        {
+          "name": "Staff list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/employees",
+              "host": ["{{api}}"],
+              "path": ["employees"],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "pooja",
+                  "disabled": true,
+                  "description": "Part of name, role, code or mobile"
+                },
+                {
+                  "key": "payStatus",
+                  "value": "partial",
+                  "disabled": true,
+                  "description": "paid | partial | pending"
+                }
+              ]
+            },
+            "description": "#42. Pay status and KPIs for the current pay month. Picks the first employee for the next requests when none is saved yet."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items || [];",
+                  "if (!pm.collectionVariables.get('employeeCode') && items.length > 0) {",
+                  "  pm.collectionVariables.set('employeeCode', items[0].code);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add employee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/employees",
+              "host": ["{{api}}"],
+              "path": ["employees"]
+            },
+            "description": "#44. ₹12,000 a month (amounts are in paise). Saves the new code. With `designation` `cashier` or `store_manager` and `createPosLogin: true` it also makes a POS login.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Imran Shaikh\",\n  \"mobile\": \"{{randomMobile}}\",\n  \"joinedOn\": \"{{today}}\",\n  \"monthlySalaryPaise\": 1200000,\n  \"designation\": \"packer_helper\",\n  \"createPosLogin\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('employeeCode', body.employee.code);",
+                  "  if (body.posLogin) console.log('POS PIN (shown once):', body.posLogin.pin);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Employee drawer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/employees/{{employeeCode}}",
+              "host": ["{{api}}"],
+              "path": ["employees", "{{employeeCode}}"]
+            },
+            "description": "#43. Details, salary card and payment history. Saves the version for **Save changes**."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const etag = pm.response.headers.get('ETag');",
+                  "if (etag) pm.collectionVariables.set('employeeEtag', etag);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save changes",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{employeeEtag}}",
+                "description": "The version (ETag) saved by an earlier request."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/employees/{{employeeCode}}",
+              "host": ["{{api}}"],
+              "path": ["employees", "{{employeeCode}}"]
+            },
+            "description": "#45. Owner only. Masked numbers only: 6 or more digits in a row are refused.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monthlySalaryPaise\": 1400000,\n  \"salaryAccountMasked\": \"HDFC •••• 2207\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const etag = pm.response.headers.get('ETag');",
+                  "if (etag) pm.collectionVariables.set('employeeEtag', etag);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5 · Payroll & advances",
+      "description": "Spec 04 §C.11. Uses the employee saved in **4 · Employees**. Payments go to the current pay month.",
+      "item": [
+        {
+          "name": "Pay months",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/pay-periods",
+              "host": ["{{api}}"],
+              "path": ["pay-periods"]
+            },
+            "description": "#48. Newest first; the open one is current."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pay salary",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A new UUID per send. Put a fixed UUID here and send twice to see the replay."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/employees/{{employeeCode}}/payments",
+              "host": ["{{api}}"],
+              "path": ["employees", "{{employeeCode}}", "payments"]
+            },
+            "description": "#46. Owner only. The first salary payment of the month also books the planned advance recovery. Paying more than is left answers 422 with the amount left.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"salary\",\n  \"amountPaise\": 500000,\n  \"mode\": \"upi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pay advance (drawer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A new UUID per send. Put a fixed UUID here and send twice to see the replay."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/employees/{{employeeCode}}/payments",
+              "host": ["{{api}}"],
+              "path": ["employees", "{{employeeCode}}", "payments"]
+            },
+            "description": "#46. Up to one month's salary; recovered over 1, 2, 3, 4 or 6 months. The Manager may pay advances.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"advance\",\n  \"amountPaise\": 250000,\n  \"mode\": \"cash\",\n  \"recoveryMonths\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pay bonus",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A new UUID per send. Put a fixed UUID here and send twice to see the replay."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/employees/{{employeeCode}}/payments",
+              "host": ["{{api}}"],
+              "path": ["employees", "{{employeeCode}}", "payments"]
+            },
+            "description": "#46. No upper limit; books no recovery.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"bonus\",\n  \"amountPaise\": 100000,\n  \"mode\": \"cash\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change monthly deduction",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/employees/{{employeeCode}}/advance-emi",
+              "host": ["{{api}}"],
+              "path": ["employees", "{{employeeCode}}", "advance-emi"]
+            },
+            "description": "#47. Owner only. From 0 up to the advance balance.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"advanceEmiPaise\": 50000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pay advance (modal)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A new UUID per send. Put a fixed UUID here and send twice to see the replay."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/advances",
+              "host": ["{{api}}"],
+              "path": ["advances"]
+            },
+            "description": "#50. The \"Pay advance\" window, with a reason.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employeeCode\": \"{{employeeCode}}\",\n  \"amountPaise\": 300000,\n  \"reason\": \"School fees\",\n  \"recoveryMonths\": 2,\n  \"mode\": \"upi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Advance history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/advances?limit=50",
+              "host": ["{{api}}"],
+              "path": ["advances"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "nextCursor of the previous page"
+                }
+              ]
+            },
+            "description": "#51. Newest first, a page at a time."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Running advances",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/advances/running",
+              "host": ["{{api}}"],
+              "path": ["advances", "running"]
+            },
+            "description": "#52. Balances, monthly deductions and what comes off next."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Employees for “Pay advance”",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/advances/employee-options",
+              "host": ["{{api}}"],
+              "path": ["advances", "employee-options"]
+            },
+            "description": "#53. Active employees; the salary only for the owner."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Open next pay month (careful)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/pay-periods",
+              "host": ["{{api}}"],
+              "path": ["pay-periods"]
+            },
+            "description": "#49. Owner only. Closes the current pay month in your database and opens the next one; payments then go to the new month. Send it only when you mean to.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6 · Expenses & budgets",
+      "description": "Spec 04 §C.12. Needs the ten expense categories, which the required seed does not add yet (they wait for the design's colours): see README → Expense categories. Amounts are shown to the Manager here.",
+      "item": [
+        {
+          "name": "Categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/expense-categories",
+              "host": ["{{api}}"],
+              "path": ["expense-categories"]
+            },
+            "description": "#54. Saves the first category the form may use (not a payroll one)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const usable = (pm.response.json().items || []).find((c) => !c.isPayroll);",
+                  "if (usable) pm.collectionVariables.set('categoryId', usable.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/expenses/overview",
+              "host": ["{{api}}"],
+              "path": ["expenses", "overview"],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-11",
+                  "disabled": true,
+                  "description": "YYYY-MM; default this month"
+                }
+              ]
+            },
+            "description": "#55. KPIs, budgets, bills to pay, advances, last 3 months, recent entries."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "All expenses",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/expenses?limit=50",
+              "host": ["{{api}}"],
+              "path": ["expenses"],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "all",
+                  "disabled": true,
+                  "description": "YYYY-MM or all; default this month"
+                },
+                {
+                  "key": "categoryId",
+                  "value": "{{categoryId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "unpaid",
+                  "disabled": true,
+                  "description": "paid | unpaid"
+                },
+                {
+                  "key": "q",
+                  "value": "dairy",
+                  "disabled": true,
+                  "description": "Payee, category, code, reference or note"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "nextCursor of the previous page"
+                }
+              ]
+            },
+            "description": "#56. Manual expenses and payroll payments together, newest first."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Export CSV",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/expenses/export.csv?month=all",
+              "host": ["{{api}}"],
+              "path": ["expenses", "export.csv"],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "all"
+                }
+              ]
+            },
+            "description": "#57. Same filters as **All expenses**. Use “Save response → Save to a file” to download it."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload bill photo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/expense-photos",
+              "host": ["{{api}}"],
+              "path": ["expense-photos"]
+            },
+            "description": "#64. In the Body tab, choose a JPG or PNG file for the `photo` key first. Saves the file id; add `\"photoFileId\": \"{{photoFileId}}\"` to **Add expense** to attach it.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": [],
+                  "description": "Pick a JPG or PNG under 5 MB"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('photoFileId', pm.response.json().fileId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "View bill photo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/expense-photos/{{photoFileId}}",
+              "host": ["{{api}}"],
+              "path": ["expense-photos", "{{photoFileId}}"]
+            },
+            "description": "#65. Postman shows the image."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add expense (paid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A new UUID per send. Put a fixed UUID here and send twice to see the replay."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/expenses",
+              "host": ["{{api}}"],
+              "path": ["expenses"]
+            },
+            "description": "#60. Send it twice: the second time it is refused as a likely duplicate (409), as in the design.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payee\": \"Vashi APMC · vegetables\",\n  \"amountPaise\": 1250000,\n  \"date\": \"{{today}}\",\n  \"status\": \"paid\",\n  \"categoryId\": {{categoryId}},\n  \"mode\": \"cash\",\n  \"reference\": \"SLIP-77\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('expenseCode', pm.response.json().code);",
+                  "const etag = pm.response.headers.get('ETag');",
+                  "if (etag) pm.collectionVariables.set('expenseEtag', etag);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Duplicate check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/expenses/duplicates?payee=Vashi APMC · vegetables&amountPaise=1250000&date={{today}}",
+              "host": ["{{api}}"],
+              "path": ["expenses", "duplicates"],
+              "query": [
+                {
+                  "key": "payee",
+                  "value": "Vashi APMC · vegetables"
+                },
+                {
+                  "key": "amountPaise",
+                  "value": "1250000"
+                },
+                {
+                  "key": "date",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "excludeCode",
+                  "value": "{{expenseCode}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "#58. The form's pre-check: the matching code, or null."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add bill to pay later",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A new UUID per send. Put a fixed UUID here and send twice to see the replay."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/expenses",
+              "host": ["{{api}}"],
+              "path": ["expenses"]
+            },
+            "description": "#60. Due in a week; shows under “Bills to pay”.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payee\": \"Shree Dairy · 15-day credit\",\n  \"amountPaise\": 980000,\n  \"date\": \"{{today}}\",\n  \"dueOn\": \"{{inAWeek}}\",\n  \"status\": \"unpaid\",\n  \"categoryId\": {{categoryId}},\n  \"mode\": \"upi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('billCode', pm.response.json().code);",
+                  "const etag = pm.response.headers.get('ETag');",
+                  "if (etag) pm.collectionVariables.set('billEtag', etag);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Expense form data",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/expenses/{{expenseCode}}",
+              "host": ["{{api}}"],
+              "path": ["expenses", "{{expenseCode}}"]
+            },
+            "description": "#59. Saves the version for the changes below."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const etag = pm.response.headers.get('ETag');",
+                  "if (etag) pm.collectionVariables.set('expenseEtag', etag);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save changes",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{expenseEtag}}",
+                "description": "The version (ETag) saved by an earlier request."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/expenses/{{expenseCode}}",
+              "host": ["{{api}}"],
+              "path": ["expenses", "{{expenseCode}}"]
+            },
+            "description": "#61. Any field of **Add expense**.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Edited from Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const etag = pm.response.headers.get('ETag');",
+                  "if (etag) pm.collectionVariables.set('expenseEtag', etag);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark bill paid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{billEtag}}",
+                "description": "The version (ETag) saved by an earlier request."
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A new UUID per send. Put a fixed UUID here and send twice to see the replay."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/expenses/{{billCode}}/mark-paid",
+              "host": ["{{api}}"],
+              "path": ["expenses", "{{billCode}}", "mark-paid"]
+            },
+            "description": "#62. A second time answers 409 “This bill is already paid.”",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paidOn\": \"{{today}}\",\n  \"mode\": \"upi\",\n  \"reference\": \"UPI 4471\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const etag = pm.response.headers.get('ETag');",
+                  "if (etag) pm.collectionVariables.set('billEtag', etag);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete expense (owner)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "{{expenseEtag}}",
+                "description": "The version (ETag) saved by an earlier request."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/expenses/{{expenseCode}}",
+              "host": ["{{api}}"],
+              "path": ["expenses", "{{expenseCode}}"]
+            },
+            "description": "#63. A soft delete: the row stays for the audit trail."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 204', () => pm.response.to.have.status(204));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Budgets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/expense-budgets",
+              "host": ["{{api}}"],
+              "path": ["expense-budgets"]
+            },
+            "description": "#66. One monthly figure per category; 0 = no budget."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save budgets (owner)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/expense-budgets",
+              "host": ["{{api}}"],
+              "path": ["expense-budgets"]
+            },
+            "description": "#67. Only the listed categories change. Staff advances can't have a budget.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"categoryId\": {{categoryId}}, \"monthlyBudgetPaise\": 9000000 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7 · Activity & live events",
+      "description": "Spec 04 §C.16. Any signed-in user.",
+      "item": [
+        {
+          "name": "Activity feed",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/activity?limit=12",
+              "host": ["{{api}}"],
+              "path": ["activity"],
+              "query": [
+                {
+                  "key": "types",
+                  "value": "sale,edit,pos",
+                  "disabled": true,
+                  "description": "Comma list of sale, edit, pos, price, stock, staff, expense; default all"
+                },
+                {
+                  "key": "limit",
+                  "value": "12"
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "nextCursor of the previous page"
+                }
+              ]
+            },
+            "description": "#90. The bell's feed, newest first. Changes made with the other folders show up here."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Live event stream",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Last-Event-ID",
+                "value": "0",
+                "disabled": true,
+                "description": "Replay what came after this event; too old → one resync.required"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/events/stream",
+              "host": ["{{api}}"],
+              "path": ["events", "stream"]
+            },
+            "description": "#91. Stays open: Postman lists the events as they arrive (send a change from another tab, e.g. Add expense) and a `: ping` every 15 seconds. Press Cancel to stop. At most 5 streams per user."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "8 · Refusals to try",
+      "description": "Harmless requests that show how the API says no.",
+      "item": [
+        {
+          "name": "Old version → 412",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "\"1\""
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/settings",
+              "host": ["{{api}}"],
+              "path": ["settings"]
+            },
+            "description": "A stale `If-Match`: 412 “Updated elsewhere. Showing the latest.” with the current settings in `details.current`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopPhone\": \"+91 98200 12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 412', () => pm.response.to.have.status(412));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No Idempotency-Key → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/expenses",
+              "host": ["{{api}}"],
+              "path": ["expenses"]
+            },
+            "description": "Money-moving requests need a key: 400 “Refresh and try again.”",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payee\": \"Tea stall\",\n  \"amountPaise\": 5000,\n  \"date\": \"{{today}}\",\n  \"status\": \"paid\",\n  \"categoryId\": {{categoryId}},\n  \"mode\": \"cash\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No client header → 403",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/auth/logout",
+              "host": ["{{api}}"],
+              "path": ["auth", "logout"]
+            },
+            "description": "The CSRF guard: a change without `X-VP-Client` is refused (and you stay signed in)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.request.headers.remove('X-VP-Client');"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 403', () => pm.response.to.have.status(403));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Form validation → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A new UUID per send. Put a fixed UUID here and send twice to see the replay."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/expenses",
+              "host": ["{{api}}"],
+              "path": ["expenses"]
+            },
+            "description": "The first failing field's message: “Enter who was paid or what it was for.”",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payee\": \"  \",\n  \"amountPaise\": 0,\n  \"date\": \"{{today}}\",\n  \"status\": \"paid\",\n  \"categoryId\": {{categoryId}},\n  \"mode\": \"cash\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 400', () => pm.response.to.have.status(400));"]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
