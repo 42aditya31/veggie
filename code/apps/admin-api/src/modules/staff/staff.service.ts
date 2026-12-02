@@ -1,11 +1,31 @@
+import {
+  type CreateManagerRequest,
+  type CreateManagerResponse,
+  type DeactivateManagerResponse,
+  PERMISSIONS,
+  type PermissionMatrixResponse,
+  type ResetManagerPinResponse,
+} from '@vp/admin-contracts';
 import type { Database } from '@vp/database';
-import pg from 'pg';
 
+import { ADMIN_PIN_DIGITS } from '@/config/constants';
+import type { AdminActor } from '@/shared/actor';
 import type { Clock } from '@/shared/clock';
-import type { PinService } from '@/shared/pin';
+import {
+  cannotDeactivateOwner,
+  duplicateAdminMobile,
+  employeeAlreadyHasLogin,
+  employeeInactive,
+  notFound,
+  ownerPinResetRefused,
+} from '@/shared/errors';
+import { ROLE_PERMISSIONS } from '@/shared/permissions';
+import { uniqueViolation } from '@/shared/pg-errors';
+import { generatePin, type PinService } from '@/shared/pin';
 import type { PinRegistry } from '@/shared/pin-registry';
 import type { AuditRepository } from '@/shared/repositories/audit.repository';
 
+import { toAdminUserRow } from './staff.mapper';
 import type { StaffRepository } from './staff.repository';
 
 export interface NewOwner {
@@ -33,15 +53,10 @@ export type CreateOwnerResult =
 export type ResetOwnerPinResult =
   { ok: true; revokedSessions: number } | { ok: false; reason: 'not_active_owner' };
 
-/** The constraint name of a unique violation, else undefined. */
-function uniqueViolation(error: unknown): string | undefined {
-  return error instanceof pg.DatabaseError && error.code === '23505' ? error.constraint : undefined;
-}
-
 /**
- * Back-office users. For now the owner bootstrap and the owner PIN reset, run from the server
- * command line only (04 §D.7, 02 §6.1); the Staff & roles endpoints (#82–#86) join it later.
- * Expected refusals come back as results for the command to explain, not as HTTP errors.
+ * Back-office users: the Owner-only Staff & roles endpoints (04 §C.14 #83–#86), and the owner
+ * bootstrap and PIN reset run from the server command line (04 §D.7, 02 §6.1). The command-line
+ * methods return expected refusals as results for the command to explain, not as HTTP errors.
  */
 export function createStaffService(d: {
   db: Database;
@@ -62,6 +77,121 @@ export function createStaffService(d: {
   }
 
   return {
+    /** #83: generated from ROLE_PERMISSIONS, so the owner sees the map the server enforces. */
+    permissionMatrix(): PermissionMatrixResponse {
+      return {
+        roles: ['owner', 'manager'],
+        permissions: PERMISSIONS.map((key) => ({
+          key,
+          owner: ROLE_PERMISSIONS.owner.has(key),
+          manager: ROLE_PERMISSIONS.manager.has(key),
+        })),
+      };
+    },
+
+    /**
+     * #84: a Manager login with a server-generated 6-digit PIN, returned once. Checks in the
+     * order of 04 #84: mobile not taken, then the linked employee active and without a login.
+     */
+    async createManager(
+      actor: AdminActor,
+      input: CreateManagerRequest,
+    ): Promise<CreateManagerResponse> {
+      const pin = generatePin(ADMIN_PIN_DIGITS);
+      const pinHash = await d.pins.hash(pin);
+      try {
+        const user = await d.db.transaction().execute(async (trx) => {
+          if (await d.repo.findUserByMobile(trx, input.mobile)) throw duplicateAdminMobile();
+          let employee: { id: number; code: string } | null = null;
+          if (input.employeeCode !== undefined) {
+            const found = await d.repo.findEmployeeByCode(trx, input.employeeCode);
+            if (!found) throw notFound();
+            if (found.status !== 'active') throw employeeInactive();
+            if (await d.repo.employeeHasLogin(trx, found.id)) {
+              throw employeeAlreadyHasLogin('back-office');
+            }
+            employee = found;
+          }
+          const created = await d.repo.insertManager(trx, {
+            name: input.name,
+            mobile: input.mobile,
+            pinHash,
+            employeeId: employee?.id ?? null,
+          });
+          const row = toAdminUserRow(created, employee?.code ?? null);
+          await d.audit.insert(trx, {
+            actorType: 'admin_user',
+            actorId: actor.userId,
+            action: 'admin_user.create',
+            entityType: 'admin_user',
+            entityId: String(row.id),
+            after: { name: row.name, role: row.role, employeeCode: row.employeeCode },
+            requestId: actor.requestId,
+          });
+          return row;
+        });
+        return { user, pin };
+      } catch (error) {
+        // A parallel request can take the mobile or the employee between the check and insert.
+        const constraint = uniqueViolation(error);
+        if (constraint === 'admin_users_mobile_key') throw duplicateAdminMobile();
+        if (constraint === 'admin_users_employee_id_key') {
+          throw employeeAlreadyHasLogin('back-office');
+        }
+        throw error;
+      }
+    },
+
+    /**
+     * #85: a new 6-digit PIN for a Manager; failed tries and the lock are cleared and every
+     * session of that login ends. The owner's PIN is reset with the server command instead.
+     */
+    async resetManagerPin(actor: AdminActor, userId: number): Promise<ResetManagerPinResponse> {
+      const user = await d.repo.findUser(d.db, userId);
+      if (!user) throw notFound();
+      if (user.role === 'owner') throw ownerPinResetRefused();
+      const pin = generatePin(ADMIN_PIN_DIGITS);
+      const pinHash = await d.pins.hash(pin);
+      await d.db.transaction().execute(async (trx) => {
+        const locked = await d.repo.lockUser(trx, userId);
+        if (!locked) throw notFound();
+        if (locked.role === 'owner') throw ownerPinResetRefused();
+        await d.repo.resetPin(trx, userId, pinHash);
+        await d.repo.revokeAllSessions(trx, userId, d.clock.now());
+        await d.audit.insert(trx, {
+          actorType: 'admin_user',
+          actorId: actor.userId,
+          action: 'admin_user.reset_pin',
+          entityType: 'admin_user',
+          entityId: String(userId),
+          requestId: actor.requestId,
+        });
+      });
+      return { id: userId, pin };
+    },
+
+    /** #86: the login stops working at once (its sessions end); the owner's cannot be. */
+    deactivateManager(actor: AdminActor, userId: number): Promise<DeactivateManagerResponse> {
+      return d.db.transaction().execute(async (trx): Promise<DeactivateManagerResponse> => {
+        const user = await d.repo.lockUser(trx, userId);
+        if (!user) throw notFound();
+        if (user.role === 'owner') throw cannotDeactivateOwner();
+        if (user.active) {
+          await d.repo.deactivate(trx, userId);
+          await d.repo.revokeAllSessions(trx, userId, d.clock.now());
+          await d.audit.insert(trx, {
+            actorType: 'admin_user',
+            actorId: actor.userId,
+            action: 'admin_user.deactivate',
+            entityType: 'admin_user',
+            entityId: String(userId),
+            requestId: actor.requestId,
+          });
+        }
+        return { id: userId, active: false };
+      });
+    },
+
     /** A quick check so the command can stop before asking for PINs. */
     createOwnerBlocker: (mobile: string) =>
       d.db.transaction().execute((trx) => createOwnerBlocker(trx, mobile)),

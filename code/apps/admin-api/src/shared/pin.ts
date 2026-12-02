@@ -1,6 +1,17 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 
 import argon2 from 'argon2';
+
+/**
+ * A new random PIN, zero-padded: 6 digits for back-office logins (OD-03), 4 for cashiers
+ * (04 §E.6). Always crypto.randomInt, never Math.random.
+ */
+export function generatePin(
+  digits: number,
+  random: (min: number, max: number) => number = randomInt,
+): string {
+  return String(random(0, 10 ** digits)).padStart(digits, '0');
+}
 
 /** Argon2id at the OWASP minimum (04 §E.6). This module is the only caller of argon2. */
 const OPTIONS = {

@@ -30,3 +30,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<AdminRole, ReadonlySet<Permission
 /** The role's keys in catalogue order, so responses are stable. */
 export const permissionList = (role: AdminRole): Permission[] =>
   PERMISSIONS.filter((p) => ROLE_PERMISSIONS[role].has(p));
+
+/** Whether the signed-in user holds a key: services use it for rules that depend on the input. */
+export const can = (actor: { permissions: ReadonlySet<Permission> }, key: Permission): boolean =>
+  actor.permissions.has(key);

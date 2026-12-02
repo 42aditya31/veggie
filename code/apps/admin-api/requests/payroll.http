@@ -1,0 +1,61 @@
+### Payroll & advances (04 §C.11). Sign in first with auth.http; mutations need X-VP-Client (04 §E.4).
+# #46 and #50 move money: send a new Idempotency-Key (UUID v4) per payment. Sending the same key
+# again replays the first answer (header idempotent-replayed: true) and books nothing.
+# Amounts are left out for a Manager.
+
+### Pay salary from the drawer (04 #46). The first salary of the month also books the planned
+### advance recovery. kind: salary | advance | bonus; mode: cash | upi | bank.
+POST http://localhost:4001/api/admin/v1/employees/EMP-003/payments
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+Idempotency-Key: {{$uuid}}
+
+{ "kind": "salary", "amountPaise": 800000, "mode": "upi" }
+
+### Pay an advance from the drawer (04 #46); recoveryMonths 1, 2, 3, 4 or 6 (default 1)
+POST http://localhost:4001/api/admin/v1/employees/EMP-003/payments
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+Idempotency-Key: {{$uuid}}
+
+{ "kind": "advance", "amountPaise": 250000, "mode": "cash", "recoveryMonths": 3 }
+
+### Change the monthly advance deduction (04 #47); 0 stops recovery, max = the advance balance
+PUT http://localhost:4001/api/admin/v1/employees/EMP-003/advance-emi
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{ "advanceEmiPaise": 100000 }
+
+### Pay months, newest first (04 #48)
+GET http://localhost:4001/api/admin/v1/pay-periods
+
+### Open the next pay month (04 #49); dueOn is optional (default: the 5th of the month after)
+POST http://localhost:4001/api/admin/v1/pay-periods
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{}
+
+### The "Pay advance" modal (04 #50)
+POST http://localhost:4001/api/admin/v1/advances
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+Idempotency-Key: {{$uuid}}
+
+{
+  "employeeCode": "EMP-003",
+  "amountPaise": 300000,
+  "reason": "School fees",
+  "recoveryMonths": 2,
+  "mode": "upi"
+}
+
+### Advance history, newest first (04 #51); pass nextCursor back as cursor for the next page
+GET http://localhost:4001/api/admin/v1/advances?limit=50
+
+### Running advances with KPIs and the next deduction (04 #52)
+GET http://localhost:4001/api/admin/v1/advances/running
+
+### Employees for the "Pay advance" modal (04 #53)
+GET http://localhost:4001/api/admin/v1/advances/employee-options

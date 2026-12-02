@@ -13,6 +13,16 @@ export function createPinRegistryRepository() {
 
     findActiveCashierPinHashes: (db: Database) =>
       db.selectFrom('staff.cashiers').select('pin_hash').where('active', '=', true).execute(),
+
+    /** The owner approval PIN hash, or undefined before the required seed has run. */
+    async findApprovalPinHash(db: Database): Promise<string | undefined> {
+      const row = await db
+        .selectFrom('platform.store_settings')
+        .select('owner_approval_pin_hash')
+        .where('id', '=', 1)
+        .executeTakeFirst();
+      return row?.owner_approval_pin_hash;
+    },
   };
 }
 

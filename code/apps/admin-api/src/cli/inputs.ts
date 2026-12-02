@@ -1,12 +1,12 @@
-import { freeText, LoginRequest } from '@vp/admin-contracts';
+import { freeText } from '@vp/admin-contracts';
 
 import type { NewPinQuestion } from './prompt';
 
+/** Typed with spaces or "+91", kept as the last 10 digits, like the forms (04 #1, #84). */
+export { MobileNumberInput } from '@vp/admin-contracts';
+
 /** The same rules and copy as the screens: names up to 80 characters (04 §B.5, #84). */
 export const FullName = freeText(1, 80, 'Enter the full name.');
-
-/** Typed with spaces or "+91", kept as the last 10 digits, like the sign-in form (04 #1). */
-export const MobileNumberInput = LoginRequest.shape.mobile;
 
 export const MOBILE_HINT = 'Enter a 10-digit mobile number. Use --mobile <mobile number>.';
 

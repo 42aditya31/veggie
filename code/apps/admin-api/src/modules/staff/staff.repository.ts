@@ -21,6 +21,13 @@ export function createStaffRepository() {
         .where('mobile', '=', mobile)
         .executeTakeFirst(),
 
+    findUser: (db: Database, userId: number) =>
+      db
+        .selectFrom('platform.admin_users')
+        .select(USER_COLUMNS)
+        .where('id', '=', userId)
+        .executeTakeFirst(),
+
     lockUser: (db: Database, userId: number) =>
       db
         .selectFrom('platform.admin_users')
@@ -28,6 +35,48 @@ export function createStaffRepository() {
         .where('id', '=', userId)
         .forUpdate()
         .executeTakeFirst(),
+
+    findEmployeeByCode: (db: Database, code: string) =>
+      db
+        .selectFrom('staff.employees')
+        .select(['id', 'code', 'status'])
+        .where('code', '=', code)
+        .executeTakeFirst(),
+
+    /** True when a back-office login is linked to the employee (`admin_users_employee_id_key`). */
+    async employeeHasLogin(db: Database, employeeId: number): Promise<boolean> {
+      const row = await db
+        .selectFrom('platform.admin_users')
+        .select('id')
+        .where('employee_id', '=', employeeId)
+        .executeTakeFirst();
+      return row !== undefined;
+    },
+
+    insertManager: (
+      db: Database,
+      manager: { name: string; mobile: string; pinHash: string; employeeId: number | null },
+    ) =>
+      db
+        .insertInto('platform.admin_users')
+        .values({
+          name: manager.name,
+          mobile: manager.mobile,
+          role: 'manager',
+          pin_hash: manager.pinHash,
+          active: true,
+          employee_id: manager.employeeId,
+        })
+        .returning(USER_COLUMNS)
+        .executeTakeFirstOrThrow(),
+
+    async deactivate(db: Database, userId: number): Promise<void> {
+      await db
+        .updateTable('platform.admin_users')
+        .set({ active: false })
+        .where('id', '=', userId)
+        .execute();
+    },
 
     insertOwner: (db: Database, owner: { name: string; mobile: string; pinHash: string }) =>
       db

@@ -25,5 +25,29 @@ export const SLOW_REQUEST_MS = 1000;
 /** `PUT /settings/owner-approval-pin`: 5 a minute per user (04 §E.8). */
 export const OWNER_APPROVAL_PIN_RATE_LIMIT_PER_MINUTE = 5;
 
+/** Requests that return or change a PIN (#44 with a login, #78, #81, #84, #85): 10 a minute per user. */
+export const PIN_ISSUING_RATE_LIMIT_PER_MINUTE = 10;
+
+/** Back-office PINs have 6 digits (OD-03). */
+export const ADMIN_PIN_DIGITS = 6;
+
 /** Advisory lock taken by every PIN change, so two can never pick the same PIN (04 §D.5). */
 export const PIN_CHANGE_LOCK_KEY = 7101;
+
+/** `GET /expenses/export.csv`: 10 a minute per user (04 §E.8). */
+export const EXPENSES_EXPORT_RATE_LIMIT_PER_MINUTE = 10;
+
+/** Bill photos (04 §B.11): up to 5 MB, 30 uploads a minute per user (04 §E.8). */
+export const EXPENSE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+export const EXPENSE_PHOTO_UPLOAD_RATE_LIMIT_PER_MINUTE = 30;
+
+/** Event stream (04 §B.9, 13 §7): ping every 15 s, session check every 60 s, 5 streams per user. */
+export const SSE_HEARTBEAT_MS = 15_000;
+export const SSE_REVALIDATE_MS = 60_000;
+export const SSE_MAX_STREAMS_PER_USER = 5;
+/** Stored events read per query when a stream replays or catches up. */
+export const SSE_REPLAY_PAGE_SIZE = 500;
+/** `GET /events/stream` connects: 10 a minute per user (04 §E.8). */
+export const SSE_CONNECT_RATE_LIMIT_PER_MINUTE = 10;
+/** Wait before reopening a dropped LISTEN connection. */
+export const LISTEN_RETRY_MS = 5_000;

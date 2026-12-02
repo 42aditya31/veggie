@@ -1,0 +1,13 @@
+### Activity and live events (04 §C.16). Sign in first with auth.http.
+
+### The bell's feed (04 #90): 12 newest lines, every type
+GET http://localhost:4001/api/admin/v1/activity
+
+### "Live counter activity": sales, edits and sign-ins, 8 lines
+GET http://localhost:4001/api/admin/v1/activity?types=sale,edit,pos&limit=8
+
+### The live event stream (04 #91). It stays open: watch the events arrive, a ": ping" every 15 s.
+# Last-Event-ID replays what came after it; too old (or ahead of the newest) → one resync.required.
+# From a terminal: curl -N -H "Cookie: vp_admin_sid=<token>" http://127.0.0.1:4001/api/admin/v1/events/stream
+GET http://localhost:4001/api/admin/v1/events/stream
+Last-Event-ID: 0

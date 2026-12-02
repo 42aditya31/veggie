@@ -17,10 +17,12 @@ import {
 import type { Container } from './container';
 import { registerSessionAuth } from './plugins/auth';
 import { registerCsrf } from './plugins/csrf';
+import { registerAdminIdempotency } from './plugins/idempotency';
 import { registerIfMatch } from './plugins/if-match';
 import { registerRateLimit } from './plugins/rate-limit';
 import { registerRbac } from './plugins/rbac';
 import { registerRequestLog } from './plugins/request-log';
+import { registerSse } from './plugins/sse';
 import { registerRoutes } from './routes';
 
 /** Builds the Fastify instance (04 §B.2). main.ts listens; tests use app.inject(). */
@@ -42,6 +44,7 @@ export async function buildApp(c: Container) {
   registerErrorHandling(base);
   registerRequestId(base);
   registerRequestLog(base); // 04 §F.6, every route including health
+  registerSse(base, c.events); // event hub timers and LISTEN start on ready, stop on close
   registerHealthRoutes(base, {
     release: c.env.RELEASE,
     checks: { database: () => checkConnection(c.db) },
@@ -57,12 +60,13 @@ export async function buildApp(c: Container) {
       await registerRateLimit(api); // 4. per user / IP, per route, before RBAC (04 §E.8)
       registerRbac(api); // 5. config.permission → 401 / 403 before validation (04 §E.5)
       registerIfMatch(api); // 6. config.ifMatch → req.ifMatchVersion (04 §C.0.1)
+      registerAdminIdempotency(api, c.db); // 7. config.idempotency → replay / store (13 §6)
       api.addHook('onSend', (_req, reply, payload, done) => {
         // Authenticated responses are never cached (04 §C.0.1) unless a route says otherwise.
         if (!reply.hasHeader('cache-control')) void reply.header('cache-control', 'no-store');
         done(null, payload);
       });
-      registerRoutes(api, c); // 7. feature modules
+      registerRoutes(api, c); // 8. feature modules
     },
     { prefix: ADMIN_API_PREFIX },
   );

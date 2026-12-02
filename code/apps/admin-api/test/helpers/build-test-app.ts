@@ -32,7 +32,7 @@ export function createTestContainer({
   logger = createLogger({ name: 'admin-api', level: 'silent' }),
 }: TestAppOptions = {}) {
   const env = loadEnv(EnvSchema, testEnvSource);
-  return createContainer(env, { db, logger, ...(clock ? { clock } : {}) });
+  return createContainer(env, { db, logger, listen: false, ...(clock ? { clock } : {}) });
 }
 
 /** The app wired exactly as in production (createContainer + buildApp), with test overrides. */

@@ -205,6 +205,22 @@ export function createAuthService(d: {
       };
     },
 
+    /**
+     * Whether a session still holds, without counting as activity: an open event stream checks
+     * this every minute and must not keep an idle session alive (04 §B.9, §E.2).
+     */
+    async isSessionLive(token: string): Promise<boolean> {
+      if (token.length === 0 || token.length > 128) return false;
+      const now = d.clock.now();
+      const session = await d.repo.findLiveSession(
+        d.db,
+        hashToken(token),
+        now,
+        new Date(now.getTime() - SESSION_IDLE_MS),
+      );
+      return session !== undefined;
+    },
+
     /** Revokes the current session; without one there is nothing to do (04 §C.1 #2). */
     async logout(actor: AdminActor | null): Promise<void> {
       if (!actor) return;

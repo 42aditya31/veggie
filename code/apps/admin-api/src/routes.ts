@@ -1,6 +1,14 @@
 import type { Container } from './container';
+import { registerActivityRoutes } from './modules/activity/activity.routes';
 import { registerAuthRoutes } from './modules/auth/auth.routes';
+import { registerEmployeesRoutes } from './modules/employees/employees.routes';
+import { registerEventsRoutes } from './modules/events/events.routes';
+import { registerBudgetsRoutes } from './modules/expenses/budgets.routes';
+import { registerExpensePhotoRoutes } from './modules/expenses/expense-photos.routes';
+import { registerExpensesRoutes } from './modules/expenses/expenses.routes';
+import { registerPayrollRoutes } from './modules/payroll/payroll.routes';
 import { registerSettingsRoutes } from './modules/settings/settings.routes';
+import { registerStaffRoutes } from './modules/staff/staff.routes';
 import type { ApiInstance } from './shared/api-instance';
 
 /**
@@ -10,5 +18,13 @@ import type { ApiInstance } from './shared/api-instance';
  */
 export function registerRoutes(api: ApiInstance, c: Container): void {
   registerAuthRoutes(api, c.auth);
+  registerEmployeesRoutes(api, c.employees);
+  registerPayrollRoutes(api, c.payroll);
+  registerExpensesRoutes(api, c.expenses);
+  registerBudgetsRoutes(api, c.expenses);
+  registerExpensePhotoRoutes(api, c.expenses);
   registerSettingsRoutes(api, c.settings);
+  registerStaffRoutes(api, c.staff);
+  registerActivityRoutes(api, c.activity);
+  registerEventsRoutes(api, c.events.hub, c.auth);
 }
