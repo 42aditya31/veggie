@@ -3,7 +3,7 @@ import pg from 'pg';
 import type { Database } from './client';
 
 /** The newest file in migrations/ (a unit test keeps the two equal). */
-export const LATEST_MIGRATION = '202612021724_platform_applied_migrations';
+export const LATEST_MIGRATION = '202612041002_inventory_foreign_key_indexes';
 
 /** The database is older than this build: someone has to run the migrations first (12 §5). */
 export class MigrationsPendingError extends Error {

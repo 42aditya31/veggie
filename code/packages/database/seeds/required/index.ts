@@ -14,6 +14,7 @@ import { seedCategories } from './categories';
 export async function seedRequired(db: Database): Promise<void> {
   await seedStoreSettings(db);
   await seedAdminNumberSeries(db);
+  await seedFinancialYearSeries(db);
   await seedFirstPayPeriod(db);
   await seedCategories(db);
 }
@@ -71,6 +72,45 @@ async function seedAdminNumberSeries(db: Database): Promise<void> {
         pad,
         owner_app: 'admin',
       })),
+    )
+    .onConflict((oc) => oc.columns(['series_key', 'fy_code']).doNothing())
+    .execute();
+}
+
+/** The financial year code (`2627` = April 2026 to March 2027) of a moment, in India time. */
+function fyCodeAt(moment: Date, yearsAhead = 0): string {
+  const india = new Date(moment.getTime() + 5.5 * 60 * 60 * 1000);
+  const month = india.getUTCMonth() + 1;
+  const start = (month >= 4 ? india.getUTCFullYear() : india.getUTCFullYear() - 1) + yearsAhead;
+  const twoDigits = (year: number) => String(year % 100).padStart(2, '0');
+  return `${twoDigits(start)}${twoDigits(start + 1)}`;
+}
+
+/**
+ * The yearly series, numbered from 1 in this and the next financial year (14 §4.1, a safety net:
+ * each app also makes a missing year's row on first use): counter bills `VP-C` and credit notes
+ * `VP-R` belong to the POS, udhaar receipts `VP-P` to the Admin (review PR #1, F-13).
+ */
+async function seedFinancialYearSeries(db: Database): Promise<void> {
+  const now = new Date();
+  const years = [fyCodeAt(now), fyCodeAt(now, 1)];
+  const series = [
+    ['VP-C', 'pos'],
+    ['VP-R', 'pos'],
+    ['VP-P', 'admin'],
+  ] as const;
+  await db
+    .insertInto('platform.number_series')
+    .values(
+      series.flatMap(([seriesKey, ownerApp]) =>
+        years.map((fyCode) => ({
+          series_key: seriesKey,
+          fy_code: fyCode,
+          next_value: 1,
+          pad: 6,
+          owner_app: ownerApp,
+        })),
+      ),
     )
     .onConflict((oc) => oc.columns(['series_key', 'fy_code']).doNothing())
     .execute();

@@ -45,6 +45,13 @@ async function rolledBack(fn: (trx: Transaction<DB>) => Promise<void>): Promise<
 const istMonth = (): string =>
   `${new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 7)}-01`;
 
+/** This financial year's code in India, e.g. `2627`. */
+const thisYear = (): string => {
+  const year = Number(istMonth().slice(0, 4));
+  const start = Number(istMonth().slice(5, 7)) >= 4 ? year : year - 1;
+  return `${String(start % 100).padStart(2, '0')}${String((start + 1) % 100).padStart(2, '0')}`;
+};
+
 describe('required seed', () => {
   it('creates the settings singleton, the admin series and the first pay period, once', async () => {
     await rolledBack(async (trx) => {
@@ -77,6 +84,7 @@ describe('required seed', () => {
         .selectFrom('platform.number_series')
         .select(['series_key', 'fy_code', 'next_value', 'pad'])
         .where('owner_app', '=', 'admin')
+        .where('fy_code', '=', '')
         .orderBy('series_key')
         .execute();
       expect(series).toEqual([
@@ -155,6 +163,49 @@ describe('required seed', () => {
         .execute();
       expect(budgets).toHaveLength(9); // none for staff advances
       expect(budgets).toContainEqual({ category_id: 4, monthly_budget_paise: 1 });
+    });
+  });
+
+  it('numbers bills, credit notes and receipts from 1 in this and next financial year (14 §4.1, review F-13)', async () => {
+    await rolledBack(async (trx) => {
+      await trx.deleteFrom('platform.number_series').where('series_key', 'like', 'VP-%').execute();
+
+      await seedRequired(trx);
+      await trx
+        .updateTable('platform.number_series')
+        .set({ next_value: 42 })
+        .where('series_key', '=', 'VP-C')
+        .where('fy_code', '=', thisYear())
+        .execute();
+      await seedRequired(trx);
+
+      const year = Number(istMonth().slice(0, 4));
+      const month = Number(istMonth().slice(5, 7));
+      const start = month >= 4 ? year : year - 1;
+      const fy = (from: number) =>
+        `${String(from % 100).padStart(2, '0')}${String((from + 1) % 100).padStart(2, '0')}`;
+      const rows = await trx
+        .selectFrom('platform.number_series')
+        .select(['series_key', 'fy_code', 'next_value', 'pad', 'owner_app'])
+        .where('series_key', 'like', 'VP-%')
+        .orderBy('series_key')
+        .orderBy('fy_code')
+        .execute();
+      const row = (key: string, fyCode: string, nextValue: number, owner: string) => ({
+        series_key: key,
+        fy_code: fyCode,
+        next_value: nextValue,
+        pad: 6,
+        owner_app: owner,
+      });
+      expect(rows).toEqual([
+        row('VP-C', fy(start), 42, 'pos'), // a used series is left alone
+        row('VP-C', fy(start + 1), 1, 'pos'),
+        row('VP-P', fy(start), 1, 'admin'),
+        row('VP-P', fy(start + 1), 1, 'admin'),
+        row('VP-R', fy(start), 1, 'pos'),
+        row('VP-R', fy(start + 1), 1, 'pos'),
+      ]);
     });
   });
 

@@ -180,6 +180,21 @@ describe('named CHECK constraints (04 Z-6)', () => {
     );
   });
 
+  it('expenses_paid_on_required_chk: a paid expense has a paid-on date (review F-10)', async () => {
+    await expectViolation(
+      [
+        owner(),
+        sql`insert into finance.expense_categories
+              (id, name, group_name, color, is_payroll, is_recoverable, sort_order)
+            values (99, 'Test', 'Running costs', 'grey', false, false, 99)`,
+      ],
+      sql`insert into finance.expenses
+            (code, expense_date, category_id, payee, amount_paise, mode, status, entered_by_user_id)
+          values ('EXP-9999', '2026-11-30', 99, 'Mandi', 980000, 'cash', 'paid', ${ownerId})`,
+      { code: '23514', constraint: 'expenses_paid_on_required_chk' },
+    );
+  });
+
   it('store_settings_gstin_required_chk: regular GST needs a GSTIN', async () => {
     await expectViolation(
       [],
@@ -261,5 +276,23 @@ describe('14 §5.1 triggers', () => {
       select tgfoid::regproc::text as fn from pg_trigger
       where tgrelid = 'platform.app_events'::regclass and not tgisinternal`.execute(db);
     expect(rows.map((r) => r.fn)).toEqual(['platform.notify_app_event']);
+  });
+});
+
+describe('indexes on foreign keys the app searches by (review F-17)', () => {
+  it('exist', async () => {
+    const { rows } = await sql<{ name: string }>`
+      select indexname as name from pg_indexes
+      where schemaname in ('finance', 'staff', 'inventory')`.execute(db);
+    expect(rows.map((r) => r.name)).toEqual(
+      expect.arrayContaining([
+        'expenses_photo_file_id_idx',
+        'expenses_category_id_idx',
+        'udhaar_receipts_customer_id_idx',
+        'advances_employee_id_idx',
+        'staff_payments_advance_id_idx',
+        'stock_counts_product_id_idx',
+      ]),
+    );
   });
 });
