@@ -8,6 +8,10 @@ interface ModalProps {
   title: ReactNode;
   width: 420 | 480 | 520 | 560 | 600 | 680;
   onClose: () => void;
+  /** `alertdialog` for messages that must be acknowledged (PIN once, 03 C.18.3). */
+  role?: 'dialog' | 'alertdialog';
+  /** False: Esc and the scrim do nothing; only the dialog's own button closes it. */
+  dismissable?: boolean;
   children: ReactNode;
 }
 
@@ -15,15 +19,25 @@ interface ModalProps {
  * Centred dialog (03 B.14): `role="dialog"` `aria-modal`, labelled by its title; Esc and a scrim
  * click close it; focus, `inert` and keys via `useOverlay`.
  */
-export function Modal({ title, width, onClose, children }: ModalProps): ReactElement {
+export function Modal({
+  title,
+  width,
+  onClose,
+  role = 'dialog',
+  dismissable = true,
+  children,
+}: ModalProps): ReactElement {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
-  useOverlay(layerRef, dialogRef, onClose);
-  const closeRef = useRef(onClose);
+  const dismiss = () => {
+    if (dismissable) onClose();
+  };
+  useOverlay(layerRef, dialogRef, dismiss);
+  const closeRef = useRef(dismiss);
   useEffect(() => {
-    closeRef.current = onClose;
+    closeRef.current = dismiss;
   });
 
   useEffect(() => {
@@ -42,7 +56,7 @@ export function Modal({ title, width, onClose, children }: ModalProps): ReactEle
       <div ref={scrimRef} className={styles.scrim} data-testid="modal-scrim" />
       <div
         ref={dialogRef}
-        role="dialog"
+        role={role}
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}

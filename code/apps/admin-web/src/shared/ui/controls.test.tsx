@@ -5,13 +5,19 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ChipGroup,
   ConfirmDialog,
+  DateField,
   Drawer,
   EmptyState,
   ErrorState,
   LockedValue,
   Modal,
+  PinOnceDialog,
   SearchPill,
+  SegmentedControl,
+  Select,
+  StatCard,
   Skeleton,
+  StatusChip,
   StickySaveBar,
   TextField,
   Toggle,
@@ -292,5 +298,134 @@ describe('TextField suffix', () => {
     render(<TextField label="Margin" suffix="%" value="40" onChange={vi.fn()} />);
     expect(screen.getByRole('textbox', { name: 'Margin' })).toHaveValue('40');
     expect(screen.getByText('%')).toBeInTheDocument();
+  });
+});
+
+function Tabs() {
+  const [tab, setTab] = useState('overview');
+  return (
+    <>
+      <SegmentedControl
+        label="Stock sections"
+        width={420}
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'overview', label: 'Overview', controls: 'p-overview' },
+          { value: 'wastage', label: 'Wastage', controls: 'p-wastage' },
+          { value: 'mismatch', label: 'Mismatches · 2', controls: 'p-mismatch' },
+        ]}
+      />
+      <div id="p-overview" />
+    </>
+  );
+}
+
+describe('SegmentedControl (03 B.14)', () => {
+  it('is a tablist; arrows move the selection; the selected tab controls its panel', () => {
+    render(<Tabs />);
+    expect(screen.getByRole('tablist', { name: 'Stock sections' })).toBeInTheDocument();
+    const overview = screen.getByRole('tab', { name: 'Overview' });
+    expect(overview).toHaveAttribute('aria-selected', 'true');
+    expect(overview).toHaveAttribute('aria-controls', 'p-overview');
+    expect(screen.getByRole('tab', { name: 'Wastage' }).tabIndex).toBe(-1);
+    fireEvent.keyDown(overview, { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: 'Wastage' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Wastage' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('tab', { name: 'Mismatches · 2' }));
+    expect(screen.getByRole('tab', { name: 'Mismatches · 2' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+});
+
+describe('Select', () => {
+  it('is a labelled native select', () => {
+    const onChange = vi.fn();
+    render(
+      <Select
+        label="Product"
+        value="1"
+        onChange={onChange}
+        options={[
+          { value: '1', label: 'Tomato (Tamatar)' },
+          { value: '2', label: 'Onion (Pyaz)' },
+        ]}
+      />,
+    );
+    const select = screen.getByRole('combobox', { name: 'Product' });
+    fireEvent.change(select, { target: { value: '2' } });
+    expect(onChange).toHaveBeenCalledWith('2');
+  });
+});
+
+describe('StatCard', () => {
+  it('shows the label, value and sub caption with a tone', () => {
+    render(<StatCard label="Running low" value="2" sub="Onion, Okra" tone="amber" />);
+    const card = screen.getByRole('group', { name: 'Running low' });
+    expect(card).toHaveTextContent('2');
+    expect(card).toHaveTextContent('Onion, Okra');
+    expect(screen.getByText('2')).toHaveClass(/amber/);
+  });
+});
+
+describe('PinOnceDialog (03 C.18.3)', () => {
+  it('shows the PIN once, reads it digit by digit and closes only with Done', () => {
+    const onDone = vi.fn();
+    render(
+      <PinOnceDialog
+        title="Imran Shaikh added · EMP-007"
+        sub="POS login CSH-005 · Cashier"
+        pin="4821"
+        firstName="Imran"
+        onDone={onDone}
+      />,
+    );
+    const dialog = screen.getByRole('alertdialog', { name: 'Imran Shaikh added · EMP-007' });
+    expect(dialog).toHaveTextContent('POS login CSH-005 · Cashier');
+    expect(screen.getByLabelText('PIN 4 8 2 1')).toHaveTextContent('4821');
+    expect(
+      screen.getByText("Tell Imran this PIN now. It is shown only once and can't be seen again."),
+    ).toBeInTheDocument();
+    const done = screen.getByRole('button', { name: 'Done' });
+    expect(done).toHaveFocus();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByTestId('modal-scrim')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('modal-scrim'));
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.click(done);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds the back-office line for a back-office PIN', () => {
+    render(
+      <PinOnceDialog
+        title="Back-office PIN for Ravi Kumar"
+        pin="123456"
+        firstName="Ravi"
+        backOffice
+        onDone={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText('They sign in with their mobile number and this PIN.'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('DateField and StatusChip', () => {
+  it('DateField is a labelled native date input', () => {
+    const onChange = vi.fn();
+    render(<DateField label="Joining date" value="2026-12-05" onChange={onChange} />);
+    const input = screen.getByLabelText('Joining date');
+    expect(input).toHaveAttribute('type', 'date');
+    fireEvent.change(input, { target: { value: '2026-12-01' } });
+    expect(onChange).toHaveBeenCalledWith('2026-12-01');
+  });
+
+  it('StatusChip carries its tone', () => {
+    render(<StatusChip tone="amber">Partial</StatusChip>);
+    expect(screen.getByText('Partial')).toHaveClass(/amber/);
   });
 });

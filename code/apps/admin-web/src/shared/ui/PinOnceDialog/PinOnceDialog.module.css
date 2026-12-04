@@ -1,0 +1,26 @@
+.sub {
+  margin: -8px 0 0;
+  font: 500 13px/1.35 var(--font-body);
+  color: var(--ink-3);
+}
+
+.pin {
+  padding: 18px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: 700 40px/1 var(--font-mono);
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+
+.helper {
+  margin: 0;
+  font: 400 14px/1.5 var(--font-body);
+  color: var(--ink-2);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}

@@ -1,0 +1,316 @@
+.page {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  padding: var(--space-6) 28px 80px;
+  animation: vpPage 200ms var(--ease-decelerate) both;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.card {
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  font-feature-settings: 'tnum' 1;
+}
+
+.tableCard {
+  border-radius: var(--r-md);
+}
+
+.headRow,
+.row {
+  display: grid;
+  grid-template-columns: minmax(240px, 2fr) 140px 220px 120px;
+  gap: 12px;
+  align-items: center;
+  padding: 0 18px;
+}
+
+.headRow {
+  padding-top: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  font: 600 11px/1.3 var(--font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.row {
+  min-height: 56px;
+  border-top: 1px solid var(--hairline);
+  font: 400 14px/1 var(--font-body);
+}
+
+.right {
+  text-align: right;
+}
+
+.product {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  font: 600 14px/1.25 var(--font-body);
+}
+
+.tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--leaf-300);
+  font-size: 22px;
+}
+
+.qty {
+  font-weight: 600;
+  text-align: right;
+}
+
+.track {
+  overflow: hidden;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--leaf-500);
+  transition: width 400ms var(--ease-standard);
+}
+
+.low {
+  background: var(--accent);
+}
+
+.empty {
+  padding: 40px 20px;
+  color: var(--ink-2);
+  font: 500 14px/1.4 var(--font-body);
+  text-align: center;
+}
+
+.skeletonRow {
+  padding: 20px 18px;
+  border-top: 1px solid var(--hairline);
+}
+
+/* Add stock modal */
+.sub {
+  margin: -8px 0 0;
+  font: 500 13px/1 var(--font-body);
+  color: var(--ink-3);
+}
+
+.bigQty input {
+  font: 700 20px/1 var(--font-display);
+}
+
+.bigQty > div {
+  height: 52px;
+}
+
+.chips {
+  display: flex;
+  gap: 6px;
+}
+
+.chips > button {
+  flex: 1;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.fieldError {
+  margin: 0;
+  color: var(--danger);
+  font: 500 13px/1.35 var(--font-body);
+}
+
+/* Wastage */
+.wasteGrid {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.form {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.cardTitle {
+  margin: 0;
+  font: 700 16px/1.3 var(--font-display);
+  color: var(--ink);
+}
+
+.fieldGroup {
+  display: grid;
+  gap: 6px;
+}
+
+.fieldLabel {
+  font: 500 12px/1.35 var(--font-body);
+  color: var(--ink-3);
+}
+
+.preview {
+  margin: 0;
+  font: 500 13px/1 var(--font-body);
+  color: var(--ink-3);
+  font-feature-settings: 'tnum' 1;
+}
+
+.logHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 18px 20px 12px;
+}
+
+.total {
+  color: var(--danger);
+  font: 600 14px/1 var(--font-body);
+}
+
+.logRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 130px 100px 90px;
+  gap: 12px;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 20px;
+  border-top: 1px solid var(--hairline);
+  font: 400 14px/1 var(--font-body);
+}
+
+.flash {
+  animation: vpLeaf 800ms ease-out;
+}
+
+.reason {
+  display: inline-block;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font: 600 12px/24px var(--font-body);
+}
+
+.cost {
+  font-weight: 600;
+  text-align: right;
+}
+
+.time {
+  color: var(--ink-3);
+  text-align: right;
+}
+
+.sentinel {
+  height: 1px;
+}
+
+/* Mismatches */
+.misRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px 200px 160px;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 20px;
+  border-top: 1px solid var(--hairline);
+}
+
+.misRow:first-child {
+  border-top: 0;
+}
+
+.misName {
+  display: grid;
+  gap: 4px;
+}
+
+.misTitle {
+  font: 600 15px/1.3 var(--font-body);
+}
+
+.note {
+  font: 400 13px/1.35 var(--font-body);
+  color: var(--amber-text);
+}
+
+.shows {
+  display: grid;
+  gap: 3px;
+}
+
+.showsValue {
+  font: 600 15px/1 var(--font-body);
+}
+
+.allMatch {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 56px;
+  text-align: center;
+}
+
+.allMatchIcon {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--leaf-50);
+  color: var(--leaf);
+  font-size: 44px;
+}
+
+.allMatchTitle {
+  margin: 0;
+  font: 700 18px/1.3 var(--font-display);
+}
+
+.allMatchText {
+  margin: 0;
+  font: 400 14px/1.5 var(--font-body);
+  color: var(--ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .flash {
+    animation: none;
+  }
+
+  .bar {
+    transition: none;
+  }
+}

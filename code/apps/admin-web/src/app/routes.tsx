@@ -16,6 +16,7 @@ const placeholder = () => import('./PagePlaceholder').then(asRoute);
 const PAGES: Partial<Record<string, () => Promise<{ Component: ComponentType }>>> = {
   '/prices': () => import('@/features/prices/routes/PricesPage').then(asRoute),
   '/products': () => import('@/features/products/routes/ProductsPage').then(asRoute),
+  '/stock': () => import('@/features/stock/routes/StockPage').then(asRoute),
 };
 
 /** Report sub-pages share the "Reports" title (03 B.5, 8a–8c). */

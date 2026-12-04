@@ -1,7 +1,7 @@
 import type { ProductUnit } from '@vp/admin-contracts';
 import { describe, expect, it } from 'vitest';
 
-import { formatAgo, formatQty, parseInrInput, unitLabel } from './format';
+import { formatAgo, formatQty, parseAmountInput, parseInrInput, unitLabel } from './format';
 
 // 2026-12-04 15:00 IST
 const now = new Date('2026-12-04T09:30:00Z');
@@ -63,6 +63,16 @@ describe('parseInrInput (03 B.9 money input)', () => {
   it('gives null for blank, zero, junk, too many decimals or above the maximum', () => {
     for (const text of ['', '  ', '0', '0.00', 'abc', '1.234', '-5', '1e3', '.5', '100001']) {
       expect(parseInrInput(text)).toBeNull();
+    }
+  });
+});
+
+describe('parseAmountInput (salaries, advances, expenses)', () => {
+  it('reads rupees like parseInrInput but without the unit-cost cap', () => {
+    expect(parseAmountInput('1,25,000')).toBe(12_500_000);
+    expect(parseAmountInput('4000.5')).toBe(400_050);
+    for (const text of ['', '0', 'abc', '1.234', '1234567890']) {
+      expect(parseAmountInput(text)).toBeNull();
     }
   });
 });

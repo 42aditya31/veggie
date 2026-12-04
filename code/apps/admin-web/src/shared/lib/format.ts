@@ -38,6 +38,19 @@ export function parseInrInput(text: string): number | null {
   return paise > 0 && paise <= MAX_UNIT_COST_PAISE ? paise : null;
 }
 
+/**
+ * A typed rupee amount → paise for payments and expenses (03 B.9): the same rules as
+ * `parseInrInput` (₹, spaces and grouping ignored; ≤ 2 decimals; > 0) without the unit-cost cap.
+ */
+export function parseAmountInput(text: string): number | null {
+  const match = RUPEES.exec(text.replace(/[₹,\s]/g, ''));
+  if (!match) return null;
+  const [, whole = '', fraction = ''] = match;
+  if (whole.length > 9) return null;
+  const paise = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  return paise > 0 ? paise : null;
+}
+
 const UNIT_LABELS: Record<ProductUnit, string> = {
   kg: 'kg',
   g: 'kg', // gram-sold items are priced and counted per kg (03 C.6)

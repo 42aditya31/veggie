@@ -5,6 +5,7 @@ import { authHandlers } from './auth';
 import { eventsHandlers } from './events';
 import { pricesHandlers } from './prices';
 import { productsHandlers } from './products';
+import { stockHandlers } from './stock';
 
 /**
  * MSW handlers (13 §9), one file per feature in this folder, built from @vp/admin-contracts
@@ -16,4 +17,5 @@ export const handlers: RequestHandler[] = [
   ...eventsHandlers,
   ...pricesHandlers,
   ...productsHandlers,
+  ...stockHandlers,
 ];
