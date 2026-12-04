@@ -21,6 +21,7 @@
 | [ADR-013](#adr-013--business-date-and-document-numbering) | Business date and document numbering | Accepted (defaults pending OD-10, OD-11) |
 | [ADR-014](#adr-014--ai-assisted-development-workflow) | AI-assisted development workflow | Accepted |
 | [ADR-015](#adr-015--repository-bootstrap-layout-toolchain-versions-and-spec-reconciliations) | Repository bootstrap: layout, toolchain versions, spec reconciliations | Accepted |
+| [ADR-016](#adr-016--admin-backend-bootstrap-merged-as-one-pr) | Admin Backend bootstrap merged as one PR (one-off exception to 08 §4) | Proposed |
 
 ---
 
@@ -283,6 +284,33 @@
 **Ownership.** Tech lead.
 
 **Implementation guidance.** Version changes go through a `chore(deps): …` PR that edits the catalog only. Changes to provisioning must be mirrored in every environment manually and noted in the release checklist (12 §8).
+
+---
+
+## ADR-016 — Admin Backend bootstrap merged as one PR
+
+**Status.** Proposed (review of PR #1, finding F-02). Needs the approvals listed below before it is Accepted.
+
+**Decision.** PR #1 (`feature/backend`) is merged as one PR, once, although 08 §4 asks for separate PRs for contracts, migrations, shared packages, app code and docs. Every later change follows 08 §4.
+
+**Reasoning.** It is the first Admin Backend work on an empty repository: the migrations, the contracts and the shared-package pieces were written together and depend on each other, and the POS has not started. The commits are already split by package and scope (one Conventional Commit each), so each owner can review their part commit by commit, and CI is green on the whole.
+
+**Alternatives considered.** Splitting the branch into five PRs (shared packages; `db/*` migrations with spec 14; contracts with fixtures; admin-api; docs and CI), merged in that order. It is the default of 08 §4 and stays available if any owner prefers it; the commits map onto those PRs without rewriting code.
+
+**Consequences.** One merge brings in work that each owner reviews in part. Approvals are given per part (below) on PR #1, and the PR records them.
+
+| Part | Paths | Approves |
+|---|---|---|
+| Shared packages | `code/packages/{api-core,server-core,domain,database}` (except migrations) | Tech lead; POS backend owner for `api-core` and `server-core` |
+| Migrations and spec 14 | `code/packages/database/migrations`, `docs/SPEC_TECHNICAL/14_*` | Tech lead; POS backend owner for the shared-read tables (`staff.cashiers`, `staff.terminals`, `customers`) |
+| Contracts | `code/packages/admin-contracts` | Admin Frontend owner |
+| New dependencies | `argon2`, `@fastify/cookie`, `@fastify/multipart`, `@fastify/rate-limit` (`code/pnpm-workspace.yaml`) | Tech lead (11 §3) |
+| CI, root README and CLAUDE.md, specs 04 and 11 | `.github/`, `README.md`, `CLAUDE.md`, `docs/SPEC_TECHNICAL/` | Tech lead |
+| Admin Backend app | `code/apps/admin-api` | Admin Backend owner, with one reviewer |
+
+**Ownership.** Tech lead.
+
+**Implementation guidance.** Approvers say on PR #1 which part they approve. If any part is refused, it is taken out into its own PR as in "Alternatives considered", and this record becomes Superseded.
 
 ---
 

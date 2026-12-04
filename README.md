@@ -79,6 +79,8 @@ These imports are forbidden and fail CI:
 
 ## First-time setup
 
+On Windows, `pnpm install` may stop at argon2's install script (`cross-env node-gyp-build`, MODULE_NOT_FOUND; seen in review PR #1, F-23). Run `pnpm install --ignore-scripts` instead: argon2 then uses its bundled Windows build, which works. Linux and macOS are not affected.
+
 ```bash
 git clone <repo-url> veggie && cd veggie/code
 corepack enable
