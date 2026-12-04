@@ -1,0 +1,52 @@
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal-scrim);
+  display: grid;
+  place-items: center;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 20, 16, 0.82);
+  animation: vpFade 200ms ease both;
+}
+
+.dialog {
+  position: relative;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  max-width: calc(100% - 64px);
+  max-height: calc(100% - 64px);
+  pointer-events: none;
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+.image {
+  max-width: 100%;
+  max-height: calc(100vh - 64px);
+  border-radius: var(--r-md);
+  object-fit: contain;
+  pointer-events: auto;
+}
+
+.close {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 20px;
+  pointer-events: auto;
+}

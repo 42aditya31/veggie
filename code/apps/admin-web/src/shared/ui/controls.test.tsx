@@ -9,6 +9,7 @@ import {
   Drawer,
   EmptyState,
   ErrorState,
+  Lightbox,
   LockedValue,
   Modal,
   PinOnceDialog,
@@ -427,5 +428,21 @@ describe('DateField and StatusChip', () => {
   it('StatusChip carries its tone', () => {
     render(<StatusChip tone="amber">Partial</StatusChip>);
     expect(screen.getByText('Partial')).toHaveClass(/amber/);
+  });
+});
+
+describe('Lightbox (03 C.14 bill photo)', () => {
+  it('shows the photo full screen; Close, Esc or a click closes it', () => {
+    const onClose = vi.fn();
+    render(<Lightbox src="/api/admin/v1/expense-photos/abc" alt="Bill photo" onClose={onClose} />);
+    const dialog = screen.getByRole('dialog', { name: 'Bill photo' });
+    expect(within(dialog).getByRole('img', { name: 'Bill photo' })).toHaveAttribute(
+      'src',
+      '/api/admin/v1/expense-photos/abc',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    fireEvent.click(screen.getByTestId('lightbox-backdrop'));
+    expect(onClose).toHaveBeenCalledTimes(3);
   });
 });

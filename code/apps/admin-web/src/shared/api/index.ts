@@ -11,3 +11,4 @@ export { type SseStatus } from './sse-client';
 export { SseProvider, useSseStatus } from './SseProvider';
 export { sessionEvents, type SessionEvent } from './session-events';
 export { useIdempotencyKey } from './idempotency';
+export { apiDownload, apiUpload, type DownloadedFile } from './files';

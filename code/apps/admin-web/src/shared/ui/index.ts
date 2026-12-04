@@ -20,3 +20,4 @@ export { EmptyState, ErrorState, LockedValue, Skeleton } from './States/States';
 export { StickySaveBar } from './StickySaveBar/StickySaveBar';
 export { Toggle } from './Toggle/Toggle';
 export { StackedBarChart, type StackedColumn } from './charts/StackedBarChart';
+export { Lightbox } from './Lightbox/Lightbox';

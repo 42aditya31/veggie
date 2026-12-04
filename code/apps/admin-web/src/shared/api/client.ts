@@ -38,7 +38,7 @@ export interface RequestOptions<D extends EndpointContract> {
   signal?: AbortSignal;
 }
 
-function buildUrl(
+export function buildUrl(
   path: string,
   params: RequestOptions<EndpointContract>['params'],
   query: RequestOptions<EndpointContract>['query'],
@@ -60,11 +60,29 @@ function buildUrl(
   return url;
 }
 
-function retryAfter(res: Response): number | null {
-  const raw = res.headers.get('Retry-After');
+/** Seconds from a `Retry-After` header, or null. */
+export function retryAfterSeconds(raw: string | null): number | null {
   if (raw === null) return null;
   const seconds = Number(raw);
   return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
+}
+
+const retryAfter = (res: Response): number | null =>
+  retryAfterSeconds(res.headers.get('Retry-After'));
+
+/** A non-2xx answer as an ApiError (03 B.10.1): the envelope's code and message. */
+export function errorFrom(status: number, body: unknown, retry: number | null): ApiError {
+  const envelope = ErrorEnvelope.safeParse(body);
+  if (!envelope.success) {
+    return new ApiError({
+      status,
+      code: 'INTERNAL',
+      message: INTERNAL_ERROR_MESSAGE,
+      requestId: null,
+    });
+  }
+  const { code, message, requestId, details } = envelope.data.error;
+  return new ApiError({ status, code, message, requestId, details, retryAfterSeconds: retry });
 }
 
 async function readJson(res: Response): Promise<unknown> {
@@ -111,26 +129,7 @@ export async function apiRequest<D extends EndpointContract>(
   }
 
   const body = await readJson(res);
-  if (!res.ok) {
-    const envelope = ErrorEnvelope.safeParse(body);
-    if (!envelope.success) {
-      throw new ApiError({
-        status: res.status,
-        code: 'INTERNAL',
-        message: INTERNAL_ERROR_MESSAGE,
-        requestId: null,
-      });
-    }
-    const { code, message, requestId: serverId, details } = envelope.data.error;
-    throw new ApiError({
-      status: res.status,
-      code,
-      message,
-      requestId: serverId,
-      details,
-      retryAfterSeconds: retryAfter(res),
-    });
-  }
+  if (!res.ok) throw errorFrom(res.status, body, retryAfter(res));
 
   const schema: ZodType | undefined = descriptor.response[res.status];
   const parsed = schema?.safeParse(res.status === 204 ? undefined : body);

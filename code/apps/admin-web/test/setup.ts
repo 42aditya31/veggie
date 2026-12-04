@@ -26,6 +26,7 @@ beforeAll(async () => {
     import('@/features/products/routes/ProductsPage'),
     import('@/features/stock/routes/StockPage'),
     import('@/features/employees/routes/EmployeesPage'),
+    import('@/features/expenses/routes/ExpensesPage'),
   ]);
 });
 afterEach(() => {
