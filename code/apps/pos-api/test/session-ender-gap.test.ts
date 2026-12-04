@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { beforeOpenGap, GAP_WAIT_MS } from '@/modules/session/session-ender';
+import { beforeOpenGap, GAP_WAIT_MS, unpairsDevices } from '@/modules/session/session-ender';
 
 const rows = (...seqs: number[]) => seqs.map((seq) => ({ seq }));
 
@@ -30,5 +30,19 @@ describe('beforeOpenGap (review PR #2, F-03)', () => {
     const gaps = new Map([[12, 1_000]]);
     expect(beforeOpenGap(11, rows(12, 13), gaps, 1_000)).toEqual(rows(12, 13));
     expect(gaps.size).toBe(0);
+  });
+});
+
+describe('unpairsDevices (review PR #2, F-06)', () => {
+  const updated = (changes: string[]) => ({
+    type: 'terminal.updated',
+    payload: { terminalCode: 'POS-01', changes, assignedCashierCode: null, locked: false },
+  });
+  it('is true for a device reset or a new pairing, false otherwise', () => {
+    expect(unpairsDevices(updated(['device_epoch']))).toBe(true);
+    expect(unpairsDevices({ type: 'terminal_device.paired', payload: {} })).toBe(true);
+    expect(unpairsDevices(updated(['locked']))).toBe(false);
+    expect(unpairsDevices({ type: 'terminal.updated', payload: { bad: true } })).toBe(false);
+    expect(unpairsDevices({ type: 'bill.completed', payload: {} })).toBe(false);
   });
 });

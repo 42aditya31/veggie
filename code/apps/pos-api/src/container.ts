@@ -75,7 +75,15 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
   const edits = createEditsService({ db, outbox, series, stock, clock, pinVerifier, pinGuard });
 
   const hub = createEventHub({ db, outbox, clock, logger });
-  const ender = createSessionEnder({ db, outbox, clock, logger });
+  const ender = createSessionEnder({
+    db,
+    outbox,
+    clock,
+    logger,
+    onDevicesChanged: () => {
+      void hub.revalidate();
+    },
+  });
   const wake = () => {
     void hub.pump();
     void ender.poll().catch((error: unknown) => {

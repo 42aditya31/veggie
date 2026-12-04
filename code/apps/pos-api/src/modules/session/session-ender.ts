@@ -13,6 +13,14 @@ const PAGE = 200;
 /** How long a missing sequence number is waited for, as in the event hub (`SseHub` gapWaitMs). */
 export const GAP_WAIT_MS = 2_000;
 
+/** Whether an event unpairs a device: Admin's device reset, or a new pairing on the counter. */
+export function unpairsDevices(row: { type: string; payload: unknown }): boolean {
+  if (row.type === 'terminal_device.paired') return true;
+  if (row.type !== 'terminal.updated') return false;
+  const payload = TerminalUpdatedPayload.safeParse(row.payload);
+  return payload.success && payload.data.changes.includes('device_epoch');
+}
+
 /**
  * The rows up to the first sequence number that is missing but may still commit (review PR #2,
  * F-03). Sequence numbers are taken in insert order but committed in any order, so an Admin event
@@ -51,6 +59,12 @@ export function createSessionEnder(d: {
   outbox: OutboxRepository;
   clock: Clock;
   logger: Logger;
+  /**
+   * A device was unpaired (Admin bumped `device_epoch`, or a new pairing revoked the counter's
+   * earlier browser): close its live streams now, not at the next 30 s check (06 §B.8, review
+   * PR #2 F-06).
+   */
+  onDevicesChanged?: () => void;
 }) {
   let lastSeq: number | null = null;
   let running: Promise<void> | null = null;
@@ -94,6 +108,7 @@ export function createSessionEnder(d: {
         d.clock.now().getTime(),
       );
       if (rows.length === 0) return;
+      if (rows.some(unpairsDevices)) d.onDevicesChanged?.();
       for (const scope of await scopesFor(rows)) {
         const now = d.clock.now();
         const ended = await inTransaction(d.db, (trx) =>

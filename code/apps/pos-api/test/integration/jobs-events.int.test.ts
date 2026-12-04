@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -316,6 +317,14 @@ describe('session ender (06 §B.8)', () => {
       .execute();
 });
 
+/** The app on a real port (SSE needs a socket); listens once per file. */
+async function serverPort(): Promise<number> {
+  if (!h.app.server.listening) await h.app.listen({ port: 0, host: '127.0.0.1' });
+  const bound = h.app.server.address();
+  if (bound === null || typeof bound === 'string') throw new Error('not listening on a port');
+  return bound.port;
+}
+
 describe('GET /events (06 §B.10)', () => {
   /** Reads the stream until `done` says it has what it needs, or 5 s pass. */
   async function readUntil(body: ReadableStream<Uint8Array>, done: (text: string) => boolean) {
@@ -341,10 +350,7 @@ describe('GET /events (06 §B.10)', () => {
   }
 
   it('streams counter events without cost, and only its own session.ended', async () => {
-    await h.app.listen({ port: 0, host: '127.0.0.1' });
-    const bound = h.app.server.address();
-    if (bound === null || typeof bound === 'string') throw new Error('not listening on a port');
-    const { port } = bound;
+    const port = await serverPort();
 
     const one = await h.counter('POS-01', 'ramesh');
     await h.counter('POS-02', 'pooja');
@@ -369,6 +375,68 @@ describe('GET /events (06 §B.10)', () => {
     const ended = text.split('\n\n').filter((f) => f.includes('event: session.ended'));
     expect(ended).toHaveLength(1);
     expect(ended[0]).toContain('"terminalCode":"POS-01"');
+  });
+
+  it("closes an unpaired device's stream at once, not at the 30 s check (review F-06)", async () => {
+    const port = await serverPort();
+    const one = await h.counter('POS-01', 'ramesh');
+    const res = await fetch(`http://127.0.0.1:${String(port)}/api/pos/v1/events/stream`, {
+      headers: { cookie: `vp_pos_device=${one.device}` },
+    });
+    if (!res.body) throw new Error('no stream body');
+    const reader = res.body.getReader();
+    // The app's own ender remembers a seq from before this test's reset (which restarts the
+    // outbox seq), so this test runs an ender wired to the app's hub as the container wires it.
+    const ender = createSessionEnder({
+      db: h.db,
+      outbox,
+      clock: h.clock,
+      logger: h.container.logger,
+      onDevicesChanged: () => {
+        void h.container.events.hub.revalidate();
+      },
+    });
+    await ender.poll();
+
+    // What Admin's "reset devices" does: bump device_epoch and publish terminal.updated.
+    await h.admin
+      .updateTable('staff.terminals')
+      .set({ device_epoch: sql`device_epoch + 1` })
+      .where('code', '=', 'POS-01')
+      .execute();
+    await h.admin
+      .insertInto('platform.app_events')
+      .values({
+        type: 'terminal.updated',
+        entity_type: 'terminal',
+        entity_id: 'POS-01',
+        source_app: 'admin',
+        terminal_id: fx.terminals['POS-01'],
+        payload: JSON.stringify({
+          terminalCode: 'POS-01',
+          changes: ['device_epoch'],
+          assignedCashierCode: null,
+          locked: false,
+        }),
+      })
+      .execute();
+
+    const started = Date.now();
+    let ended = false;
+    while (!ended && Date.now() - started < 5_000) {
+      await ender.poll();
+      const next = await Promise.race([
+        reader.read(),
+        new Promise<null>((resolve) =>
+          setTimeout(() => {
+            resolve(null);
+          }, 200),
+        ),
+      ]);
+      ended = next?.done === true;
+    }
+    expect(ended).toBe(true);
+    expect((await h.call('GET', '/events/stream', { device: one.device })).statusCode).toBe(401);
   });
 
   it('needs a paired device', async () => {
