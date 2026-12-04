@@ -2,13 +2,42 @@ import { CashierUpdatedPayload, TerminalUpdatedPayload } from '@vp/api-core';
 import type { Database } from '@vp/database';
 import type { Logger } from '@vp/server-core';
 
-import type { OutboxRepository } from '@/modules/outbox/outbox.repository';
+import type { AppEventRow, OutboxRepository } from '@/modules/outbox/outbox.repository';
 import type { Clock } from '@/shared/clock';
 import { inTransaction } from '@/shared/transaction';
 
 import { type CloseScope, closeInvalidSessions } from './session-closer';
 
 const PAGE = 200;
+
+/** How long a missing sequence number is waited for, as in the event hub (`SseHub` gapWaitMs). */
+export const GAP_WAIT_MS = 2_000;
+
+/**
+ * The rows up to the first sequence number that is missing but may still commit (review PR #2,
+ * F-03). Sequence numbers are taken in insert order but committed in any order, so an Admin event
+ * can appear after a later POS one; skipping it would lose its moment-in-time effect (A11). A
+ * number missing for `GAP_WAIT_MS` belongs to a rolled-back transaction and is given up on. The
+ * 5 s poll and every NOTIFY look again.
+ */
+export function beforeOpenGap<Row extends { seq: number }>(
+  from: number,
+  rows: readonly Row[],
+  gaps: Map<number, number>,
+  nowMs: number,
+): readonly Row[] {
+  let expected = from + 1;
+  for (const [index, row] of rows.entries()) {
+    for (let seq = expected; seq < row.seq; seq += 1) {
+      const since = gaps.get(seq) ?? nowMs;
+      gaps.set(seq, since);
+      if (nowMs - since < GAP_WAIT_MS) return rows.slice(0, index);
+    }
+    for (let seq = expected; seq <= row.seq; seq += 1) gaps.delete(seq);
+    expected = row.seq + 1;
+  }
+  return rows;
+}
 
 /**
  * The event-driven session ender (06 §B.8): reads the outbox after its last sequence and, for
@@ -25,8 +54,10 @@ export function createSessionEnder(d: {
 }) {
   let lastSeq: number | null = null;
   let running: Promise<void> | null = null;
+  /** Missing sequence numbers, with when each was first seen missing (clock ms). */
+  const gaps = new Map<number, number>();
 
-  async function scopesFor(rows: Awaited<ReturnType<OutboxRepository['eventsAfter']>>) {
+  async function scopesFor(rows: readonly AppEventRow[]) {
     const scopes: CloseScope[] = [];
     let general = false;
     for (const row of rows) {
@@ -55,7 +86,13 @@ export function createSessionEnder(d: {
   async function drain(): Promise<void> {
     lastSeq ??= await d.outbox.latestSeq(d.db);
     for (;;) {
-      const rows = await d.outbox.eventsAfter(d.db, lastSeq, PAGE);
+      const loaded = await d.outbox.eventsAfter(d.db, lastSeq, PAGE);
+      const rows: readonly AppEventRow[] = beforeOpenGap(
+        lastSeq,
+        loaded,
+        gaps,
+        d.clock.now().getTime(),
+      );
       if (rows.length === 0) return;
       for (const scope of await scopesFor(rows)) {
         const now = d.clock.now();
@@ -66,7 +103,7 @@ export function createSessionEnder(d: {
           d.logger.info({ sessions: ended.length }, 'sessions ended by back office');
       }
       lastSeq = rows[rows.length - 1]?.seq ?? lastSeq;
-      if (rows.length < PAGE) return;
+      if (rows.length < loaded.length || loaded.length < PAGE) return;
     }
   }
 

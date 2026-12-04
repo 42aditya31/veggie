@@ -25,6 +25,15 @@ beforeEach(async () => {
   fx = await h.reset();
 });
 
+/** A promise the test settles by hand (the executor runs at once, so `settle` is always set). */
+function deferred() {
+  let settle: ((value: undefined) => void) | undefined;
+  const promise = new Promise<undefined>((resolve) => {
+    settle = resolve;
+  });
+  return { promise, resolve: () => settle?.(undefined) };
+}
+
 const openSessions = () =>
   h.admin
     .selectFrom('sales.terminal_sessions')
@@ -198,6 +207,115 @@ describe('session ender (06 §B.8)', () => {
     await ender.poll();
     expect(await openSessions()).toHaveLength(1);
   });
+
+  /** Admin's "assign Ramesh to Counter 2" event, as admin-api writes it. */
+  const assignRameshToCounter2 = async (db: Harness['admin']) => {
+    await db
+      .updateTable('staff.terminals')
+      .set({ assigned_cashier_id: fx.cashiers.ramesh })
+      .where('code', '=', 'POS-02')
+      .execute();
+    await db
+      .insertInto('platform.app_events')
+      .values({
+        type: 'terminal.updated',
+        entity_type: 'terminal',
+        entity_id: 'POS-02',
+        source_app: 'admin',
+        terminal_id: fx.terminals['POS-02'],
+        payload: JSON.stringify({
+          terminalCode: 'POS-02',
+          changes: ['assigned_cashier'],
+          assignedCashierCode: CASHIERS.ramesh.code,
+          locked: false,
+        }),
+      })
+      .execute();
+  };
+  const otherEvent = () =>
+    h.admin
+      .insertInto('platform.app_events')
+      .values({
+        type: 'stock.changed',
+        entity_type: 'product',
+        entity_id: '1',
+        source_app: 'pos',
+        payload: '{}',
+      })
+      .execute();
+  const rameshOnCounter1 = () =>
+    h.admin
+      .selectFrom('sales.terminal_sessions')
+      .select(['ended_at', 'ended_reason'])
+      .where('terminal_id', '=', fx.terminals['POS-01'])
+      .where('cashier_id', '=', fx.cashiers.ramesh)
+      .executeTakeFirstOrThrow();
+
+  it('does not skip an Admin event that commits after a later one (review F-03)', async () => {
+    await h.counter('POS-01', 'ramesh');
+    const ender = createSessionEnder({
+      db: h.db,
+      outbox,
+      clock: h.clock,
+      logger: h.container.logger,
+    });
+    await ender.poll();
+
+    // Admin's transaction takes the lower seq, then a POS event takes the next one and commits first.
+    const gate = deferred();
+    const written = deferred();
+    const adminTx = h.admin.transaction().execute(async (trx) => {
+      await assignRameshToCounter2(trx);
+      written.resolve();
+      await gate.promise;
+    });
+    await written.promise;
+    await otherEvent();
+    await ender.poll();
+    gate.resolve();
+    await adminTx;
+    await ender.poll();
+
+    // A11: the assigned cashier's session on another counter ends.
+    expect(await rameshOnCounter1()).toMatchObject({ ended_reason: 'reassigned' });
+  });
+
+  it('gives up on a missing seq (a rolled-back event) after a short wait', async () => {
+    await h.counter('POS-01', 'ramesh');
+    const ender = createSessionEnder({
+      db: h.db,
+      outbox,
+      clock: h.clock,
+      logger: h.container.logger,
+    });
+    await ender.poll();
+    await h.admin
+      .transaction()
+      .execute(async (trx) => {
+        await otherEventIn(trx);
+        throw new Error('roll back');
+      })
+      .catch(() => undefined);
+    await assignRameshToCounter2(h.admin);
+
+    await ender.poll();
+    expect(await rameshOnCounter1()).toMatchObject({ ended_reason: null });
+    h.clock.advance(2_100);
+    await ender.poll();
+    expect(await rameshOnCounter1()).toMatchObject({ ended_reason: 'reassigned' });
+  });
+
+  const otherEventIn = (db: Harness['admin']) =>
+    db
+      .insertInto('platform.app_events')
+      .values({
+        type: 'stock.changed',
+        entity_type: 'product',
+        entity_id: '1',
+        source_app: 'pos',
+        payload: '{}',
+      })
+      .execute();
 });
 
 describe('GET /events (06 §B.10)', () => {
