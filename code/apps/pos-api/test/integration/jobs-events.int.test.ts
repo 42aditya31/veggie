@@ -9,7 +9,14 @@ import {
 import { createOutboxRepository } from '@/modules/outbox/outbox.repository';
 import { createSessionEnder } from '@/modules/session/session-ender';
 
-import { CASHIERS, type Fixtures, type Harness, openHarness, saleBody } from '../helpers/harness';
+import {
+  CASHIERS,
+  type Fixtures,
+  type Harness,
+  openHarness,
+  saleBody,
+  deferred,
+} from '../helpers/harness';
 
 let h: Harness;
 let fx: Fixtures;
@@ -24,15 +31,6 @@ afterAll(async () => {
 beforeEach(async () => {
   fx = await h.reset();
 });
-
-/** A promise the test settles by hand (the executor runs at once, so `settle` is always set). */
-function deferred() {
-  let settle: ((value: undefined) => void) | undefined;
-  const promise = new Promise<undefined>((resolve) => {
-    settle = resolve;
-  });
-  return { promise, resolve: () => settle?.(undefined) };
-}
 
 const openSessions = () =>
   h.admin

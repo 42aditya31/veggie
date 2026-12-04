@@ -300,6 +300,15 @@ export async function openHarness(options: { realPins?: PinVerifier } = {}) {
 
 export type Harness = Awaited<ReturnType<typeof openHarness>>;
 
+/** A promise the test settles by hand (the executor runs at once, so `settle` is always set). */
+export function deferred() {
+  let settle: ((value: undefined) => void) | undefined;
+  const promise = new Promise<undefined>((resolve) => {
+    settle = resolve;
+  });
+  return { promise, resolve: () => settle?.(undefined) };
+}
+
 /** A valid sale body for POS-01: 1.25 kg tomato at ₹40/kg (₹50), cash ₹100. */
 export function saleBody(fx: Fixtures, overrides: Record<string, unknown> = {}) {
   return {
