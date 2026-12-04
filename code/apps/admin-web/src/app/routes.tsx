@@ -14,6 +14,7 @@ const placeholder = () => import('./PagePlaceholder').then(asRoute);
 
 /** Pages whose feature has landed; every other nav item keeps the placeholder. */
 const PAGES: Partial<Record<string, () => Promise<{ Component: ComponentType }>>> = {
+  '/dashboard': () => import('@/features/dashboard/routes/DashboardPage').then(asRoute),
   '/prices': () => import('@/features/prices/routes/PricesPage').then(asRoute),
   '/products': () => import('@/features/products/routes/ProductsPage').then(asRoute),
   '/stock': () => import('@/features/stock/routes/StockPage').then(asRoute),
