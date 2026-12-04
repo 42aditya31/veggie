@@ -75,11 +75,9 @@ Defaults from spec 06 that are still open questions. Each is one place in the co
 
 ## Known limitations
 
-- A device unpaired by Admin keeps its open event stream for up to 30 s (the next stream check), then it closes; its next request gets 401.
 - `/readyz` checks the database and the event listener, not migrations: the `vp_pos_app` role cannot read `platform.applied_migrations`. Run `pnpm db:migrate` after every pull.
 - Tests use a fake PIN checker for speed; there is no test yet with real Argon2 hashes, and none yet that scans logs for secrets.
 - `jobs/scheduler.ts` is the same as Admin's and is tested there, not here.
-- `pnpm lint:deps` shows one warning (`config/constants.ts` "orphan"): the root check does not read pos-api's `@/` path alias. It is not an error.
 - WhatsApp receipts are postponed; nothing for them is built.
 
 ## Tests
@@ -88,4 +86,4 @@ Defaults from spec 06 that are still open questions. Each is one place in the co
 pnpm --filter @vp/pos-api test        # unit + integration; needs `pnpm db:up`
 ```
 
-Integration tests make a scratch database `vp_pos_api_test`, migrate it, run as `vp_pos_app` (the real grants) and drop it after. They include the race tests CC-1 to CC-10 from spec 06 §F.6. Coverage: 91.5 % of lines; money, stock and session code at 90 % or more.
+Integration tests make a scratch database `vp_pos_api_test`, migrate it, run as `vp_pos_app` (the real grants) and drop it after. They include the race tests CC-1 to CC-10 from spec 06 §F.6 and a test that produces every D.3 error code with its exact message. Unit tests cover the sale builder, the edit maths and the smaller rules. Coverage: 92 % of lines; money, stock and session code at 90 % or more.
