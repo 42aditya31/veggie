@@ -61,7 +61,8 @@ describe('requireFilesDir (04 §B.7)', () => {
     await expect(stat(dir)).rejects.toThrow();
   });
 
-  it('needs to be able to write there', async () => {
+  // chmod does not take away write access on Windows (review F-24).
+  it.skipIf(process.platform === 'win32')('needs to be able to write there', async () => {
     await mkdir(dir);
     await chmod(dir, 0o500);
 

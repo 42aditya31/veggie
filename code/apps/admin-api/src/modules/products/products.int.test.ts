@@ -205,6 +205,35 @@ describe('PATCH /products/{id} (04 #17)', () => {
     expect(history).toEqual([{ price_paise: 4_200, source: 'product_edit' }]);
   });
 
+  it('changes the unit only while there is no counted stock (review F-21)', async () => {
+    const stocked = await createProduct(tdb.db, {
+      categoryId: cats.vegetables,
+      onHandMilli: 5_000,
+    });
+    const empty = await createProduct(tdb.db, { categoryId: cats.vegetables, onHandMilli: 0 });
+    const loose = await createProduct(tdb.db, {
+      categoryId: cats.leafy,
+      trackStock: false,
+      onHandMilli: 3_000,
+    });
+    const toPieces = (product: { id: number; updated_at: Date }) =>
+      send(
+        'PATCH',
+        `/products/${String(product.id)}`,
+        { unit: 'piece' },
+        { ifMatch: versionOf(product) },
+      );
+
+    const refused = await toPieces(stocked);
+    expect(refused.statusCode).toBe(422);
+    expect(errorOf(refused)).toMatchObject({
+      code: 'PRODUCT_HAS_STOCK',
+      message: 'Bring the stock to 0 before changing the unit.',
+    });
+    expect((await toPieces(empty)).statusCode).toBe(200);
+    expect((await toPieces(loose)).statusCode).toBe(200); // its stock is not counted
+  });
+
   it('refuses a cost that lifts the price above the MRP, and changes nothing', async () => {
     const product = await createProduct(tdb.db, { categoryId: cats.vegetables, mrpPaise: 4_000 });
 

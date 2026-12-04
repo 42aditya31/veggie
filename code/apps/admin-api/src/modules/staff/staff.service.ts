@@ -161,6 +161,31 @@ export function createStaffService(d: {
       return { id: userId, pin };
     },
 
+    /**
+     * Review PR #1, F-20 (decided 2026-12-04): an employee who leaves loses their Manager login too,
+     * in the caller's transaction (#45). The owner's login is never switched off. True when it was.
+     */
+    async deactivateLoginOfEmployee(
+      trx: Database,
+      actor: AdminActor,
+      employeeId: number,
+    ): Promise<boolean> {
+      const user = await d.repo.lockUserOfEmployee(trx, employeeId);
+      if (!user?.active || user.role === 'owner') return false;
+      await d.repo.deactivate(trx, user.id);
+      await d.repo.revokeAllSessions(trx, user.id, d.clock.now());
+      await d.audit.insert(trx, {
+        actorType: 'admin_user',
+        actorId: actor.userId,
+        action: 'admin_user.deactivate',
+        entityType: 'admin_user',
+        entityId: String(user.id),
+        after: { reason: 'employee_left' },
+        requestId: actor.requestId,
+      });
+      return true;
+    },
+
     /** #86: the login stops working at once (its sessions end); the owner's cannot be. */
     deactivateManager(actor: AdminActor, userId: number): Promise<DeactivateManagerResponse> {
       return inTransaction(d.db, async (trx): Promise<DeactivateManagerResponse> => {

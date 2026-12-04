@@ -15,6 +15,7 @@ import type { z } from 'zod';
 
 import type { PayrollService } from '@/modules/payroll/payroll.service';
 import type { PosAdminService } from '@/modules/pos-admin/pos-admin.service';
+import type { StaffService } from '@/modules/staff/staff.service';
 import { activityText } from '@/shared/activity-text';
 import type { AdminActor } from '@/shared/actor';
 import type { Clock } from '@/shared/clock';
@@ -114,6 +115,7 @@ export function createEmployeesService(d: {
   repo: EmployeesRepository;
   payroll: PayrollService;
   posAdmin: PosAdminService;
+  staff: Pick<StaffService, 'deactivateLoginOfEmployee'>;
   series: NumberSeriesRepository;
   outbox: OutboxRepository;
   audit: AuditRepository;
@@ -307,6 +309,8 @@ export function createEmployeesService(d: {
         const disabledCashier = leaving
           ? await d.posAdmin.disableCashierOfEmployee(trx, actor, employee.id)
           : null;
+        // Someone who has left can't sign in to the back office either (review F-20).
+        if (leaving) await d.staff.deactivateLoginOfEmployee(trx, actor, employee.id);
         await d.outbox.insert(trx, {
           type: 'staff.changed',
           entityType: 'employee',

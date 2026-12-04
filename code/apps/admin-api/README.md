@@ -79,7 +79,7 @@ pnpm dev:admin                              # website on :5173 and backend on :4
 
 `me` returns the user's `permissions`. Use them only to hide buttons; the server decides. The role rules are in [`permissions.ts`](src/shared/permissions.ts), and [`rbac-matrix.test.ts`](test/integration/rbac-matrix.test.ts) lists every endpoint as "anyone", "signed in" or "owner only".
 
-- **Hidden fields are missing, not null.** Show "₹ ••••" or a lock when the key is not there. The exact list is in [`field-omission.test.ts`](test/integration/field-omission.test.ts): product cost, margin and earnings; stock value; every salary, advance and payment amount on the Employees endpoints; the salary in `listAdvanceEmployeeOptions`.
+- **Hidden fields are missing, not null.** Show "₹ ••••" or a lock when the key is not there. The exact list is in [`field-omission.test.ts`](test/integration/field-omission.test.ts): product cost, margin and earnings; stock value and wastage cost; every salary, advance and payment amount on the Employees endpoints; the salary in `listAdvanceEmployeeOptions`.
 - **Text is hidden too.** Payment notes and `staff` lines of the bell come as "Salary ₹ •••• paid · Pooja". Show them as they are.
 - **Expenses show amounts to the Manager**, salary rows included. That is by design.
 - The same endpoint can differ by input: `payEmployee` lets the Manager pay an advance but not a salary or bonus; `updateProduct` lets them change details and stock but not cost or margin (403).
@@ -94,6 +94,8 @@ pnpm dev:admin                              # website on :5173 and backend on :4
 
 ## Good to know
 
+- **Opening a pay month** (`openPayPeriod`): send the `month` the screen shows (`YYYY-MM-01`). A second click then answers 409 instead of opening the month after.
+- **Changing a product's unit** is refused (422 `PRODUCT_HAS_STOCK`) while its counted stock isn't 0.
 - **Saving without a change** (product, employee, expense, settings, budgets) succeeds and writes nothing: same version, no event.
 - **PINs and pairing codes appear once**, in the answer that makes them: `addEmployee` (with a POS login), `createManagerLogin`, `resetManagerPin`, `resetCashierPin`, `createPairingCode` (15 minutes). Show them then; there is no way to read them again.
 - **Counts and summaries ignore filters and search** (`listProducts`, `listPrices`, `listEmployees`). `listExpenses.summary` is for the filtered rows.

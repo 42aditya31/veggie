@@ -1,5 +1,5 @@
 import fastifyMultipart from '@fastify/multipart';
-import { getExpensePhoto, uploadExpensePhoto } from '@vp/admin-contracts';
+import { ADMIN_API_PREFIX, getExpensePhoto, uploadExpensePhoto } from '@vp/admin-contracts';
 
 import {
   EXPENSE_PHOTO_MAX_BYTES,
@@ -57,7 +57,11 @@ export function registerExpensePhotoRoutes(app: ApiInstance, service: ExpensesSe
             part?.file.resume();
             throw photoMissing();
           }
-          return await reply.code(201).send(await service.uploadPhoto(actor, part.file));
+          const photo = await service.uploadPhoto(actor, part.file);
+          return await reply
+            .code(201)
+            .header('location', `${ADMIN_API_PREFIX}/expense-photos/${photo.fileId}`)
+            .send(photo);
         } catch (error) {
           throw uploadError(error);
         }

@@ -1,4 +1,10 @@
-import { addEmployee, getEmployee, listEmployees, updateEmployee } from '@vp/admin-contracts';
+import {
+  ADMIN_API_PREFIX,
+  addEmployee,
+  getEmployee,
+  listEmployees,
+  updateEmployee,
+} from '@vp/admin-contracts';
 
 import { PIN_ISSUING_RATE_LIMIT_PER_MINUTE } from '@/config/constants';
 import { ifMatchOf, setEtag } from '@/plugins/if-match';
@@ -45,8 +51,13 @@ export function registerEmployeesRoutes(app: ApiInstance, service: EmployeesServ
         rateLimit: { max: PIN_ISSUING_RATE_LIMIT_PER_MINUTE, timeWindow: 60_000 },
       },
     },
-    async (req, reply) =>
-      reply.code(201).send(await service.add(requireActor(req.actor), req.body)),
+    async (req, reply) => {
+      const added = await service.add(requireActor(req.actor), req.body);
+      return reply
+        .code(201)
+        .header('location', `${ADMIN_API_PREFIX}/employees/${added.employee.code}`)
+        .send(added);
+    },
   );
 
   app.patch(

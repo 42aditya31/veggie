@@ -166,6 +166,10 @@ export const productArchived = () =>
 export const productTracked = () =>
   appError('PRODUCT_TRACKED', "This item's stock is counted. Use Stock & wastage.");
 
+/** [Decision copy, for the owner to confirm] review PR #1, F-21: "5 kg" must not become "5 pieces". */
+export const productHasStock = () =>
+  appError('PRODUCT_HAS_STOCK', 'Bring the stock to 0 before changing the unit.');
+
 export const productNotTracked = () =>
   appError('PRODUCT_NOT_TRACKED', 'Turn on stock tracking for this item first.');
 

@@ -32,6 +32,9 @@ beforeEach(async () => {
   cookie = await loginCookie(app, owner.mobile);
   // A clean outbox inside the test transaction; the rollback brings the rows back.
   await tdb.db.deleteFrom('platform.app_events').execute();
+  // One stored event, as in a running shop: in an empty table every number below the next one
+  // looks like a gap, which the hub waits out once (2 s, review F-03).
+  await insertEvent('expense.changed');
 });
 
 afterEach(async () => {

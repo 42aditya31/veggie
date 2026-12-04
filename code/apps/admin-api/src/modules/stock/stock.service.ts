@@ -92,9 +92,10 @@ export function createStockService(d: {
       const mismatched = await d.repo.mismatched(d.db);
       const wastage = await d.repo.wastageTotals(d.db, today());
       const low = tracked.filter((p) => p.on_hand_milli <= LOW_STOCK_MILLI);
+      const showCost = can(actor, 'finance:view_cost_profit');
       return {
         kpis: {
-          ...(can(actor, 'finance:view_cost_profit')
+          ...(showCost
             ? {
                 // Negative stock counts as none [Confirmed].
                 stockValueAtCostPaise: tracked.reduce(
@@ -105,7 +106,10 @@ export function createStockService(d: {
             : {}),
           trackedCount: tracked.length,
           runningLow: { count: low.length, names: low.map((p) => p.name) },
-          wastageToday: { costPaise: wastage.cost_paise, entries: wastage.entries },
+          wastageToday: {
+            ...(showCost ? { costPaise: wastage.cost_paise } : {}),
+            entries: wastage.entries,
+          },
           mismatchCount: mismatched.length,
         },
         items: tracked.map((p) => ({
@@ -184,14 +188,15 @@ export function createStockService(d: {
         );
         return {
           wastageId: wastage.id,
-          costPaise,
+          ...(can(actor, 'finance:view_cost_profit') ? { costPaise } : {}),
           product: { id: stock.id, onHandMilli: stock.track_stock ? onHandMilli : null },
         };
       });
     },
 
-    /** #23: one day's wastage (default today), newest first; costs are shown to everyone. */
-    async wastage(query: WastageQuery): Promise<WastageResponse> {
+    /** #23: one day's wastage (default today), newest first; costs for the owner only (F-15). */
+    async wastage(actor: AdminActor, query: WastageQuery): Promise<WastageResponse> {
+      const showCost = can(actor, 'finance:view_cost_profit');
       const date = query.date ?? today();
       const before = query.cursor === undefined ? null : Number(query.cursor);
       const rows = await d.repo.wastagePage(d.db, date, before, query.limit + 1);
@@ -206,11 +211,14 @@ export function createStockService(d: {
           unit: ProductUnit.parse(row.unit),
           qtyMilli: row.qty_milli,
           reason: WastageReason.parse(REASON_BY_LABEL.get(row.reason)),
-          costPaise: row.cost_paise,
+          ...(showCost ? { costPaise: row.cost_paise } : {}),
           createdAt: row.created_at.toISOString(),
           createdBy: { id: row.user_id, name: row.user_name },
         })),
-        summary: { totalCostPaise: totals.cost_paise, entries: totals.entries },
+        summary: {
+          ...(showCost ? { totalCostPaise: totals.cost_paise } : {}),
+          entries: totals.entries,
+        },
         nextCursor: rows.length > query.limit && last ? String(last.id) : null,
       };
     },

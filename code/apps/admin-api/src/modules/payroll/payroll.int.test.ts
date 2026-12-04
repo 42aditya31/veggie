@@ -331,6 +331,112 @@ describe('POST /employees/{code}/payments (04 #46)', () => {
   });
 });
 
+// Review PR #1, F-01 (decided 2026-12-04): a planned recovery that nobody's salary payment booked
+// is booked when the month closes, that is when the next pay month is opened.
+describe('closing a month books its planned recovery (review F-01)', () => {
+  /** The month's sums from the payments table, and the advance balance afterwards. */
+  const monthOf = async (employeeId: number, month: string) => {
+    const rows = await tdb.db
+      .selectFrom('staff.staff_payments')
+      .select(['kind', 'amount_paise', 'mode', 'reference', 'note'])
+      .where('employee_id', '=', employeeId)
+      .where('pay_month', '=', month)
+      .execute();
+    const sum = (kind: string) =>
+      rows.filter((r) => r.kind === kind).reduce((total, r) => total + r.amount_paise, 0);
+    const balance = await tdb.db
+      .selectFrom('staff.employee_balances')
+      .select('balance_paise')
+      .where('employee_id', '=', employeeId)
+      .executeTakeFirst();
+    const employee = await employeeRow(employeeId);
+    return {
+      salary: sum('salary'),
+      recovery: sum('recovery'),
+      recoveries: rows.filter((r) => r.kind === 'recovery'),
+      balance: balance?.balance_paise ?? 0,
+      emi: employee.advance_emi_paise,
+    };
+  };
+  /** Opens the next pay month on its first day, closing the current one. */
+  const openNextMonth = async () => {
+    const next = new Date(`${period.month}T00:00:00Z`);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    const nextMonth = next.toISOString().slice(0, 10);
+    const later = await buildTestApp({
+      db: tdb.db,
+      clock: fixedClock(`${nextMonth}T06:00:00.000Z`),
+    });
+    try {
+      const cookie = await loginCookie(later, owner.mobile, OWNER_PIN);
+      const res = await later.inject({
+        method: 'POST',
+        url: `${BASE}/pay-periods`,
+        headers: { ...CLIENT_HEADERS, cookie },
+        payload: { month: nextMonth },
+      });
+      expect(res.statusCode, res.body).toBe(201);
+    } finally {
+      await later.close();
+    }
+  };
+
+  it('case A: a one-month advance of the whole salary is recovered from that salary', async () => {
+    const employee = await createEmployee(tdb.db, { salaryPaise: 1_000_000 });
+    await pay(employee.code, {
+      kind: 'advance',
+      amountPaise: 1_000_000,
+      mode: 'cash',
+      recoveryMonths: 1,
+    });
+
+    await openNextMonth();
+
+    const closed = await monthOf(employee.id, period.month);
+    expect(closed.salary + closed.recovery).toBe(1_000_000);
+    expect(closed.recoveries).toEqual([
+      {
+        kind: 'recovery',
+        amount_paise: 1_000_000,
+        mode: 'deducted',
+        reference: 'Advance recovery',
+        note: 'Advance balance ₹0',
+      },
+    ]);
+    expect(closed.balance).toBe(0);
+    expect(closed.emi).toBe(0); // nothing left to recover
+  });
+
+  it('case B: what is left of a part-paid salary is recovered, the rest next month', async () => {
+    const employee = await createEmployee(tdb.db, { salaryPaise: 1_000_000 });
+    await pay(employee.code, { kind: 'salary', amountPaise: 900_000, mode: 'cash' });
+    await pay(employee.code, {
+      kind: 'advance',
+      amountPaise: 200_000,
+      mode: 'cash',
+      recoveryMonths: 1,
+    });
+
+    await openNextMonth();
+
+    const closed = await monthOf(employee.id, period.month);
+    expect(closed.salary + closed.recovery).toBe(1_000_000); // the ₹1,000 is no longer lost
+    expect(closed.balance).toBe(100_000);
+    expect(closed.emi).toBe(200_000); // the rest comes off next month's salary
+  });
+
+  it('books nothing twice, and nothing for someone with no advance', async () => {
+    const pooja = await createPooja(); // ₹1,000 EMI, ₹2,000 owed
+    await pay(pooja.code, { kind: 'salary', amountPaise: 400_000, mode: 'cash' }); // books ₹1,000
+    const plain = await createEmployee(tdb.db);
+
+    await openNextMonth();
+
+    expect((await monthOf(pooja.id, period.month)).recoveries).toHaveLength(1);
+    expect((await monthOf(plain.id, period.month)).recoveries).toEqual([]);
+  });
+});
+
 describe('PUT /employees/{code}/advance-emi (04 #47)', () => {
   it('sets the monthly deduction up to the advance balance', async () => {
     const employee = await withAdvance({ name: 'Sana Mirza', emiPaise: 50_000 }, 300_000);
@@ -361,30 +467,85 @@ describe('PUT /employees/{code}/advance-emi (04 #47)', () => {
 });
 
 describe('pay months (04 #48, #49)', () => {
+  /** The month after the current one, and an app whose clock is on its first day. */
+  const nextMonthApp = async () => {
+    const next = new Date(`${period.month}T00:00:00Z`);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    const month = next.toISOString().slice(0, 10);
+    const later = await buildTestApp({ db: tdb.db, clock: fixedClock(`${month}T06:00:00.000Z`) });
+    const cookie = await loginCookie(later, owner.mobile, OWNER_PIN);
+    const open = (body: object, as = cookie) =>
+      later.inject({
+        method: 'POST',
+        url: `${BASE}/pay-periods`,
+        headers: { ...CLIENT_HEADERS, cookie: as },
+        payload: body,
+      });
+    return { month, later, cookie, open };
+  };
+
   it('lists pay months newest first and opens the next one, closing the current', async () => {
     const before = PayPeriodsResponse.parse((await get('/pay-periods')).json());
     expect(before.items[0]).toMatchObject({ month: period.month, isCurrent: true, closedAt: null });
+    const { month, later, open } = await nextMonthApp();
+    try {
+      const opened = await open({ month });
 
-    const opened = await send('POST', '/pay-periods', {});
+      expect(opened.statusCode).toBe(201);
+      const after = new Date(`${month}T00:00:00Z`);
+      after.setUTCMonth(after.getUTCMonth() + 1);
+      expect(PayPeriodRow.parse(opened.json())).toEqual({
+        month,
+        dueOn: `${after.toISOString().slice(0, 8)}05`,
+        closedAt: null,
+        isCurrent: true,
+      });
+      const now = PayPeriodsResponse.parse((await get('/pay-periods')).json());
+      expect(now.items[1]).toMatchObject({ month: period.month, isCurrent: false });
+      expect(now.items[1]?.closedAt).not.toBeNull();
+      const manager = await loginCookie(later, (await createAdminUser(tdb.db)).mobile);
+      expect((await open({ month }, manager)).statusCode).toBe(403);
+    } finally {
+      await later.close();
+    }
+  });
 
-    expect(opened.statusCode).toBe(201);
-    const month = PayPeriodRow.parse(opened.json());
-    const next = new Date(`${period.month}T00:00:00Z`);
-    next.setUTCMonth(next.getUTCMonth() + 1);
-    const after = new Date(next);
-    after.setUTCMonth(after.getUTCMonth() + 1);
-    expect(month).toEqual({
-      month: next.toISOString().slice(0, 10),
-      dueOn: `${after.toISOString().slice(0, 8)}05`,
-      closedAt: null,
-      isCurrent: true,
-    });
-    const now = PayPeriodsResponse.parse((await get('/pay-periods')).json());
-    expect(now.items[1]).toMatchObject({ month: period.month, isCurrent: false });
-    expect(now.items[1]?.closedAt).not.toBeNull();
-    expect(
-      (await send('POST', '/pay-periods', {}, { cookie: await managerCookie() })).statusCode,
-    ).toBe(403);
+  it('opens only the month the screen expects, once, and not before it starts (review F-19)', async () => {
+    const { month, later, open } = await nextMonthApp();
+    try {
+      // A second click on the same screen: that month is already open.
+      expect((await open({ month })).statusCode).toBe(201);
+      const again = await open({ month });
+      expect(again.statusCode).toBe(409);
+      expect(errorOf(again).code).toBe('PAY_PERIOD_EXISTS');
+      // The month after has not started yet.
+      const after = new Date(`${month}T00:00:00Z`);
+      after.setUTCMonth(after.getUTCMonth() + 1);
+      const early = await open({ month: after.toISOString().slice(0, 10) });
+      expect(early.statusCode).toBe(400);
+      expect(errorOf(early).details).toEqual({
+        fieldErrors: { month: 'This pay month has not started yet.' },
+      });
+      expect((await open({})).statusCode).toBe(400); // the screen must say which month
+    } finally {
+      await later.close();
+    }
+  });
+
+  it('takes a due date on or after the first day of the month (review F-19)', async () => {
+    const { month, later, open } = await nextMonthApp();
+    try {
+      const before = new Date(`${month}T00:00:00Z`);
+      before.setUTCDate(0); // the last day of the month before
+      const res = await open({ month, dueOn: before.toISOString().slice(0, 10) });
+      expect(res.statusCode).toBe(400);
+      expect(errorOf(res).details).toEqual({
+        fieldErrors: { dueOn: 'The due date can’t be before the pay month starts.' },
+      });
+      expect((await open({ month, dueOn: month })).statusCode).toBe(201);
+    } finally {
+      await later.close();
+    }
   });
 });
 

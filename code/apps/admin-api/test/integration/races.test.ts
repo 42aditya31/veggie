@@ -7,7 +7,9 @@ import { ErrorEnvelope } from '@vp/api-core';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { buildTestApp } from '../helpers/build-test-app';
+import { buildApp } from '@/app';
+
+import { buildTestApp, createTestContainer } from '../helpers/build-test-app';
 import {
   createAdminUser,
   createCustomer,
@@ -29,7 +31,7 @@ const OWNER_PIN = '482913';
 let scratch: ScratchDb;
 let app: FastifyInstance;
 let cookie: string;
-let owner: { id: number };
+let owner: { id: number; mobile: string };
 let today: string;
 let cats: Awaited<ReturnType<typeof expenseCategories>>;
 let categories: Awaited<ReturnType<typeof productCategories>>;
@@ -79,6 +81,45 @@ const expense = (payee = `Payee ${randomUUID()}`) => ({
   status: 'paid',
   categoryId: cats.tea,
   mode: 'cash',
+});
+
+describe('live events of saves that finish out of order (review F-03)', () => {
+  it('sends an event that commits after a later one, in order', async () => {
+    const container = createTestContainer({
+      db: scratch.db,
+      clock: fixedClock(`${today}T06:00:00.000Z`),
+    });
+    const { hub } = container.events;
+    const streamApp = await buildApp(container);
+    const slow = await scratch.connect();
+    const fast = await scratch.connect();
+    try {
+      const streamCookie = await loginCookie(streamApp, owner.mobile, OWNER_PIN);
+      const response = streamApp.inject({
+        url: '/api/admin/v1/events/stream',
+        headers: { cookie: streamCookie },
+      });
+      await vi.waitFor(() => {
+        expect(hub.size).toBe(1);
+      });
+      const insert = `insert into platform.app_events (type, source_app, entity_type, entity_id)
+        values ('expense.changed', 'admin', 'expense', $1) returning seq`;
+      await slow.query('begin');
+      const first = await slow.query<{ seq: number }>(insert, ['EXP-SLOW']);
+      const second = await fast.query<{ seq: number }>(insert, ['EXP-FAST']);
+      await hub.pump(); // only the later event is visible yet
+      await slow.query('commit');
+      await hub.pump();
+      hub.closeAll();
+
+      const ids = [...(await response).body.matchAll(/^id: (\d+)$/gm)].map((m) => Number(m[1]));
+      expect(ids).toEqual([Number(first.rows[0]?.seq), Number(second.rows[0]?.seq)]);
+    } finally {
+      await slow.end();
+      await fast.end();
+      await streamApp.close();
+    }
+  });
 });
 
 describe('two people saving at the same moment (04 §F.3)', () => {
@@ -233,7 +274,24 @@ describe('two people saving at the same moment (04 §F.3)', () => {
   });
 
   it('the next pay month opened twice at once opens once', async () => {
-    const responses = await atOnce(2, () => send('POST', '/pay-periods', {}));
+    const { month } = await currentPayMonth(scratch.db);
+    const next = new Date(`${month}T00:00:00Z`);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    const nextMonth = next.toISOString().slice(0, 10);
+    const later = await buildTestApp({
+      db: scratch.db,
+      clock: fixedClock(`${nextMonth}T06:00:00.000Z`),
+    });
+    const laterCookie = await loginCookie(later, owner.mobile, OWNER_PIN);
+    const responses = await atOnce(2, () =>
+      later.inject({
+        method: 'POST',
+        url: `${BASE}/pay-periods`,
+        headers: { ...CLIENT_HEADERS, cookie: laterCookie },
+        payload: { month: nextMonth },
+      }),
+    );
+    await later.close();
 
     expect(statuses(responses)).toEqual([201, 409]);
     expect(refusals(responses)).toEqual(['PAY_PERIOD_EXISTS']);

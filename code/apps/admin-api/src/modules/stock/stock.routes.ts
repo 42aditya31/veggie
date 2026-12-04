@@ -53,7 +53,7 @@ export function registerStockRoutes(app: ApiInstance, service: StockService): vo
       },
       config: { permission: listWastage.auth },
     },
-    (req) => service.wastage(req.query),
+    (req) => service.wastage(requireActor(req.actor), req.query),
   );
 
   app.get(

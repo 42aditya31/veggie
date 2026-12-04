@@ -91,8 +91,15 @@ describe('mapPgError (04 §B.6)', () => {
     ).toMatchObject({
       code: 'VALIDATION_FAILED',
       statusCode: 400,
-      details: { fieldErrors: { photoFileId: 'Refresh and try again.' } },
+      // The photo was cleaned up meanwhile (review F-22): the form's own copy.
+      details: { fieldErrors: { photoFileId: 'Pick the photo again.' } },
     });
+    expect(
+      mapPgError(
+        pgError('23503', { table: 'expenses', constraint: 'expenses_category_id_fkey' }),
+        POST,
+      ),
+    ).toMatchObject({ details: { fieldErrors: { categoryId: 'Refresh and try again.' } } });
     expect(
       mapPgError(pgError('23503', { table: 'expenses', constraint: 'odd_name' }), POST),
     ).toBeUndefined();

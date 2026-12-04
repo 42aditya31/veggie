@@ -136,6 +136,7 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
     repo: createEmployeesRepository(),
     payroll,
     posAdmin,
+    staff,
     series,
     outbox,
     audit,

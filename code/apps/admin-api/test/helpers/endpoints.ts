@@ -232,7 +232,7 @@ export const REQUESTS: Record<EndpointName, (s: Scenario) => EndpointRequest> = 
     body: { advanceEmiPaise: 10_000 },
   }),
   listPayPeriods: none,
-  openPayPeriod: () => ({ body: {} }),
+  openPayPeriod: (s) => ({ body: { month: s.today } }),
   payAdvance: (s) => ({
     body: {
       employeeCode: s.employee.code,
@@ -322,7 +322,10 @@ export interface Endpoints {
 /** The app with the scenario above, a signed-in owner and a signed-in Manager. */
 export async function openEndpoints({ logger }: { logger?: Logger } = {}): Promise<Endpoints> {
   const tdb = await openTestDb();
-  const today = `${(await currentPayMonth(tdb.db)).month.slice(0, 8)}17`;
+  // The first day of the month after the open pay month: that month may be opened (review F-19).
+  const open = new Date(`${(await currentPayMonth(tdb.db)).month}T00:00:00Z`);
+  open.setUTCMonth(open.getUTCMonth() + 1);
+  const today = open.toISOString().slice(0, 10);
   const container = createTestContainer({
     db: tdb.db,
     clock: fixedClock(`${today}T06:00:00.000Z`),
@@ -372,6 +375,9 @@ export async function openEndpoints({ logger }: { logger?: Logger } = {}): Promi
     body: { kind: 'salary', amountPaise: 333_300, mode: 'cash' },
   });
   if (salary.statusCode !== 201) throw new Error(`salary not paid: ${salary.body}`);
+  // Some wastage today, whose cost the Manager must not get (review F-15).
+  const wasted = await send('owner', 'recordWastage', REQUESTS.recordWastage(scenario));
+  if (wasted.statusCode !== 201) throw new Error(`wastage not recorded: ${wasted.body}`);
 
   /** Uploaded bytes are not part of the transaction. */
   async function removeUploads(): Promise<void> {

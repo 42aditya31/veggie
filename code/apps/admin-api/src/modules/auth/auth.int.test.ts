@@ -252,6 +252,37 @@ describe('POST /auth/login (04 §C.1 #1, §E.1)', () => {
     expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
   });
 
+  it('counts sign-in attempts per IP even with a session cookie (review F-09)', async () => {
+    const cookie = await loginCookie(app, (await createAdminUser(tdb.db)).mobile);
+    for (let i = 0; i < 19; i += 1) {
+      const res = await app.inject({
+        method: 'POST',
+        url: LOGIN_URL,
+        headers: { ...CLIENT_HEADERS, cookie },
+        payload: { mobile: '6999999999', pin: '123456' },
+      });
+      expect(res.statusCode).toBe(401);
+    }
+    // The 21st attempt from this IP, cookie or not.
+    expect((await postLogin({ mobile: '6999999999', pin: '123456' })).statusCode).toBe(429);
+  });
+
+  it('trusts only the address nginx adds, not one the client sends (review F-08)', async () => {
+    const from = (forwardedFor: string) =>
+      app.inject({
+        method: 'POST',
+        url: LOGIN_URL,
+        headers: { ...CLIENT_HEADERS, 'x-forwarded-for': forwardedFor },
+        payload: { mobile: '6999999999', pin: '123456' },
+      });
+    // A client making up a new address each time still comes through the same nginx hop.
+    for (let i = 0; i < 20; i += 1) {
+      expect((await from(`10.0.0.${String(i)}, 203.0.113.7`)).statusCode).toBe(401);
+    }
+    expect((await from('10.0.0.99, 203.0.113.7')).statusCode).toBe(429);
+    expect((await from('203.0.113.8')).statusCode).toBe(401); // another real client
+  });
+
   it('never writes the PIN to the logs', async () => {
     const logs = await withLogCapture();
     const manager = await createAdminUser(tdb.db, { pin: '482913' });

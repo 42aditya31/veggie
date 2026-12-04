@@ -16,7 +16,12 @@ export function registerAuthRoutes(app: ApiInstance, service: AuthService): void
       schema: { body: login.request.body, response: { 200: login.response[200] } },
       config: {
         permission: login.auth,
-        rateLimit: { max: LOGIN_RATE_LIMIT_PER_MINUTE, timeWindow: 60_000 },
+        // Per IP even with a session cookie (04 §E.8, review F-09).
+        rateLimit: {
+          max: LOGIN_RATE_LIMIT_PER_MINUTE,
+          timeWindow: 60_000,
+          keyGenerator: (req) => `login-ip:${req.ip}`,
+        },
       },
     },
     async (req, reply) => {

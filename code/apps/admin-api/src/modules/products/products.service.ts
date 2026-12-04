@@ -23,6 +23,7 @@ import {
   preconditionFailed,
   priceAboveMrp,
   productArchived,
+  productHasStock,
   productNotTracked,
 } from '@/shared/errors';
 import { can } from '@/shared/permissions';
@@ -258,6 +259,11 @@ export function createProductsService(d: {
           throw repriced ? priceAboveMrp(next.mrp_paise) : mrpBelowPrice(next.price_paise);
         }
         if (next.category_id !== current.category_id) await checkCategory(trx, next.category_id);
+        // The stock is kept in the old unit: count it down to 0 first (review F-21).
+        if (next.unit !== current.unit && current.track_stock) {
+          const level = await d.repo.lockStock(trx, id);
+          if (level.on_hand_milli !== 0) throw productHasStock();
+        }
         let stockDelta = 0;
         if (input.onHandMilli !== undefined) {
           if (!next.track_stock) throw productNotTracked();

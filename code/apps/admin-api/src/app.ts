@@ -32,7 +32,8 @@ export async function buildApp(c: Container) {
   const base = Fastify({
     loggerInstance: baseLogger,
     ...requestIdOptions,
-    trustProxy: true, // only nginx can reach the container (04 §B.2)
+    // One hop: the address nginx adds is the client's; ones the client sends are not (review F-08).
+    trustProxy: (_address: string, hop: number) => hop === 0,
     bodyLimit: 64 * 1024, // 13 §3; the multipart route overrides it
     // Fastify's own two lines per request are off: registerRequestLog writes one (04 §F.6).
     logController: new LogController({ disableRequestLogging: true }),

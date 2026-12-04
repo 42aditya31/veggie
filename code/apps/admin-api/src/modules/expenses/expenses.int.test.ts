@@ -831,6 +831,9 @@ describe('POST /expense-photos (04 #64, §B.11)', () => {
     const jpeg = await upload(form(JPEG));
 
     expect(jpeg.statusCode).toBe(201);
+    expect(jpeg.headers.location).toBe(
+      `${BASE}/expense-photos/${jpeg.json<{ fileId: string }>().fileId}`,
+    ); // review F-14
     const body = jpeg.json<{ fileId: string; mimeType: string; sizeBytes: number }>();
     expect(body).toMatchObject({ mimeType: 'image/jpeg', sizeBytes: JPEG.length });
     const row = await tdb.db

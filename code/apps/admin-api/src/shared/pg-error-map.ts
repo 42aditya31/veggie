@@ -9,6 +9,7 @@ import {
   duplicateEmployeeMobile,
   duplicateTerminalName,
   employeeAlreadyHasLogin,
+  EXPENSE_MESSAGES,
   fieldInvalid,
   payPeriodExists,
   priceAboveMrp,
@@ -60,6 +61,10 @@ export function mapPgError(error: unknown, req: { method: string }): AppError | 
       return CHECK[constraint]?.();
     case '23503': {
       // The row it points to has gone (or never existed): the form shows stale choices.
+      // A photo the clean-up job removed meanwhile: pick it again (review F-22).
+      if (constraint === 'expenses_photo_file_id_fkey') {
+        return fieldInvalid('photoFileId', EXPENSE_MESSAGES.photo);
+      }
       const field = foreignKeyField(error);
       return field === undefined ? undefined : fieldInvalid(field, 'Refresh and try again.');
     }

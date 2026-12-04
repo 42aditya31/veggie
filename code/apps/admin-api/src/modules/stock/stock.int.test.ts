@@ -199,8 +199,11 @@ describe('wastage (04 #22, #23)', () => {
       (await get('/stock/wastage?limit=1', await managerCookie())).json(),
     );
     expect(list.items).toMatchObject([
-      { productId: loose.id, reason: 'self_use', costPaise: 2_800, createdBy: { id: owner.id } },
+      { productId: loose.id, reason: 'self_use', createdBy: { id: owner.id } },
     ]);
+    // The Manager gets no cost (review F-15); the owner's page below has it.
+    expect(list.items[0]).not.toHaveProperty('costPaise');
+    expect(list.summary).not.toHaveProperty('totalCostPaise');
     expect(list.summary.entries).toBeGreaterThanOrEqual(2);
     const next = WastageResponse.parse(
       (await get(`/stock/wastage?limit=1&cursor=${list.nextCursor ?? ''}`)).json(),

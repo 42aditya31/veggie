@@ -2,6 +2,7 @@ import {
   type AdvanceEmployeeOptionsResponse,
   type AdvancesQuery,
   type AdvancesResponse,
+  type OpenPayPeriodRequest,
   type PayAdvanceRequest,
   type PayAdvanceResponse,
   type PayEmployeeRequest,
@@ -29,6 +30,7 @@ import {
   forbidden,
   noOpenPayPeriod,
   notFound,
+  payPeriodExists,
   salaryAlreadyPaid,
   salaryExceedsRemaining,
 } from '@/shared/errors';
@@ -231,6 +233,61 @@ export function createPayrollService(d: {
       requestId: actor.requestId,
     });
     return { advanceCode, payment, perMonthPaise };
+  }
+
+  /**
+   * Review PR #1, F-01 (decided 2026-12-04): when a month closes, every recovery it planned that no
+   * salary payment booked (because the deduction took all the salary left to pay) is booked now,
+   * as the first salary payment would have (04 #46). The month then adds up to the whole salary.
+   */
+  async function bookPlannedRecoveries(
+    trx: Database,
+    actor: AdminActor,
+    period: PayPeriod,
+  ): Promise<void> {
+    const employees = await d.repo.lockActiveEmployees(trx);
+    const pays = await payOf(trx, employees.map(toPayrollEmployee), period);
+    const today = businessDate(d.clock.now());
+    for (const employee of employees) {
+      const pay = required(pays, employee.id);
+      if (pay.recoveryBookedPaise > 0 || pay.plannedRecoveryPaise === 0) continue;
+      const balanceAfter = pay.advanceBalancePaise - pay.plannedRecoveryPaise;
+      const payment = await d.repo.insertPayment(trx, {
+        code: await d.series.allocate(trx, 'SAL'),
+        employeeId: employee.id,
+        kind: 'recovery',
+        payMonth: period.month,
+        amountPaise: pay.plannedRecoveryPaise,
+        paidOn: today,
+        mode: 'deducted',
+        reference: 'Advance recovery',
+        note: `Advance balance ${formatInr(balanceAfter)}`,
+        advanceId: null,
+        createdByUserId: actor.userId,
+      });
+      if (balanceAfter === 0) await d.repo.setEmi(trx, employee.id, 0);
+      await d.outbox.insert(trx, {
+        type: 'staff.changed',
+        entityType: 'employee',
+        entityId: employee.code,
+        actorId: actor.userId,
+        payload: { employeeCode: employee.code, change: 'payment' },
+      });
+      await d.audit.insert(trx, {
+        actorType: 'admin_user',
+        actorId: actor.userId,
+        action: 'payroll.payment',
+        entityType: 'employee',
+        entityId: employee.code,
+        after: {
+          kind: 'recovery',
+          amountPaise: pay.plannedRecoveryPaise,
+          payments: [payment.code],
+          reason: 'month_closed',
+        },
+        requestId: actor.requestId,
+      });
+    }
   }
 
   /** The staff event and the audit row of a payment (04 #46, #50). */
@@ -475,13 +532,30 @@ export function createPayrollService(d: {
      * #49: the month after the latest one (the current calendar month when there is none), due
      * on the 5th of the month after by default; earlier open months close (OD-25, AB-OQ-2).
      */
-    openPeriod(actor: AdminActor, input: { dueOn?: string | undefined }): Promise<PayPeriodRow> {
+    openPeriod(actor: AdminActor, input: OpenPayPeriodRequest): Promise<PayPeriodRow> {
       return inTransaction(d.db, async (trx): Promise<PayPeriodRow> => {
+        await d.series.lock(trx, ['SAL']); // 14 §6: series first, as a salary payment
         const latest = await d.repo.lockLatestPeriod(trx);
         const month = latest
           ? addMonths(latest.month, 1)
           : `${businessDate(d.clock.now()).slice(0, 8)}01`;
+        // Review PR #1, F-19: only the month the screen expects, and not before it starts.
+        if (input.month < month) throw payPeriodExists();
+        const startedMonth = `${businessDate(d.clock.now()).slice(0, 8)}01`;
+        if (input.month !== month || month > startedMonth) {
+          throw fieldInvalid(
+            'month',
+            input.month > startedMonth
+              ? 'This pay month has not started yet.'
+              : 'Refresh and try again.',
+          );
+        }
         const dueOn = input.dueOn ?? `${addMonths(month, 1).slice(0, 8)}05`;
+        if (dueOn < month) {
+          throw fieldInvalid('dueOn', 'The due date can’t be before the pay month starts.');
+        }
+        const closing = await currentPeriod(trx);
+        if (closing) await bookPlannedRecoveries(trx, actor, closing);
         await d.repo.closeOpenPeriods(trx, d.clock.now());
         await d.repo.insertPeriod(trx, month, dueOn);
         await d.outbox.insert(trx, {

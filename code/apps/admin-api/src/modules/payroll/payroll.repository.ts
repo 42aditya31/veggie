@@ -91,6 +91,16 @@ export function createPayrollRepository() {
         .forUpdate()
         .executeTakeFirst(),
 
+    /** Every active employee, locked in id order, when a month closes (review F-01, 14 §6). */
+    lockActiveEmployees: (db: Database) =>
+      db
+        .selectFrom('staff.employees')
+        .select(['id', 'code', 'name', 'status', 'monthly_salary_paise', 'advance_emi_paise'])
+        .where('status', '=', 'active')
+        .orderBy('id')
+        .forUpdate()
+        .execute(),
+
     async setEmi(db: Database, employeeId: number, emiPaise: number): Promise<void> {
       await db
         .updateTable('staff.employees')

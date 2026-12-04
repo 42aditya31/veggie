@@ -28,6 +28,15 @@ export function createStaffRepository() {
         .where('id', '=', userId)
         .executeTakeFirst(),
 
+    /** The back-office login linked to an employee, locked; there is at most one. */
+    lockUserOfEmployee: (db: Database, employeeId: number) =>
+      db
+        .selectFrom('platform.admin_users')
+        .select(USER_COLUMNS)
+        .where('employee_id', '=', employeeId)
+        .forUpdate()
+        .executeTakeFirst(),
+
     lockUser: (db: Database, userId: number) =>
       db
         .selectFrom('platform.admin_users')

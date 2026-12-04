@@ -250,6 +250,7 @@ describe('POST /employees (04 #44)', () => {
 
     expect(res.statusCode).toBe(201);
     const { employee, posLogin } = AddEmployeeResponse.parse(res.json());
+    expect(res.headers.location).toBe(`/api/admin/v1/employees/${employee.code}`); // review F-14
     expect(posLogin).toBeNull(); // only Cashier and Store manager get a POS login
     expect(employee).toMatchObject({
       name: 'Imran Shaikh',
@@ -457,6 +458,56 @@ describe('PATCH /employees/{code} (04 #45)', () => {
     const masked = await patch(employee.code, { salaryAccountMasked: 'HDFC 50100234567' }, version);
     expect(masked.statusCode).toBe(400);
     expect(errorOf(masked).message).toBe('Enter only the last 4 digits, e.g. HDFC •••• 2207.');
+  });
+
+  it('switches the Manager login off and signs it out when the employee leaves (review F-20)', async () => {
+    const employee = await createEmployee(tdb.db);
+    const manager = await createAdminUser(tdb.db);
+    await tdb.db
+      .updateTable('platform.admin_users')
+      .set({ employee_id: employee.id })
+      .where('id', '=', manager.id)
+      .execute();
+    const session = await loginCookie(app, manager.mobile);
+    const { version } = await detail(employee.code);
+
+    const res = await patch(employee.code, { status: 'inactive' }, version);
+
+    expect(res.statusCode).toBe(200);
+    const login = await tdb.db
+      .selectFrom('platform.admin_users')
+      .select('active')
+      .where('id', '=', manager.id)
+      .executeTakeFirstOrThrow();
+    expect(login.active).toBe(false);
+    const me = await app.inject({ url: '/api/admin/v1/auth/me', headers: { cookie: session } });
+    expect(me.statusCode).toBe(401);
+    const audit = await tdb.db
+      .selectFrom('platform.audit_log')
+      .select('action')
+      .where('entity_type', '=', 'admin_user')
+      .where('entity_id', '=', String(manager.id))
+      .execute();
+    expect(audit.map((a) => a.action)).toContain('admin_user.deactivate');
+  });
+
+  it('never switches off the owner’s login (review F-20)', async () => {
+    const employee = await createEmployee(tdb.db);
+    await tdb.db
+      .updateTable('platform.admin_users')
+      .set({ employee_id: employee.id })
+      .where('id', '=', owner.id)
+      .execute();
+    const { version } = await detail(employee.code);
+
+    expect((await patch(employee.code, { status: 'inactive' }, version)).statusCode).toBe(200);
+
+    const login = await tdb.db
+      .selectFrom('platform.admin_users')
+      .select('active')
+      .where('id', '=', owner.id)
+      .executeTakeFirstOrThrow();
+    expect(login.active).toBe(true);
   });
 
   it('switches the POS login off when the employee leaves, and not back on when they return', async () => {

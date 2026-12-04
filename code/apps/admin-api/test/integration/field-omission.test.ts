@@ -28,7 +28,10 @@ const OWNER_ONLY_KEYS: Partial<Record<EndpointName, readonly string[]>> = {
   listPrices: under('items[].', ['costPaise', 'marginPct']),
   previewDailyCosts: under('items[].', ['newCostPaise', 'oldCostPaise']),
   saveDailyCosts: ['saved[].costPaise'],
-  getStockOverview: ['kpis.stockValueAtCostPaise'],
+  // Wastage cost too (review F-15): cost ÷ quantity would give the hidden unit cost.
+  getStockOverview: ['kpis.stockValueAtCostPaise', 'kpis.wastageToday.costPaise'],
+  listWastage: ['items[].costPaise', 'summary.totalCostPaise'],
+  recordWastage: ['costPaise'],
   listEmployees: [
     'items[].monthlySalaryPaise',
     'items[].pay.leftPaise',
