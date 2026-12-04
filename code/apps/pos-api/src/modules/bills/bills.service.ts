@@ -45,6 +45,13 @@ export const likePattern = (q: string): string => `%${q.replace(/[\\%_]/g, (c) =
 
 /** Bill history and detail (06 §C.9), set customer (§C.8, dormant in v1), reprint (§C.10). */
 export function createBillsService(d: { db: Database; outbox: OutboxRepository; clock: Clock }) {
+  /** A plain function, not a method, so callers may pass it around unbound (review F-13). */
+  async function detail(billNo: string): Promise<BillDetail> {
+    const bill = await loadBillDetail(d.db, { billNo });
+    if (!bill) throw billNotFound();
+    return bill;
+  }
+
   /** Scope, status and dates: what both the page and the summary filter on. */
   function filters(query: BillListQuery, actor: Actor, withSearch: boolean) {
     return (eb: BillsEb) => {
@@ -181,11 +188,7 @@ export function createBillsService(d: { db: Database; outbox: OutboxRepository; 
       };
     },
 
-    async detail(billNo: string): Promise<BillDetail> {
-      const bill = await loadBillDetail(d.db, { billNo });
-      if (!bill) throw billNotFound();
-      return bill;
-    },
+    detail,
 
     /** Dormant in v1 (WhatsApp excluded); never overwrites a mobile (PB-OQ-7). */
     async setCustomer(
@@ -239,12 +242,12 @@ export function createBillsService(d: { db: Database; outbox: OutboxRepository; 
           },
         ]);
       });
-      return this.detail(billNo);
+      return detail(billNo);
     },
 
     /** A DUPLICATE reprint, recorded in the audit log (OD-38); no event. */
     async reprint(billNo: string, actor: Actor, requestId: string): Promise<ReprintResponse> {
-      const bill = await this.detail(billNo);
+      const bill = await detail(billNo);
       const now = d.clock.now();
       await d.db
         .insertInto('platform.audit_log')
