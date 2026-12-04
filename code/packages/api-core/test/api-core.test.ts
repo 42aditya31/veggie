@@ -50,6 +50,7 @@ describe('ERROR_CODES', () => {
       MRP_BELOW_PRICE: 422,
       PRODUCT_TRACKED: 422,
       PRODUCT_NOT_TRACKED: 422,
+      PRODUCT_HAS_STOCK: 422,
       PRODUCT_ARCHIVED: 409,
       UDHAAR_AMOUNT_INVALID: 422,
       DAY_ALREADY_CLOSED: 409,
@@ -78,7 +79,7 @@ describe('ERROR_CODES', () => {
       DUPLICATE_ADMIN_MOBILE: 409,
       CANNOT_DEACTIVATE_OWNER: 422,
     } as const;
-    expect(Object.keys(admin)).toHaveLength(33);
+    expect(Object.keys(admin)).toHaveLength(34);
     expect(ERROR_CODES).toMatchObject(admin);
   });
 });

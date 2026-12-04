@@ -25,6 +25,8 @@ export const ERROR_CODES = {
   MRP_BELOW_PRICE: 422,
   PRODUCT_TRACKED: 422,
   PRODUCT_NOT_TRACKED: 422,
+  /** A counted product's unit changes only at zero stock (review PR #1, F-21). */
+  PRODUCT_HAS_STOCK: 422,
   PRODUCT_ARCHIVED: 409,
   UDHAAR_AMOUNT_INVALID: 422,
   DAY_ALREADY_CLOSED: 409,
