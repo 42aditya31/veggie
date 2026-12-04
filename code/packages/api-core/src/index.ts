@@ -9,16 +9,6 @@ export { defineEndpoint, toFastifyPath, type EndpointContract, type HttpMethod }
 export { BusinessDate, MOBILE_NUMBER_PATTERN, MobileNumber, Paise } from './primitives';
 export { cursorPage, type CursorPage } from './pagination';
 export {
-  BillCompletedPayload,
-  BillCustomerSetPayload,
-  BillEditedPayload,
-  SESSION_ENDED_REASONS,
-  SessionEndedPayload,
-  SessionEndedReason,
-  TerminalDevicePairedPayload,
-  TerminalHeartbeatLostPayload,
-  TerminalHeartbeatRestoredPayload,
-  TerminalSessionChangedPayload,
   CashierUpdatedPayload,
   CustomerUpdatedPayload,
   DayCloseChangedPayload,

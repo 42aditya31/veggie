@@ -1,46 +1,12 @@
 import type { EndpointContract } from '@vp/api-core';
 
-import { getBill, listBills, reprintBill, setBillCustomer } from './bills';
-import { getCatalog } from './catalog';
-import { lookupCustomers } from './customers';
-import { getDevice, heartbeat, pairDevice } from './device';
-import { createBillEdit } from './edits';
-import { eventStream, getMeta } from './meta';
-import { createSale, getSaleByTxn } from './sales';
-import { getSession, getSessionOptions, getSessionSummary, signIn, signOut } from './session';
-
-export * from './bills';
-export * from './catalog';
-export * from './common';
-export * from './customers';
-export * from './device';
-export * from './edits';
-export * from './meta';
-export * from './sales';
-export * from './session';
+/** Prefix of every POS API path (06 §B.2, 13 §3). */
+export const POS_API_PREFIX = '/api/pos/v1';
 
 /**
- * Registry of every POS API endpoint descriptor (06 §D.1), keyed by operation name. The pos-api
- * contract test checks that every entry is registered as a route with its auth level.
+ * Registry of every POS API endpoint descriptor, keyed by operation name. It is empty until the
+ * first contract PR (13 §1: contract merged before implementation). Add each endpoint in its
+ * module file (src/<module>.ts, 13 §2.1) and list it here. The pos-api contract test checks
+ * that every entry is registered as a route.
  */
-export const posContracts = {
-  pairDevice,
-  getDevice,
-  heartbeat,
-  getSessionOptions,
-  signIn,
-  getSession,
-  getSessionSummary,
-  signOut,
-  getCatalog,
-  lookupCustomers,
-  createSale,
-  listBills,
-  getBill,
-  setBillCustomer,
-  reprintBill,
-  createBillEdit,
-  eventStream,
-  getMeta,
-  getSaleByTxn,
-} as const satisfies Record<string, EndpointContract>;
+export const posContracts = {} as const satisfies Record<string, EndpointContract>;

@@ -113,85 +113,6 @@ export const TerminalUpdatedPayload = z.object({
   locked: z.boolean(),
 });
 
-/** Why a counter session ended (14 §4.7 `ended_reason`, 06 §B.7). */
-export const SESSION_ENDED_REASONS = [
-  'signed_out',
-  'taken_over',
-  'signed_in_elsewhere',
-  'terminal_locked',
-  'admin_signed_out',
-  'cashier_disabled',
-  'reassigned',
-  'device_revoked',
-  'pin_reset',
-] as const;
-export const SessionEndedReason = z.enum(SESSION_ENDED_REASONS);
-export type SessionEndedReason = z.infer<typeof SessionEndedReason>;
-
-const PAYMENT_MODE = z.enum(['cash', 'upi', 'credit']);
-
-/** A counter bill was saved (06 §B.11): "Counter bill ₹248 · POS-02". */
-export const BillCompletedPayload = z.object({
-  billNo: z.string(),
-  terminalCode: z.string(),
-  cashierCode: z.string(),
-  totalPaise: z.number().int(),
-  businessDate: z.iso.date(),
-  modes: z.array(PAYMENT_MODE),
-});
-
-/** A bill was edited or voided (06 §B.11). */
-export const BillEditedPayload = z.object({
-  billNo: z.string(),
-  rev: z.number().int(),
-  status: z.enum(['edited', 'voided']),
-  deltaPaise: z.number().int(),
-  creditNoteNo: z.string().nullable(),
-  settlementMode: PAYMENT_MODE.nullable(),
-  terminalCode: z.string(),
-  cashierCode: z.string(),
-  businessDate: z.iso.date(),
-});
-
-/** A mobile was added to a past bill (06 §C.8, dormant in v1). */
-export const BillCustomerSetPayload = z.object({
-  billNo: z.string(),
-  customerId: z.number().int(),
-});
-
-/** A cashier signed in or a session ended (06 §B.11). */
-export const TerminalSessionChangedPayload = z.object({
-  terminalCode: z.string(),
-  cashierCode: z.string(),
-  sessionId: z.number().int(),
-  change: z.enum(['started', 'ended']),
-  reason: SessionEndedReason.optional(),
-});
-
-/** Sent only to the counter whose session ended (06 §B.8, B.10); the screen shows `message`. */
-export const SessionEndedPayload = z.object({
-  sessionId: z.number().int(),
-  terminalCode: z.string(),
-  reason: SessionEndedReason,
-  message: z.string(),
-});
-
-/** A counter stopped sending heartbeats (06 §B.9), for the Admin's live terminals. */
-export const TerminalHeartbeatLostPayload = z.object({
-  terminalCode: z.string(),
-  lastSeenAt: z.iso.datetime(),
-});
-
-/** A counter is sending heartbeats again (06 §B.9). */
-export const TerminalHeartbeatRestoredPayload = z.object({ terminalCode: z.string() });
-
-/** A browser was paired with a counter (06 §C.1). */
-export const TerminalDevicePairedPayload = z.object({
-  terminalCode: z.string(),
-  deviceId: z.number().int(),
-  userAgent: z.string(),
-});
-
 /**
  * One SSE message's data (13 §7): `id: <seq>`, `event: <type>`, `data: <SseEnvelope as JSON>`.
  * Clients treat events as hints to refetch and ignore types they do not know.
@@ -219,14 +140,6 @@ export const EVENT_PAYLOADS = {
   'stock.changed': StockChangedPayload,
   'cashier.updated': CashierUpdatedPayload,
   'terminal.updated': TerminalUpdatedPayload,
-  'bill.completed': BillCompletedPayload,
-  'bill.edited': BillEditedPayload,
-  'bill.customer_set': BillCustomerSetPayload,
-  'terminal_session.changed': TerminalSessionChangedPayload,
-  'session.ended': SessionEndedPayload,
-  'terminal.heartbeat_lost': TerminalHeartbeatLostPayload,
-  'terminal.heartbeat_restored': TerminalHeartbeatRestoredPayload,
-  'terminal_device.paired': TerminalDevicePairedPayload,
 } as const;
 
 export type AppEventType = keyof typeof EVENT_PAYLOADS;
