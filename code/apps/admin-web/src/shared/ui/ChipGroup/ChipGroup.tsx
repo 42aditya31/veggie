@@ -14,10 +14,18 @@ interface ChipGroupProps<V> {
   options: readonly ChipOption<V>[];
   value: V;
   onChange: (value: V) => void;
+  /** Read-only roles see the choice but cannot change it. */
+  disabled?: boolean;
 }
 
 /** Single-select chips (03 B.14): a radiogroup with roving tabindex and arrow keys. */
-export function ChipGroup<V>({ label, options, value, onChange }: ChipGroupProps<V>): ReactElement {
+export function ChipGroup<V>({
+  label,
+  options,
+  value,
+  onChange,
+  disabled = false,
+}: ChipGroupProps<V>): ReactElement {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const selected = Math.max(
     0,
@@ -47,6 +55,7 @@ export function ChipGroup<V>({ label, options, value, onChange }: ChipGroupProps
           role="radio"
           aria-checked={index === selected}
           tabIndex={index === selected ? 0 : -1}
+          disabled={disabled}
           className={styles.chip}
           onClick={() => {
             onChange(option.value);

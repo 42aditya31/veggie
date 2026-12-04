@@ -1,0 +1,161 @@
+.page {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  padding: var(--space-6) 28px 120px;
+  animation: vpPage 200ms var(--ease-decelerate) both;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.column {
+  display: grid;
+  gap: 16px;
+}
+
+.card {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.cardTitle {
+  margin: 0;
+  font: 700 16px/1.3 var(--font-display);
+  color: var(--ink);
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.full {
+  grid-column: 1 / -1;
+}
+
+.note,
+.helper,
+.sub {
+  margin: 0;
+  font: 500 12px/1.45 var(--font-body);
+  color: var(--ink-3);
+}
+
+.sub {
+  margin-top: -8px;
+  font-size: 13px;
+}
+
+.mono input {
+  font-family: var(--font-mono);
+}
+
+.receipt {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  font: 500 12px/1.4 var(--font-mono);
+  color: var(--ink-2);
+}
+
+.receiptShop {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.receiptTitle {
+  margin-top: 6px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  animation: vpFade 220ms ease both;
+}
+
+.series {
+  display: grid;
+}
+
+.seriesRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--hairline);
+  font: 500 14px/1.3 var(--font-body);
+}
+
+.seriesRow:first-child {
+  border-top: 0;
+}
+
+.seriesCode {
+  font: 500 13px/1.3 var(--font-mono);
+  color: var(--ink-2);
+}
+
+.pinRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pinLabel {
+  display: grid;
+  gap: 3px;
+  font: 600 14px/1.3 var(--font-body);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.modalBody {
+  display: grid;
+  gap: 12px;
+}
+
+.fieldLabel {
+  font: 500 12px/1.35 var(--font-body);
+  color: var(--ink-3);
+}
+
+.errorLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--danger);
+  font: 500 13px/1.35 var(--font-body);
+}
+
+.barText {
+  font: 600 14px/1.3 var(--font-body);
+  color: var(--ink);
+}
+
+.spacer {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .receiptTitle {
+    animation: none;
+  }
+}

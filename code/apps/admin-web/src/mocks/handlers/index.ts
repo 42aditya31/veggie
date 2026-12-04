@@ -7,6 +7,7 @@ import { eventsHandlers } from './events';
 import { expensesHandlers } from './expenses';
 import { pricesHandlers } from './prices';
 import { productsHandlers } from './products';
+import { settingsHandlers } from './settings';
 import { stockHandlers } from './stock';
 
 /**
@@ -22,4 +23,5 @@ export const handlers: RequestHandler[] = [
   ...stockHandlers,
   ...employeesHandlers,
   ...expensesHandlers,
+  ...settingsHandlers,
 ];
