@@ -105,6 +105,11 @@ export function previewPrice(
   return cost !== null && margin !== null ? priceFromCost(cost, margin) : current;
 }
 
+/** Cost and margin both usable: the drawer can say what the owner earns (03 C.7). */
+export function hasUsablePricing(form: ProductForm): boolean {
+  return parseInrInput(form.cost) !== null && parseMarginInput(form.margin) !== null;
+}
+
 /** An MRP is set and the price goes above it: the MRP field turns red (03 C.7). */
 export function mrpExceeded(form: ProductForm, price: number | null): boolean {
   const mrp = parseMrp(form.mrp);
@@ -114,12 +119,14 @@ export function mrpExceeded(form: ProductForm, price: number | null): boolean {
 /**
  * The first failing rule (03 C.7 [Confirmed] order): "Add a name." · (pricing) "Add today's
  * cost." · "Set the margin." · MRP above price. Then the contract's own copy for an unreadable MRP
- * or stock.
+ * or a changed, unreadable stock.
  */
 export function validateProduct(
   form: ProductForm,
   access: FormAccess,
   price: number | null,
+  /** The form the drawer opened with: an untouched stock (even below zero) is not re-checked. */
+  initial?: ProductForm,
 ): string | null {
   if (form.name.trim() === '') return 'Add a name.';
   if (access.canPrice) {
@@ -134,6 +141,7 @@ export function validateProduct(
   if (
     access.canStock &&
     form.trackStock &&
+    form.stock !== initial?.stock &&
     form.stock.trim() !== '' &&
     parseQtyInput(form.stock, form.unit) === null
   ) {

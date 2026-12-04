@@ -518,3 +518,127 @@ describe('Products — Manager (cost and margin hidden)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
+
+describe('review fixes (milestone 4 review)', () => {
+  it('saves a product whose stock went below zero without touching the stock', async () => {
+    me('owner');
+    products([{ ...tomato, onHandMilli: -500 }, onion, spinach]);
+    const calls = patches();
+    await openProducts('/products?drawer=1');
+    const d = await drawer('Edit product');
+    await within(d).findByDisplayValue('Tomato');
+    type(field(d, 'Name'), 'Desi tomato');
+    fireEvent.click(within(d).getByRole('button', { name: 'Save product' }));
+    expect(await screen.findByText('Saved · selling at ₹42')).toBeInTheDocument();
+    expect(calls[0]?.body).toEqual({ name: 'Desi tomato' });
+  });
+
+  it('opens a product from fresh data, not an older cached copy', async () => {
+    me('owner');
+    const rows = [...ownerRows];
+    products(rows);
+    const calls = patches();
+    await openProducts('/products?drawer=1');
+    const d = await drawer('Edit product');
+    await within(d).findByDisplayValue('Tomato');
+    fireEvent.click(within(d).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    rows[0] = { ...tomato, marginPct: 45, pricePaise: 4_100, version: 8 };
+    fireEvent.click(screen.getByRole('link', { name: 'Tomato' }));
+    const again = await drawer('Edit product');
+    await waitFor(() => {
+      expect(field(again, 'Margin')).toHaveValue('45');
+    });
+    type(field(again, 'Name'), 'Desi tomato');
+    fireEvent.click(within(again).getByRole('button', { name: 'Save product' }));
+    await waitFor(() => {
+      expect(calls).toHaveLength(1);
+    });
+    expect(calls[0]?.ifMatch).toBe('"8"');
+  });
+
+  it('shows a deleted product as removed when its link is opened again', async () => {
+    me('owner');
+    const rows = [...ownerRows];
+    products(rows);
+    server.use(
+      http.post(`${API}/products/:id/archive`, () => {
+        rows.splice(0, 1);
+        return HttpResponse.json(productsFixtures.archiveResponse);
+      }),
+    );
+    const { router } = await openProducts('/products?drawer=1');
+    const d = await drawer('Edit product');
+    await within(d).findByDisplayValue('Tomato');
+    fireEvent.click(within(d).getByRole('button', { name: 'Delete product' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Delete Tomato?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Delete product' }));
+    expect(await screen.findByText('Tomato removed')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await router.navigate('/products?drawer=1');
+    const again = await drawer('Edit product');
+    expect(
+      await within(again).findByText('This product was removed from the list.'),
+    ).toBeInTheDocument();
+    expect(within(again).queryByRole('textbox', { name: /^Name$/ })).toBeNull();
+  });
+
+  it('offers a retry, not "removed", when the product cannot be loaded', async () => {
+    me('owner');
+    products(ownerRows);
+    server.use(
+      http.get(`${API}/products/:id`, () =>
+        failure(500, 'INTERNAL', 'Something went wrong. Try again.'),
+      ),
+    );
+    await openProducts('/products?drawer=1');
+    const d = await drawer('Edit product');
+    expect(
+      await within(d).findByText("Couldn't load this.", {}, { timeout: 6000 }),
+    ).toBeInTheDocument();
+    expect(within(d).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(within(d).queryByText('This product was removed from the list.')).toBeNull();
+  }, 10_000);
+
+  it('brings a refused margin row into view and says why', async () => {
+    me('owner');
+    products(ownerRows);
+    server.use(
+      http.post(`${API}/products/margin-updates`, () =>
+        failure(422, 'PRICE_ABOVE_MRP', 'Price goes above MRP ₹40. Lower the margin.', {
+          productId: 1,
+        }),
+      ),
+    );
+    await openProducts('/products?drawer=margins');
+    const d = await drawer('Update margins');
+    await within(d).findByText('earns ₹11.00 / kg');
+    type(within(d).getByRole('textbox', { name: 'Margin % for Tomato' }), '60');
+    fireEvent.click(within(d).getByRole('radio', { name: 'Leafy' }));
+    fireEvent.click(within(d).getByRole('button', { name: 'Save margins' }));
+    const input = await within(d).findByRole('textbox', { name: 'Margin % for Tomato' });
+    await waitFor(() => {
+      expect(input).toHaveFocus();
+    });
+    expect(within(d).getByRole('radio', { name: 'All products' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getAllByText('Price goes above MRP ₹40. Lower the margin.')).toHaveLength(2);
+  });
+
+  it('does not show earnings while the margin is blank', async () => {
+    me('owner');
+    products(ownerRows);
+    await openProducts('/products?drawer=1');
+    const d = await drawer('Edit product');
+    await within(d).findByDisplayValue('Tomato');
+    type(field(d, 'Margin'), '');
+    type(field(d, "Today's cost / kg"), '30');
+    expect(within(d).getByText('Enter the cost and margin to see the price.')).toBeInTheDocument();
+  });
+});

@@ -30,13 +30,17 @@ export function useProductsQuery(f: ProductsFilter, enabled = true) {
   });
 }
 
-/** #15: one product for the drawer. A 404 is an answer ("removed"), not a retry. */
+/**
+ * #15: one product for the drawer. Always refetched when the drawer opens: the form (and its
+ * If-Match version) must come from the server's current copy, not an older cached one. A 404 is
+ * never retried (B.10.2), so "removed" answers at once.
+ */
 export function useProductQuery(id: number | null) {
   return useQuery({
     queryKey: productKeys.detail(id ?? 0),
     queryFn: ({ signal }) => apiRequest(getProduct, { params: { id: id ?? 0 }, signal }),
     staleTime: 60_000,
+    refetchOnMount: 'always',
     enabled: id !== null,
-    retry: false,
   });
 }

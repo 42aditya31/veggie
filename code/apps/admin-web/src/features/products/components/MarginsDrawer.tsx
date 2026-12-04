@@ -1,7 +1,7 @@
 import type { CategoriesResponse } from '@vp/admin-contracts';
 import { formatInr } from '@vp/domain';
 import { Icon } from '@vp/ui-tokens/icons';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 
 import { isApiError } from '@/shared/api';
@@ -38,6 +38,18 @@ export function MarginsDrawer({
   const [drafts, setDrafts] = useState<MarginDrafts>({});
   const [bulk, setBulk] = useState('');
   const [rowError, setRowError] = useState<{ productId: number; message: string } | null>(null);
+  const inputs = useRef(new Map<number, HTMLInputElement>());
+
+  // A refused row is brought into view: focus moves to its margin (focusing scrolls it in) once
+  // the row is rendered — after the chip switch to "All products" when it was hidden.
+  const focusPending = useRef<number | null>(null);
+  useEffect(() => {
+    const id = focusPending.current;
+    const input = id === null ? undefined : inputs.current.get(id);
+    if (input === undefined) return;
+    focusPending.current = null;
+    input.focus();
+  });
 
   const rows = list.data?.items ?? [];
   const shown = categoryId === null ? rows : rows.filter((r) => r.categoryId === categoryId);
@@ -85,7 +97,12 @@ export function MarginsDrawer({
         if (!isApiError(error)) return;
         const details = ProductDetails.safeParse(error.details);
         if (error.code === 'PRICE_ABOVE_MRP' && details.success) {
+          const refused = rows.find((r) => r.id === details.data.productId);
+          // The refused row may sit in another category chip: show every product.
+          if (refused && !shown.includes(refused)) onCategory(null);
+          focusPending.current = details.data.productId;
           setRowError({ productId: details.data.productId, message: error.message });
+          toastBus.show({ tone: 'alert', text: error.message });
         } else if (error.status < 500 && !['NETWORK', 'FORBIDDEN'].includes(error.code)) {
           toastBus.show({ tone: 'error', text: error.message });
         }
@@ -212,6 +229,10 @@ export function MarginsDrawer({
                           type="text"
                           inputMode="numeric"
                           autoComplete="off"
+                          ref={(el) => {
+                            if (el) inputs.current.set(row.id, el);
+                            else inputs.current.delete(row.id);
+                          }}
                           aria-label={`Margin % for ${row.name}`}
                           aria-invalid={error !== null || undefined}
                           value={state.text}

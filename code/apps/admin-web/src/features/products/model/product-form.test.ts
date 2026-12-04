@@ -105,6 +105,19 @@ describe('validateProduct (first failing rule, exact copy)', () => {
     expect(check({ name: 'Tomato', cost: '', margin: '' }, manager)).toBeNull();
   });
 
+  it('leaves an untouched negative stock alone (a sale may take stock below zero)', () => {
+    const negative = { ...tomato, onHandMilli: -500 };
+    const initial = formFromProduct(negative);
+    expect(initial.stock).toBe('-0.5');
+    const form = { ...initial, name: 'Desi tomato' };
+    expect(validateProduct(form, owner, previewPrice(form, negative, true), initial)).toBeNull();
+    expect(toUpdateRequest(form, negative, owner)).toEqual({ name: 'Desi tomato' });
+    const typed = { ...initial, stock: '1.2345' };
+    expect(validateProduct(typed, owner, previewPrice(typed, negative, true), initial)).toBe(
+      'Enter the stock on hand.',
+    );
+  });
+
   it('refuses an unreadable stock on hand', () => {
     expect(check({ name: 'Tomato', stock: '1.2345' })).toBe('Enter the stock on hand.');
   });

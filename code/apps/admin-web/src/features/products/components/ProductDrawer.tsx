@@ -11,7 +11,7 @@ import { Icon } from '@vp/ui-tokens/icons';
 import { type ReactElement, useState } from 'react';
 
 import { isApiError } from '@/shared/api';
-import { Button, ConfirmDialog, Drawer, Skeleton, toastBus } from '@/shared/ui';
+import { Button, ConfirmDialog, Drawer, ErrorState, Skeleton, toastBus } from '@/shared/ui';
 
 import { productKeys } from '../api/keys';
 import { useArchiveProduct, useCreateProduct, useUpdateProduct } from '../api/mutations';
@@ -20,6 +20,7 @@ import {
   type FormAccess,
   type ProductForm,
   formFromProduct,
+  hasUsablePricing,
   isFormDirty,
   mrpExceeded,
   newProductForm,
@@ -83,13 +84,15 @@ export function ProductDrawer({
     if (productId === null && firstCategory !== undefined) {
       const fresh = newProductForm(firstCategory.id);
       setLoaded({ base: undefined, initial: fresh, form: fresh });
-    } else if (productId !== null && product.data) {
+    } else if (productId !== null && product.isSuccess && product.isFetchedAfterMount) {
+      // Only the copy fetched for this opening: an older cached one would carry an old version.
       const fresh = formFromProduct(product.data);
       setLoaded({ base: product.data, initial: fresh, form: fresh });
     }
   }
 
-  const removed = productId !== null && loaded === null && product.isError;
+  const failed = productId !== null && loaded === null && product.isError;
+  const removed = failed && isApiError(product.error) && product.error.code === 'NOT_FOUND';
   const title = productId === null ? 'New product' : 'Edit product';
 
   if (loaded === null) {
@@ -100,7 +103,7 @@ export function ProductDrawer({
         width={720}
         onClose={onClose}
         footer={
-          removed ? (
+          failed ? (
             <>
               <span className={styles.spacer} />
               <Button variant="secondary" size={44} onClick={onClose}>
@@ -110,9 +113,14 @@ export function ProductDrawer({
           ) : undefined
         }
       >
-        {removed ? (
-          <p className={styles.removed}>This product was removed from the list.</p>
-        ) : (
+        {removed ? <p className={styles.removed}>This product was removed from the list.</p> : null}
+        {failed && !removed ? (
+          <ErrorState
+            onRetry={() => void product.refetch()}
+            requestId={isApiError(product.error) ? product.error.requestId : null}
+          />
+        ) : null}
+        {failed ? null : (
           <div className={styles.formGrid} aria-hidden="true">
             <Skeleton width="100%" height={320} />
             <Skeleton width="100%" height={320} />
@@ -124,7 +132,7 @@ export function ProductDrawer({
 
   const { base, initial, form } = loaded;
   const price = previewPrice(form, base, access.canPrice);
-  const clientError = validateProduct(form, access, price);
+  const clientError = validateProduct(form, access, price, base ? initial : undefined);
   const shownError = (attempted ? clientError : null) ?? serverError?.message ?? null;
   const saving = create.isPending || update.isPending;
   const categoryName = categories.find((c) => c.id === (base?.categoryId ?? 0))?.name ?? '';
@@ -268,6 +276,7 @@ export function ProductDrawer({
             form={form}
             canPrice={access.canPrice}
             price={price}
+            showEarn={hasUsablePricing(form)}
             mrpInvalid={mrpExceeded(form, price) || serverError?.field === 'mrp'}
             onChange={change}
           >

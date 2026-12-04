@@ -125,6 +125,7 @@ export function PricingCard({
   form,
   canPrice,
   price,
+  showEarn,
   mrpInvalid,
   onChange,
   children,
@@ -132,6 +133,8 @@ export function PricingCard({
   form: ProductForm;
   canPrice: boolean;
   price: number | null;
+  /** Cost and margin are both usable. */
+  showEarn: boolean;
   mrpInvalid: boolean;
   onChange: Change;
   /** The form's error line, shown at the foot of this card as the design does. */
@@ -141,7 +144,7 @@ export function PricingCard({
   const cost = parseInrInput(form.cost);
   let earn: string;
   if (!canPrice) earn = 'Prices follow the owner’s margin on each day’s cost.';
-  else if (cost !== null && price !== null) {
+  else if (showEarn && cost !== null && price !== null) {
     earn = `You earn ${formatInr(price - cost, { decimals: 2 })} per ${unit}.`;
   } else earn = 'Enter the cost and margin to see the price.';
 

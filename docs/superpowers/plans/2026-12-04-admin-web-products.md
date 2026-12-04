@@ -69,3 +69,24 @@ Files: `features/products/components/*`, `routes/ProductsPage.tsx`, `src/app/rou
 ### Task 4: verify
 
 `pnpm --filter @vp/admin-web test` ×3, typecheck, lint, `pnpm lint:deps`, prettier check, build; real backend in Chrome at 1440×900; fresh Opus review.
+
+## Final review (fresh Opus reviewer) — outcome
+
+Fixed test-first (RED watched, then GREEN; products suite 53/53):
+
+- Final: fixed C1 negative stock blocked every save and forced a fake count — `leaves an untouched negative stock alone …`, `saves a product whose stock went below zero …` RED→GREEN (stock validated only when changed).
+- Final: fixed I1 form built from an older cached copy (false 412, deleted product reopening as editable) — `opens a product from fresh data …`, `shows a deleted product as removed …` RED→GREEN (`refetchOnMount: 'always'`, form only from data fetched after mount, saved product written to the cache, archived detail removed).
+- Final: fixed I2 network/5xx shown as "removed" with retries off — `offers a retry, not "removed" …` RED→GREEN (B.10.2 retries back; "removed" only on NOT_FOUND; ErrorState otherwise).
+- Final: fixed I3 refused margin row invisible — `brings a refused margin row into view and says why` RED→GREEN (toast, switch to "All products", focus the row).
+- Final: fixed M4 (re-graded Important: shows the owner a false earning) — `does not show earnings while the margin is blank` RED→GREEN.
+- Also: invalidations no longer hold the drawer close (M3, part).
+
+Deferred minors:
+
+- Final: minor (deferred): M1 closing a drawer leaves a duplicate history entry; Back skips "Discard changes?".
+- Final: minor (deferred): M2 a save finishing after discard can close a different drawer.
+- Final: minor (deferred): M3 focus lands on body after a delete (the row link is gone).
+- Final: minor (deferred): M5 failing fields lack aria-invalid / aria-describedby (only MRP has it).
+- Final: minor (deferred): M6 a 412 without readable details keeps the old version.
+- Final: minor (deferred): M7 drawers stay on skeletons when categories / the margins list fail.
+- Final: minor (deferred): M8 invalid `filter` / `drawer` values are not removed from the URL.
