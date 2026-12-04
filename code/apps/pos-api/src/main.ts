@@ -1,12 +1,11 @@
-import { createDb } from '@vp/database';
-import { createLogger, EnvValidationError, initGlitchTip, loadEnv } from '@vp/server-core';
+import { EnvValidationError, initGlitchTip, loadEnv } from '@vp/server-core';
 
 import { buildApp } from './app';
 import { EnvSchema } from './config/env';
+import { createContainer } from './container';
 
 async function main(): Promise<void> {
   const env = loadEnv(EnvSchema);
-  const logger = createLogger({ name: 'pos-api', level: env.LOG_LEVEL });
   initGlitchTip({
     dsn: env.GLITCHTIP_DSN,
     release: env.RELEASE,
@@ -14,26 +13,41 @@ async function main(): Promise<void> {
     serverName: 'vp-pos-api',
   });
 
-  const db = createDb({ connectionString: env.DATABASE_URL, applicationName: 'vp-pos-api' });
-  const app = await buildApp({ env, logger, db });
+  const c = createContainer(env);
+  const { logger, db, jobs } = c;
+  const app = await buildApp(c);
 
-  // 06 §B.3 shutdown order; SSE streams, jobs and the LISTEN client join this as they land.
-  const shutdown = (signal: NodeJS.Signals) => {
+  // 06 §B.3 shutdown order: stop accepting → close streams (preClose) → stop jobs → UNLISTEN →
+  // drain the pool.
+  const stop = (signal: NodeJS.Signals) => {
     logger.info({ signal }, 'shutting down');
+    const timer = setTimeout(() => process.exit(1), 10_000);
+    timer.unref();
     void app
       .close()
+      .then(() => jobs.stop())
       .then(() => db.destroy())
-      .finally(() => process.exit(0));
+      .then(() => process.exit(0))
+      .catch((error: unknown) => {
+        logger.error({ err: error }, 'shutdown failed');
+        process.exit(1);
+      });
   };
-  process.once('SIGINT', shutdown);
-  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
 
   await app.listen({ host: env.HOST, port: env.PORT });
+  jobs.start(); // 06 §B.12
+  logger.info({ port: env.PORT, release: env.RELEASE }, 'pos-api started');
 }
 
+/** What to fix is in these messages; a stack trace would only hide it. */
+const EXPECTED = [EnvValidationError];
+
 main().catch((err: unknown) => {
-  process.stderr.write(
-    `${err instanceof EnvValidationError ? err.message : err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`,
-  );
+  const expected = EXPECTED.some((type) => err instanceof type);
+  const text =
+    err instanceof Error ? (expected ? err.message : (err.stack ?? err.message)) : String(err);
+  process.stderr.write(`${text}\n`);
   process.exit(1);
 });

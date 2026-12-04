@@ -1,0 +1,50 @@
+### POS backend sample calls (VS Code REST Client / JetBrains HTTP client).
+### Calls go straight to the backend; cookies are kept between requests by the client.
+### Fill @pairingCode from Admin (createPairingCode) and the cashier code and PIN from your local data.
+@base = http://localhost:4002/api/pos/v1
+@client = pos-web@0.0.0
+@pairingCode = XXXXXXXX
+
+### Version check (no auth)
+GET {{base}}/meta
+
+### Pair this browser with a counter: sets vp_pos_device
+POST {{base}}/device/pairing
+Content-Type: application/json
+X-VP-Client: {{client}}
+
+{ "pairingCode": "{{pairingCode}}" }
+
+### Who can sign in here
+GET {{base}}/session/options
+
+### Sign in: sets vp_pos_sid
+POST {{base}}/session
+Content-Type: application/json
+X-VP-Client: {{client}}
+
+{ "terminalCode": "POS-01", "cashierCode": "CSH-001", "pin": "0000" }
+
+### Product grid
+GET {{base}}/catalog
+
+### Complete a sale (use a new txn per sale, the same one on a retry)
+POST {{base}}/sales
+Content-Type: application/json
+X-VP-Client: {{client}}
+
+{
+  "txn": "POS-01-abc123-0001",
+  "lines": [{ "productId": 1, "qtyMilli": 1250, "unitPricePaise": 4000, "entryMode": "scale" }],
+  "payment": { "mode": "cash", "cashTenderedPaise": 10000 },
+  "expectedTotalPaise": 5000,
+  "customer": { "mobile": "9833344556" },
+  "delivery": "print"
+}
+
+### Bill history
+GET {{base}}/bills
+
+### Sign out
+DELETE {{base}}/session
+X-VP-Client: {{client}}
