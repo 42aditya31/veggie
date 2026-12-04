@@ -1,0 +1,132 @@
+.sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+.logoRow {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 64px;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.logoLink {
+  display: inline-flex;
+  border-radius: var(--r-xs);
+  text-decoration: none;
+}
+
+.nav {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-4) var(--space-3);
+  overflow-y: auto;
+}
+
+.overline {
+  padding: 0 var(--space-3) var(--space-2);
+  font: 600 11px/1.3 var(--font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.indicator {
+  position: absolute;
+  top: 0;
+  left: calc(-1 * var(--space-3));
+  width: 3px;
+  height: var(--control-44);
+  border-radius: 0 3px 3px 0;
+  background: var(--primary);
+  transition:
+    transform 180ms var(--ease-standard),
+    opacity var(--dur-fast) var(--ease-standard);
+}
+
+.item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-44);
+  margin-left: var(--space-2);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  font: 500 14px/1 var(--font-body);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.item:hover {
+  background: var(--surface-2);
+}
+
+.active,
+.active:hover {
+  background: var(--leaf-50);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.icon {
+  flex: none;
+  font-size: 20px;
+}
+
+.footer {
+  position: relative;
+  flex: none;
+  padding: var(--space-4);
+  border-top: 1px solid var(--hairline);
+}
+
+.user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  text-align: left;
+}
+
+.user:hover {
+  background: var(--surface-2);
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  font: 600 14px/1.2 var(--font-body);
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role {
+  font: 500 12px/1.2 var(--font-body);
+  color: var(--ink-3);
+}

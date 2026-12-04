@@ -1,14 +1,15 @@
+import { type ReactElement } from 'react';
 import { Link } from 'react-router';
 
-import styles from './placeholder.module.css';
+import styles from './app.module.css';
 
-export function NotFoundPage() {
+/** Unknown path inside the shell; the top bar shows "Page not found". */
+export function NotFoundPage(): ReactElement {
   return (
-    <main className={styles.page}>
-      <h1 className={styles.title}>Page not found</h1>
-      <Link className={styles.link} to="/">
+    <div className={styles.page}>
+      <Link className={styles.link} to="/dashboard">
         Go to the start page
       </Link>
-    </main>
+    </div>
   );
 }

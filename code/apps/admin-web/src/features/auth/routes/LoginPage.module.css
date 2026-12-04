@@ -1,0 +1,15 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-login);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: var(--space-6);
+  background: radial-gradient(120% 70% at 50% 0%, var(--leaf-100) 0%, var(--bg) 55%);
+}
+
+.intro {
+  animation: vpFade var(--dur-base) var(--ease-decelerate) both;
+}

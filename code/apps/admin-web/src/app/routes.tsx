@@ -1,20 +1,67 @@
-import type { RouteObject } from 'react-router';
+import type { ComponentType } from 'react';
+import { Navigate, type RouteObject } from 'react-router';
 
-import { HomePlaceholder } from './HomePlaceholder';
+import { AppShell, navItems } from '@/features/shell';
+import { SseProvider } from '@/shared/api';
+
 import { NotFoundPage } from './NotFoundPage';
+import { RequireAuth } from './RequireAuth';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
+import { SessionWatcher } from './SessionWatcher';
+
+const asRoute = (module: { default: ComponentType }) => ({ Component: module.default });
+const placeholder = () => import('./PagePlaceholder').then(asRoute);
+
+/** Pages whose feature has landed; every other nav item keeps the placeholder. */
+const PAGES: Partial<Record<string, () => Promise<{ Component: ComponentType }>>> = {
+  '/prices': () => import('@/features/prices/routes/PricesPage').then(asRoute),
+  '/products': () => import('@/features/products/routes/ProductsPage').then(asRoute),
+};
+
+/** Report sub-pages share the "Reports" title (03 B.5, 8a–8c). */
+const REPORT_PAGES = ['reports/daily-sales', 'reports/payment-modes', 'reports/wastage'];
 
 /**
- * Route table (03 §B.5). Feature routes are added one line each, behind RequireAuth and inside
- * AppShell, when those land. The placeholder index route is removed by the first feature PR.
+ * Route table (03 B.5). Each page is a lazy placeholder until its feature lands; a feature PR
+ * replaces its one `lazy` line with `import('@/features/<f>/routes/<Page>')`.
  */
 export const routes: RouteObject[] = [
   {
-    path: '/',
+    element: <SessionWatcher />,
     errorElement: <RouteErrorBoundary />,
     children: [
-      { index: true, element: <HomePlaceholder /> },
-      { path: '*', element: <NotFoundPage /> },
+      {
+        path: '/login',
+        errorElement: <RouteErrorBoundary />,
+        lazy: () => import('@/features/auth/routes/LoginPage').then(asRoute),
+      },
+      {
+        path: '/',
+        element: (
+          <RequireAuth>
+            <SseProvider>
+              <AppShell />
+            </SseProvider>
+          </RequireAuth>
+        ),
+        errorElement: <RouteErrorBoundary />,
+        children: [
+          { index: true, element: <Navigate to="/dashboard" replace /> },
+          ...navItems.map((item) => ({
+            path: item.path.slice(1),
+            handle: { title: item.label },
+            errorElement: <RouteErrorBoundary />,
+            lazy: PAGES[item.path] ?? placeholder,
+          })),
+          ...REPORT_PAGES.map((path) => ({
+            path,
+            handle: { title: 'Reports' },
+            errorElement: <RouteErrorBoundary />,
+            lazy: placeholder,
+          })),
+          { path: '*', handle: { title: 'Page not found' }, element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
 ];

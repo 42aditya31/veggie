@@ -1,0 +1,32 @@
+.pill {
+  display: flex;
+  flex: 0 1 260px;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 180px;
+  height: var(--control-40);
+  padding: 0 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-4);
+}
+
+.pill:focus-within {
+  border-color: var(--leaf-500);
+}
+
+.icon {
+  flex: none;
+  font-size: 16px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  outline: none;
+  font: 400 14px/1 var(--font-body);
+  color: var(--ink);
+}

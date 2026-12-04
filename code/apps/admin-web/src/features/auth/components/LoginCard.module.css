@@ -1,0 +1,76 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 400px;
+  max-width: calc(100vw - var(--space-7));
+  padding: var(--space-7);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-login);
+  animation: vpPage var(--dur-medium) var(--ease-decelerate) both;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.title {
+  margin: 0;
+  font: 700 24px/1.2 var(--font-display);
+  color: var(--ink);
+}
+
+.sub {
+  margin: 0;
+  font: 400 14px/1.5 var(--font-body);
+  color: var(--ink-2);
+}
+
+.pinField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font: 500 12px/1.35 var(--font-body);
+  color: var(--ink-3);
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 18px;
+  font: 500 13px/1.4 var(--font-body);
+  color: var(--danger);
+}
+
+.error:empty {
+  min-height: 0;
+}
+
+.errorIcon {
+  flex: none;
+  margin-top: 2px;
+  font-size: 15px;
+}
+
+.second {
+  display: block;
+}
+
+.submit {
+  box-shadow: var(--shadow-cta);
+}
+
+.footer {
+  margin: 0;
+  text-align: center;
+  font: 500 12px/1.4 var(--font-body);
+  color: var(--ink-3);
+}
