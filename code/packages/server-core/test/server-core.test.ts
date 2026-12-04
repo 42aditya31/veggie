@@ -293,3 +293,35 @@ describe('error mapping hook and busy answers (04 §B.6, §F.6)', () => {
     expect(levels).not.toContain(50);
   });
 });
+
+describe('an unexpected database error in the log (review F-18)', () => {
+  it('keeps the code and message, not the row values PostgreSQL adds', async () => {
+    const lines: string[] = [];
+    const sink = new Writable({
+      write(chunk: Buffer, _encoding, done) {
+        lines.push(chunk.toString());
+        done();
+      },
+    });
+    const loggerInstance: FastifyBaseLogger = pino({ level: 'info' }, sink);
+    const app = Fastify({ loggerInstance });
+    registerErrorHandling(app);
+    app.get('/broken', () => {
+      throw Object.assign(new Error('null value in column "x"'), {
+        code: '23502',
+        detail: 'Failing row contains (1, 9820012345, Pooja).',
+        where: 'SQL statement "insert …"',
+      });
+    });
+
+    const res = await app.inject('/broken');
+    await app.close();
+
+    expect(res.statusCode).toBe(500);
+    const logged = lines.join('');
+    expect(logged).toContain('null value in column');
+    expect(logged).toContain('23502');
+    expect(logged).not.toContain('9820012345');
+    expect(logged).not.toContain('SQL statement');
+  });
+});

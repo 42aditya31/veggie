@@ -17,6 +17,18 @@ export interface ErrorHandlingOptions {
 
 const VALIDATION_MESSAGE = 'Some fields are not valid.';
 
+/**
+ * A PostgreSQL error carries the failing row's values in `detail` and the statement in `where`;
+ * either can hold a mobile number or a name, so the log gets the error without them (review F-18).
+ */
+const ROW_VALUES = new Set(['detail', 'where', 'internalQuery']);
+
+function withoutRowValues(err: unknown): unknown {
+  if (!(err instanceof Error) || !('detail' in err || 'where' in err)) return err;
+  const kept = Object.fromEntries(Object.entries(err).filter(([key]) => !ROW_VALUES.has(key)));
+  return { type: err.name, message: err.message, stack: err.stack, ...kept };
+}
+
 function send(reply: FastifyReply, req: FastifyRequest, err: AppError): FastifyReply {
   const body: ErrorEnvelope = {
     error: {
@@ -84,7 +96,7 @@ export function registerErrorHandling(app: FastifyInstance, opts: ErrorHandlingO
       req.log.warn({ code: appErr.code }, 'request refused while busy');
       return send(reply, req, appErr);
     }
-    req.log.error({ err }, 'unexpected error');
+    req.log.error({ err: withoutRowValues(err) }, 'unexpected error');
     captureError(err, {
       requestId: req.id,
       route: req.routeOptions.url ?? req.url,

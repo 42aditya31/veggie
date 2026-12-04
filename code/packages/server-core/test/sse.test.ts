@@ -248,3 +248,41 @@ describe('a reconnecting client', () => {
     hub.closeAll();
   });
 });
+
+describe('a gap in the sequence (review F-03)', () => {
+  // Event 3 belongs to a save that has not committed yet; 4 already has.
+  const rows = () => [
+    { seq: 1, type: 'a' },
+    { seq: 2, type: 'a' },
+    { seq: 4, type: 'a' },
+  ];
+
+  it('holds back what comes after the gap until the gap is filled', async () => {
+    const stored = rows();
+    const { hub } = hubOver(stored, { pageSize: 10, gapWaitMs: 2_000 });
+    const c = client(1, 0);
+    await hub.connect(c.options);
+    await hub.pump();
+    expect(received(c.state.chunks)).toEqual(['1 a', '2 a']);
+
+    stored.splice(2, 0, { seq: 3, type: 'a' }); // the slow save commits
+    await hub.pump();
+
+    expect(received(c.state.chunks)).toEqual(['1 a', '2 a', '3 a', '4 a']);
+    hub.closeAll();
+  });
+
+  it('moves on when the gap stays empty (a save that rolled back), after a short wait', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const { hub } = hubOver(rows(), { pageSize: 10, gapWaitMs: 2_000 });
+    const c = client(1, 0);
+    await hub.connect(c.options);
+    await hub.pump();
+    expect(received(c.state.chunks)).toEqual(['1 a', '2 a']);
+
+    await vi.advanceTimersByTimeAsync(2_000); // the hub looks again by itself
+
+    expect(received(c.state.chunks)).toEqual(['1 a', '2 a', '4 a']);
+    hub.closeAll();
+  });
+});

@@ -31,6 +31,12 @@ export interface SseHubOptions<Row extends { seq: number }> {
   onError: (error: unknown) => void;
   /** A client reconnected this many events back (at most: sequence numbers can skip). */
   onReplay?: (events: number) => void;
+  /**
+   * How long a missing sequence number may hold back the events after it. A save takes its
+   * number when it writes the event and is seen only when it commits, so a later number can show
+   * first; a number that stays missing this long belonged to a save that rolled back. Default 2 s.
+   */
+  gapWaitMs?: number;
 }
 
 interface Stream extends SseClient {
@@ -55,6 +61,9 @@ export class SseHub<Row extends { seq: number }> {
   #pumping: Promise<void> | null = null;
   /** Pump calls so far; a running pump passes again until it has served the latest. */
   #requested = 0;
+  /** Missing sequence numbers, with when each was first seen missing (Date.now()). */
+  readonly #gaps = new Map<number, number>();
+  #gapRetry: NodeJS.Timeout | null = null;
 
   constructor(options: SseHubOptions<Row>) {
     this.#options = options;
@@ -160,6 +169,8 @@ export class SseHub<Row extends { seq: number }> {
   closeAll(): void {
     for (const timer of this.#timers) clearInterval(timer);
     this.#timers = [];
+    if (this.#gapRetry) clearTimeout(this.#gapRetry);
+    this.#gapRetry = null;
     for (const stream of [...this.#streams]) this.#close(stream);
   }
 
@@ -167,7 +178,8 @@ export class SseHub<Row extends { seq: number }> {
     for (;;) {
       if (this.#streams.size === 0) return;
       const from = Math.min(...[...this.#streams].map((s) => s.delivered));
-      const rows = await this.#options.loadSince(from, this.#options.pageSize);
+      const loaded = await this.#options.loadSince(from, this.#options.pageSize);
+      const rows = this.#beforeOpenGap(from, loaded);
       for (const row of rows) {
         const message = this.#options.audience(row)
           ? sseMessage(this.#options.toEnvelope(row))
@@ -178,8 +190,40 @@ export class SseHub<Row extends { seq: number }> {
           if (message !== null) this.#send(stream, message);
         }
       }
-      if (rows.length < this.#options.pageSize) return;
+      if (rows.length < loaded.length || loaded.length < this.#options.pageSize) return;
     }
+  }
+
+  /**
+   * The rows up to the first sequence number that is missing but may still come (review F-03).
+   * A number missing for `gapWaitMs` is given up on; while one is open, the hub looks again then.
+   */
+  #beforeOpenGap(from: number, rows: readonly Row[]): readonly Row[] {
+    const waitMs = this.#options.gapWaitMs ?? 2_000;
+    const now = Date.now();
+    let expected = from + 1;
+    for (const [index, row] of rows.entries()) {
+      for (let seq = expected; seq < row.seq; seq += 1) {
+        const since = this.#gaps.get(seq) ?? now;
+        this.#gaps.set(seq, since);
+        if (now - since < waitMs) {
+          this.#lookAgainIn(waitMs - (now - since));
+          return rows.slice(0, index);
+        }
+      }
+      for (let seq = expected; seq <= row.seq; seq += 1) this.#gaps.delete(seq);
+      expected = row.seq + 1;
+    }
+    return rows;
+  }
+
+  #lookAgainIn(ms: number): void {
+    if (this.#gapRetry) return;
+    this.#gapRetry = setTimeout(() => {
+      this.#gapRetry = null;
+      void this.pump();
+    }, ms);
+    this.#gapRetry.unref();
   }
 
   #send(stream: Stream, chunk: string): void {
