@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -206,20 +206,58 @@ describe('concurrency (06 §F.6)', () => {
     expect(bad.rows[0]?.n).toBe('0');
   });
 
-  it('CC-7 numbering under load: 60 parallel sales on two counters are numbered 1…60, no gaps', async () => {
-    const counters = [await h.counter('POS-01', 'ramesh'), await h.counter('POS-02', 'pooja')];
-    const runs = Array.from({ length: 60 }, (_, i) => {
-      const c = counters[i % 2];
-      const terminal = i % 2 === 0 ? 'POS-01' : 'POS-02';
-      return h.call('POST', '/sales', { ...c, body: saleBody(fx, { txn: txnFor(terminal, i) }) });
+  it('CC-7 numbering under load: 3 counters × 50 parallel sales are numbered 1…150, no gaps', async () => {
+    // A third counter for this test only, paired with its own code.
+    const owner = await h.admin
+      .selectFrom('platform.admin_users')
+      .select('id')
+      .where('role', '=', 'owner')
+      .executeTakeFirstOrThrow();
+    const pos3 = await h.admin
+      .insertInto('staff.terminals')
+      .values({ code: 'POS-03', name: 'Counter 3', location: 'Back', printer_width_mm: 58 })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await h.admin
+      .insertInto('staff.terminal_pairing_codes')
+      .values({
+        terminal_id: pos3.id,
+        code_hash: createHash('sha256').update('M3XK7QPA').digest(),
+        expires_at: new Date(h.clock.now().getTime() + 15 * 60_000),
+        created_by_user_id: owner.id,
+      })
+      .execute();
+    const paired = await h.call('POST', '/device/pairing', {
+      body: { pairingCode: 'M3XK7QPA' },
+      ip: '10.77.0.3',
+    });
+    const device3 = h.cookieOf(paired, 'vp_pos_device');
+    if (device3 === undefined) throw new Error(`pairing failed: ${paired.body}`);
+
+    const counters = [
+      { terminal: 'POS-01', caller: await h.counter('POS-01', 'ramesh') },
+      { terminal: 'POS-02', caller: await h.counter('POS-02', 'pooja') },
+      {
+        terminal: 'POS-03',
+        caller: { device: device3, sid: await h.signIn(device3, 'POS-03', 'sunita') },
+      },
+    ];
+    const runs = Array.from({ length: 150 }, (_, i) => {
+      const counter = counters[i % 3];
+      if (!counter) throw new Error('no counter');
+      const { terminal, caller } = counter;
+      return h.call('POST', '/sales', {
+        ...caller,
+        body: saleBody(fx, { txn: txnFor(terminal, i) }),
+      });
     });
     const results = await Promise.all(runs);
-    expect(results.every((r) => r.statusCode === 201)).toBe(true);
+    expect(results.filter((r) => r.statusCode !== 201).map((r) => r.body)).toEqual([]);
     const numbers = (
       await h.admin.selectFrom('sales.bills').select('bill_no').orderBy('bill_no').execute()
     ).map((b) => b.bill_no);
     expect(numbers).toEqual(
-      Array.from({ length: 60 }, (_, i) => `VP-C-2627-${String(i + 1).padStart(6, '0')}`),
+      Array.from({ length: 150 }, (_, i) => `VP-C-2627-${String(i + 1).padStart(6, '0')}`),
     );
   });
 
