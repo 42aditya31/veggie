@@ -36,6 +36,7 @@ pnpm dev:pos                                # website on :5174 and backend on :4
 ```
 
 - The website calls `/api/pos/v1/…`; Vite passes it to port 4002, so cookies work. `curl http://localhost:4002/readyz` says whether the backend is ready.
+- On Windows, `pnpm install` may stop at argon2's install script: use `pnpm install --ignore-scripts`, as the [main README](../../../README.md) explains.
 - Use Chrome or Edge: the cookies are `Secure`, and Safari may not keep them on `http://localhost`.
 - To pair, the Owner makes a pairing code in Admin (`createPairingCode`). Admin has no screen yet to create counters and cashiers (Admin #68–#74), so locally add them with SQL.
 - Sample calls: [`requests/pos.http`](requests/pos.http).
@@ -76,7 +77,6 @@ Defaults from spec 06 that are still open questions. Each is one place in the co
 ## Known limitations
 
 - `/readyz` checks the database and the event listener, not migrations: the `vp_pos_app` role cannot read `platform.applied_migrations`. Run `pnpm db:migrate` after every pull.
-- Tests use a fake PIN checker for speed; there is no test yet with real Argon2 hashes, and none yet that scans logs for secrets.
 - `jobs/scheduler.ts` is the same as Admin's and is tested there, not here.
 - WhatsApp receipts are postponed; nothing for them is built.
 
@@ -86,4 +86,4 @@ Defaults from spec 06 that are still open questions. Each is one place in the co
 pnpm --filter @vp/pos-api test        # unit + integration; needs `pnpm db:up`
 ```
 
-Integration tests make a scratch database `vp_pos_api_test`, migrate it, run as `vp_pos_app` (the real grants) and drop it after. They include the race tests CC-1 to CC-10 from spec 06 §F.6 and a test that produces every D.3 error code with its exact message. Unit tests cover the sale builder, the edit maths and the smaller rules. Coverage: 92 % of lines; money, stock and session code at 90 % or more.
+Integration tests make a scratch database `vp_pos_api_test`, migrate it, run as `vp_pos_app` (the real grants) and drop it after. They include the race tests CC-1 to CC-10 from spec 06 §F.6 and a test that produces every D.3 error code with its exact message. Unit tests cover the sale builder, the edit maths and the smaller rules. Most tests use a fast fake PIN checker; one file uses real Argon2 hashes, and one runs real requests through the app's own logger and checks no PIN, token, pairing code or mobile number reaches the log. Coverage: 92 % of lines; money, stock and session code at 90 % or more.
