@@ -1,4 +1,4 @@
-import { MobileNumber } from '@vp/api-core';
+import { BusinessDate, MobileNumber, Paise } from '@vp/api-core';
 import { z } from 'zod';
 
 import { MobileNumberInput } from './auth';
@@ -8,9 +8,6 @@ import { ADMIN_API_PREFIX, defineAdminEndpoint, freeText, tooLongMessage } from 
  * Employees endpoints #42–#45 (04 §C.10). Fields marked ‡ are left out for the Manager, who sees
  * the register but no salary figures (02 §7.1 "salary totals", 04 §E.5): they are optional here.
  */
-
-const Paise = z.number().int();
-const BusinessDate = z.iso.date();
 
 export const EmployeeStatus = z.enum(['active', 'inactive']);
 export const EmployeePayStatus = z.enum(['paid', 'partial', 'pending', 'inactive']);

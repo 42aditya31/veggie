@@ -1,3 +1,4 @@
+import { BusinessDate, cursorPage, Paise } from '@vp/api-core';
 import { z } from 'zod';
 
 import { ADMIN_API_PREFIX, defineAdminEndpoint, freeText, tooLongMessage } from './common';
@@ -8,8 +9,6 @@ import { ADMIN_API_PREFIX, defineAdminEndpoint, freeText, tooLongMessage } from 
  * Amounts are visible to the Manager on these endpoints (AB-OQ-13).
  */
 
-const Paise = z.number().int();
-const BusinessDate = z.iso.date();
 const Version = z.number().int().nonnegative();
 /** A calendar month, `YYYY-MM`. */
 const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -180,11 +179,9 @@ export type ExpensesQuery = z.infer<typeof ExpensesQuery>;
 export const ExpensesExportQuery = ExpenseFilters;
 export type ExpensesExportQuery = z.infer<typeof ExpensesExportQuery>;
 
-export const ExpensesResponse = z.object({
-  items: z.array(ExpenseRow),
+export const ExpensesResponse = cursorPage(ExpenseRow).extend({
   /** Over every row the filters match, not just this page. */
   summary: z.object({ count: z.number().int(), paidPaise: Paise, unpaidPaise: Paise }),
-  nextCursor: z.string().nullable(),
 });
 export type ExpensesResponse = z.infer<typeof ExpensesResponse>;
 
@@ -197,6 +194,7 @@ export const ExpenseDuplicatesQuery = z.object({
   excludeCode: z.string().min(1).max(20).optional(),
 });
 export const ExpenseDuplicatesResponse = z.object({ duplicateOf: z.string().nullable() });
+export type ExpenseDuplicatesResponse = z.infer<typeof ExpenseDuplicatesResponse>;
 
 const PAYEE_MESSAGE = 'Enter who was paid or what it was for.';
 const AMOUNT_MESSAGE = 'Enter the amount.';
@@ -290,6 +288,7 @@ export const ExpensePhotoResponse = z.object({
   mimeType: z.enum(['image/jpeg', 'image/png']),
   sizeBytes: z.number().int(),
 });
+export type ExpensePhotoResponse = z.infer<typeof ExpensePhotoResponse>;
 export const ExpensePhotoParams = z.object({ fileId: z.uuid() });
 
 export const ExpenseBudgetsResponse = z.object({

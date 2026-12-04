@@ -1,3 +1,4 @@
+import { Paise } from '@vp/api-core';
 import { z } from 'zod';
 
 import { ADMIN_API_PREFIX, defineAdminEndpoint } from './common';
@@ -6,8 +7,6 @@ import { ADMIN_API_PREFIX, defineAdminEndpoint } from './common';
  * Customers (04 §C.6). So far #30: taking an udhaar (credit) payment. The list, ledger and bills
  * read the POS bills and come with them.
  */
-
-const Paise = z.number().int();
 
 export const CustomerIdParams = z.object({ id: z.coerce.number().int().positive() });
 

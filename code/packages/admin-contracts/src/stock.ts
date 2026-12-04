@@ -1,3 +1,4 @@
+import { BusinessDate, cursorPage, Paise } from '@vp/api-core';
 import { z } from 'zod';
 
 import { ADMIN_API_PREFIX, defineAdminEndpoint } from './common';
@@ -8,9 +9,6 @@ import { ProductUnit } from './products';
  * never set the mismatch flag, only count & correct clears it (AB-OQ-3). The stock value (‡) is
  * left out for the Manager; wastage costs are shown to everyone (AB-OQ-12).
  */
-
-const Paise = z.number().int();
-const BusinessDate = z.iso.date();
 
 export const WastageReason = z.enum([
   'spoiled',
@@ -34,7 +32,10 @@ export const StockOverviewResponse = z.object({
     trackedCount: z.number().int(),
     /** Tracked with 3 or less on hand, zero and negative included. */
     runningLow: z.object({ count: z.number().int(), names: z.array(z.string()) }),
-    wastageToday: z.object({ costPaise: Paise, entries: z.number().int() }),
+    wastageToday: z.object({
+      costPaise: Paise.optional(), // ‡ left out for the Manager (review PR #1, F-15)
+      entries: z.number().int(),
+    }),
     mismatchCount: z.number().int(),
   }),
   /** Tracked products in catalogue order. */
@@ -89,7 +90,7 @@ export type RecordWastageRequest = z.infer<typeof RecordWastageRequest>;
 
 export const RecordWastageResponse = z.object({
   wastageId: z.number().int(),
-  costPaise: Paise,
+  costPaise: Paise.optional(), // ‡
   product: StockAfter,
 });
 export type RecordWastageResponse = z.infer<typeof RecordWastageResponse>;
@@ -105,23 +106,21 @@ export const WastageQuery = z.object({
 });
 export type WastageQuery = z.infer<typeof WastageQuery>;
 
-export const WastageResponse = z.object({
-  /** Newest first. */
-  items: z.array(
-    z.object({
-      id: z.number().int(),
-      productId: z.number().int(),
-      productName: z.string(),
-      unit: ProductUnit,
-      qtyMilli: z.number().int(),
-      reason: WastageReason,
-      costPaise: Paise,
-      createdAt: z.iso.datetime(),
-      createdBy: z.object({ id: z.number().int(), name: z.string() }),
-    }),
-  ),
-  summary: z.object({ totalCostPaise: Paise, entries: z.number().int() }),
-  nextCursor: z.string().nullable(),
+/** Newest first. */
+export const WastageResponse = cursorPage(
+  z.object({
+    id: z.number().int(),
+    productId: z.number().int(),
+    productName: z.string(),
+    unit: ProductUnit,
+    qtyMilli: z.number().int(),
+    reason: WastageReason,
+    costPaise: Paise.optional(), // ‡
+    createdAt: z.iso.datetime(),
+    createdBy: z.object({ id: z.number().int(), name: z.string() }),
+  }),
+).extend({
+  summary: z.object({ totalCostPaise: Paise.optional(), entries: z.number().int() }), // ‡
 });
 export type WastageResponse = z.infer<typeof WastageResponse>;
 

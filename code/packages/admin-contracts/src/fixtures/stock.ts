@@ -32,6 +32,26 @@ export const stockFixtures = {
       },
     ],
   } satisfies StockOverviewResponse,
+  /** No stock value and no wastage cost for the Manager (04 §E.5, review F-15). */
+  overviewForManager: {
+    kpis: {
+      trackedCount: 1,
+      runningLow: { count: 0, names: [] },
+      wastageToday: { entries: 1 },
+      mismatchCount: 1,
+    },
+    items: [
+      {
+        productId: 1,
+        name: 'Tomato',
+        nameHi: 'Tamatar',
+        unit: 'kg',
+        icon: 'tomato',
+        onHandMilli: 18_500,
+        mismatch: true,
+      },
+    ],
+  } satisfies StockOverviewResponse,
   receiveRequest: { productId: 1, qtyMilli: 5_000 } satisfies ReceiveStockRequest,
   receiveResponse: {
     movementId: 412,

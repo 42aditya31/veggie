@@ -1,3 +1,4 @@
+import { cursorPage } from '@vp/api-core';
 import { z } from 'zod';
 
 import { ADMIN_API_PREFIX, defineAdminEndpoint } from './common';
@@ -51,11 +52,8 @@ export const ActivityItem = z.object({
   terminalCode: z.string().nullable(),
 });
 
-export const ActivityResponse = z.object({
-  /** Newest first. */
-  items: z.array(ActivityItem),
-  nextCursor: z.string().nullable(),
-});
+/** Newest first. */
+export const ActivityResponse = cursorPage(ActivityItem);
 export type ActivityResponse = z.infer<typeof ActivityResponse>;
 
 export const EventStreamQuery = z.object({

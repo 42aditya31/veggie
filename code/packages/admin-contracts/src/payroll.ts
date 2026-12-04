@@ -1,3 +1,4 @@
+import { BusinessDate, cursorPage, Paise } from '@vp/api-core';
 import { z } from 'zod';
 
 import { ADMIN_API_PREFIX, defineAdminEndpoint, freeText, tooLongMessage } from './common';
@@ -8,9 +9,6 @@ import { EmployeeCodeParams, SalaryCard, StaffPayment } from './employees';
  * advances ADV-NNN; every payment goes to the current pay month. #46 and #50 move money and take
  * an `Idempotency-Key` (13 §6).
  */
-
-const Paise = z.number().int();
-const BusinessDate = z.iso.date();
 
 export const PaymentMode = z.enum(['cash', 'upi', 'bank']);
 export const RecoveryMonths = z.union([
@@ -52,10 +50,12 @@ export const SetAdvanceEmiRequest = z.object({
     .int('Enter the monthly deduction.')
     .nonnegative('Enter the monthly deduction.'),
 });
+export type SetAdvanceEmiRequest = z.infer<typeof SetAdvanceEmiRequest>;
 export const SetAdvanceEmiResponse = z.object({
   advanceEmiPaise: Paise,
   monthsLeft: z.number().int().nullable(),
 });
+export type SetAdvanceEmiResponse = z.infer<typeof SetAdvanceEmiResponse>;
 
 export const PayPeriodRow = z.object({
   month: BusinessDate,
@@ -68,9 +68,15 @@ export const PayPeriodsResponse = z.object({ items: z.array(PayPeriodRow) });
 export type PayPeriodsResponse = z.infer<typeof PayPeriodsResponse>;
 
 export const OpenPayPeriodRequest = z.object({
+  /**
+   * The month the screen expects to open (`YYYY-MM-01`): the one after the latest. A second click
+   * then finds it open (409) instead of opening the month after (review PR #1, F-19).
+   */
+  month: BusinessDate.refine((day) => day.endsWith('-01'), 'Refresh and try again.'),
   /** Default: the 5th of the month after the new pay month. */
   dueOn: z.iso.date({ error: 'Pick the due date.' }).optional(),
 });
+export type OpenPayPeriodRequest = z.infer<typeof OpenPayPeriodRequest>;
 
 /** "Pay advance" modal (#50): fields in the modal's validation order. */
 export const PayAdvanceRequest = z.object({
@@ -117,10 +123,7 @@ export const AdvanceRow = z.object({
   mode: PaymentMode,
   reference: z.string(),
 });
-export const AdvancesResponse = z.object({
-  items: z.array(AdvanceRow),
-  nextCursor: z.string().nullable(),
-});
+export const AdvancesResponse = cursorPage(AdvanceRow);
 export type AdvancesResponse = z.infer<typeof AdvancesResponse>;
 
 /** The four "next deduction" texts of the running list (04 #52). */

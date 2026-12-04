@@ -1,13 +1,17 @@
 import type { ErrorEnvelope } from '@vp/api-core';
 
 import type {
+  AdvanceEmployeeOptionsResponse,
   AdvancesResponse,
   PayAdvanceRequest,
   PayAdvanceResponse,
   PayEmployeeRequest,
   PayEmployeeResponse,
   PayPeriodRow,
+  PayPeriodsResponse,
   RunningAdvancesResponse,
+  SetAdvanceEmiRequest,
+  SetAdvanceEmiResponse,
 } from '../payroll';
 
 /**
@@ -64,6 +68,66 @@ export const payrollFixtures = {
       status: 'partial',
     },
   } satisfies PayEmployeeResponse,
+  /** The Manager pays an advance from the drawer: no amounts in the payments or the card. */
+  payAdvanceForManager: {
+    payments: [
+      {
+        code: 'SAL-00032',
+        kind: 'advance',
+        payMonth: '2026-11-01',
+        paidOn: '2026-11-17',
+        mode: 'cash',
+        reference: 'Cash voucher',
+        note: 'ADV-008 · recover ₹ •••• × 3 months',
+      },
+    ],
+    advance: { code: 'ADV-008', perMonthPaise: 83_400 },
+    salaryCard: {
+      payMonth: '2026-11-01',
+      dueOn: '2026-12-05',
+      recoveryBooked: true,
+      status: 'partial',
+    },
+  } satisfies PayEmployeeResponse,
+  setEmiRequest: { advanceEmiPaise: 150_000 } satisfies SetAdvanceEmiRequest,
+  setEmiResponse: { advanceEmiPaise: 150_000, monthsLeft: 3 } satisfies SetAdvanceEmiResponse,
+  payPeriods: {
+    items: [
+      { month: '2026-12-01', dueOn: '2027-01-05', closedAt: null, isCurrent: true },
+      {
+        month: '2026-11-01',
+        dueOn: '2026-12-05',
+        closedAt: '2026-12-01T04:00:00.000Z',
+        isCurrent: false,
+      },
+    ],
+  } satisfies PayPeriodsResponse,
+  employeeOptions: {
+    items: [
+      {
+        code: 'EMP-003',
+        name: 'Pooja Patil',
+        designation: 'Cashier',
+        paysCashOnly: false,
+        advanceBalancePaise: 100_000,
+        advanceEmiPaise: 100_000,
+        monthlySalaryPaise: 1_300_000,
+      },
+    ],
+  } satisfies AdvanceEmployeeOptionsResponse,
+  /** The Manager sees the advance, not the salary (AB-OQ-14). */
+  employeeOptionsForManager: {
+    items: [
+      {
+        code: 'EMP-003',
+        name: 'Pooja Patil',
+        designation: 'Cashier',
+        paysCashOnly: false,
+        advanceBalancePaise: 100_000,
+        advanceEmiPaise: 100_000,
+      },
+    ],
+  } satisfies AdvanceEmployeeOptionsResponse,
   payAdvanceRequest: {
     employeeCode: 'EMP-003',
     amountPaise: 250_000,

@@ -1,3 +1,4 @@
+import { BusinessDate, Paise } from '@vp/api-core';
 import { z } from 'zod';
 
 import { ADMIN_API_PREFIX, defineAdminEndpoint } from './common';
@@ -8,8 +9,6 @@ import { ProductUnit } from './products';
  * #6–#8) come with the POS bills.
  */
 
-const Paise = z.number().int();
-const BusinessDate = z.iso.date();
 const Count = z.number().int();
 
 /** The design's order; each row appears only when its condition holds [Confirmed]. */

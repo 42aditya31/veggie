@@ -1,3 +1,4 @@
+import { Paise } from '@vp/api-core';
 import { z } from 'zod';
 
 import { ADMIN_API_PREFIX, defineAdminEndpoint, freeText, tooLongMessage } from './common';
@@ -7,7 +8,6 @@ import { ADMIN_API_PREFIX, defineAdminEndpoint, freeText, tooLongMessage } from 
  * actors without `finance:view_cost_profit` (the Manager). Prices follow `priceFromCost`.
  */
 
-const Paise = z.number().int();
 const Version = z.number().int().nonnegative();
 
 export const ProductUnit = z.enum(['kg', 'g', 'piece', 'bunch', 'dozen', 'packet']);
@@ -150,6 +150,7 @@ export const ArchiveProductResponse = z.object({
   id: z.number().int(),
   archivedAt: z.iso.datetime(),
 });
+export type ArchiveProductResponse = z.infer<typeof ArchiveProductResponse>;
 
 const MARGINS_MESSAGE = 'Fill a margin for every product';
 
@@ -242,6 +243,7 @@ export const updateProduct = defineAdminEndpoint({
     'PRICE_ABOVE_MRP',
     'MRP_BELOW_PRICE',
     'PRODUCT_NOT_TRACKED',
+    'PRODUCT_HAS_STOCK',
   ],
   auth: 'products:edit_details',
   ifMatch: true,

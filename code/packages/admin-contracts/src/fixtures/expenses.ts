@@ -5,6 +5,8 @@ import type {
   ExpenseBudgetsResponse,
   ExpenseCategoriesResponse,
   ExpenseDetail,
+  ExpenseDuplicatesResponse,
+  ExpensePhotoResponse,
   ExpenseRow,
   ExpensesOverviewResponse,
   ExpensesResponse,
@@ -65,6 +67,15 @@ const salaryRow = {
 } satisfies ExpenseRow;
 
 export const expensesFixtures = {
+  /** The duplicate pre-check (#58): a likely duplicate, and none. */
+  duplicateFound: { duplicateOf: 'EXP-0021' } satisfies ExpenseDuplicatesResponse,
+  duplicateNone: { duplicateOf: null } satisfies ExpenseDuplicatesResponse,
+  /** A bill photo upload (#64); send `fileId` as the expense's `photoFileId`. */
+  photoUploadResponse: {
+    fileId: '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b',
+    mimeType: 'image/jpeg',
+    sizeBytes: 182_344,
+  } satisfies ExpensePhotoResponse,
   categoriesResponse: {
     items: [
       {

@@ -1,6 +1,7 @@
 import type { ErrorEnvelope } from '@vp/api-core';
 
 import type {
+  ArchiveProductResponse,
   CategoriesResponse,
   CreateProductRequest,
   ProductDto,
@@ -51,6 +52,11 @@ const {
 } = tomato;
 
 export const productsFixtures = {
+  /** Removing a product from the list (#18). */
+  archiveResponse: {
+    id: 1,
+    archivedAt: '2026-12-02T06:00:00.000Z',
+  } satisfies ArchiveProductResponse,
   categoriesResponse: {
     items: [
       { id: 1, name: 'Vegetables', icon: 'placeholder', sortOrder: 1 },

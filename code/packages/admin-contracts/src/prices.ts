@@ -1,3 +1,4 @@
+import { Paise } from '@vp/api-core';
 import { z } from 'zod';
 
 import { ADMIN_API_PREFIX, defineAdminEndpoint } from './common';
@@ -7,8 +8,6 @@ import { MAX_UNIT_COST_PAISE, ProductIdParams, ProductUnit } from './products';
  * Daily costs and availability #9–#12 (04 §C.3). Costs and margins (‡) are left out for the
  * Manager, whose review therefore uses the server-computed preview (#10).
  */
-
-const Paise = z.number().int();
 
 export const PriceRow = z.object({
   productId: z.number().int(),
