@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { createOutboxRepository } from '@/modules/outbox/outbox.repository';
+import { closeInvalidSessions } from '@/modules/session/session-closer';
+import { createSessionValidator } from '@/modules/session/session-validator';
+
 import {
   CASHIERS,
   type Fixtures,
@@ -405,5 +409,35 @@ describe('GET /meta (C.14)', () => {
       serverRelease: 'pos-api@test',
       serverTime: '2026-12-04T06:00:00.000Z',
     });
+  });
+});
+
+describe('validator race (review PR #2, F-05)', () => {
+  it('a change Admin undoes before the lazy close keeps the session open', async () => {
+    const device = await h.pair('POS-01');
+    const sid = await h.signIn(device, 'POS-01', 'ramesh');
+    await h.admin
+      .updateTable('staff.terminals')
+      .set({ locked: true })
+      .where('code', '=', 'POS-01')
+      .execute();
+
+    const validator = createSessionValidator({
+      db: h.db,
+      outbox: createOutboxRepository(),
+      clock: h.clock,
+      // Admin unlocks the counter between the validator's read and its close.
+      close: async (trx, outbox, now, scope) => {
+        await h.admin
+          .updateTable('staff.terminals')
+          .set({ locked: false })
+          .where('code', '=', 'POS-01')
+          .execute();
+        return closeInvalidSessions(trx, outbox, now, scope);
+      },
+    });
+    const result = await validator.check(h.container.hashToken(sid), h.container.hashToken(device));
+    expect(result.state).toBe('active');
+    expect(await h.events('session.ended')).toHaveLength(0);
   });
 });
