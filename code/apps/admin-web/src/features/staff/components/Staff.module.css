@@ -1,0 +1,141 @@
+.page {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  padding: var(--space-6) 28px 80px;
+  animation: vpPage 200ms var(--ease-decelerate) both;
+}
+
+.topBar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.card {
+  display: grid;
+  gap: 18px;
+  padding: 18px 20px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.tableTitle {
+  margin: 0 0 8px;
+  font: 700 16px/1.3 var(--font-display);
+}
+
+.headRow,
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 120px;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+}
+
+.headRow {
+  border-bottom: 1px solid var(--line-strong);
+  font: 600 11px/1.3 var(--font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.row {
+  border-top: 1px solid var(--hairline);
+  font: 500 14px/1.3 var(--font-body);
+}
+
+.yes {
+  display: inline-flex;
+  color: var(--success);
+  font-size: 18px;
+}
+
+.no {
+  color: var(--ink-4);
+}
+
+.lockCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--amber-text);
+  font: 600 12px/1 var(--font-body);
+}
+
+.lockCard {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 56px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  text-align: center;
+}
+
+.lockIcon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--amber-50);
+  color: var(--amber-text);
+  font-size: 32px;
+}
+
+.lockTitle {
+  margin: 0;
+  font: 700 18px/1.3 var(--font-display);
+}
+
+.lockText {
+  margin: 0;
+  font: 400 14px/1.5 var(--font-body);
+  color: var(--ink-2);
+}
+
+.modalBody {
+  display: grid;
+  gap: 12px;
+}
+
+.sub {
+  margin: -8px 0 0;
+  font: 500 13px/1.4 var(--font-body);
+  color: var(--ink-3);
+}
+
+.fieldGroup {
+  display: grid;
+  gap: 6px;
+}
+
+.fieldLabel {
+  font: 500 12px/1.35 var(--font-body);
+  color: var(--ink-3);
+}
+
+.errorLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--danger);
+  font: 500 13px/1.35 var(--font-body);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page {
+    animation: none;
+  }
+}
