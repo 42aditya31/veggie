@@ -348,6 +348,175 @@ export interface PlatformStoreSettings {
   upi_id: string;
 }
 
+export interface SalesBillCurrentLines {
+  amount_paise: number | null;
+  bill_id: number | null;
+  line_no: number | null;
+  product_id: number | null;
+  product_name_hi_snapshot: string | null;
+  product_name_snapshot: string | null;
+  qty_milli: number | null;
+  unit_price_paise: number | null;
+  unit_snapshot: string | null;
+}
+
+export interface SalesBillEditLines {
+  change_milli: number;
+  edit_id: number;
+  product_id: number;
+}
+
+export interface SalesBillEdits {
+  approval_reason: string | null;
+  approved_by_cashier_id: number | null;
+  approved_by_owner: Generated<boolean>;
+  approver_name_snapshot: string | null;
+  bill_id: number;
+  created_at: Timestamp;
+  delta_paise: number;
+  edited_by_cashier_id: number;
+  from_rev: number;
+  from_total_paise: number;
+  id: Generated<number>;
+  idempotency_key: string;
+  reason: string;
+  settlement_mode: string | null;
+  terminal_id: number;
+  to_rev: number;
+  to_total_paise: number;
+}
+
+export interface SalesBillLines {
+  amount_paise: number;
+  bill_id: number;
+  entry_mode: string;
+  id: Generated<number>;
+  line_no: number;
+  product_id: number;
+  product_name_hi_snapshot: string | null;
+  product_name_snapshot: string;
+  qty_milli: number;
+  unit_price_paise: number;
+  unit_snapshot: string;
+  valid_from_rev: number;
+  valid_to_rev: number | null;
+}
+
+export interface SalesBillPayments {
+  amount_paise: number;
+  bill_id: number;
+  business_date: string;
+  change_paise: number | null;
+  created_at: Timestamp;
+  direction: string;
+  id: Generated<number>;
+  mode: string;
+  rev: number;
+  tendered_paise: number | null;
+}
+
+export interface SalesBills {
+  bill_no: string;
+  business_date: string;
+  cashier_id: number;
+  created_at: Timestamp;
+  customer_id: number | null;
+  customer_mobile: string | null;
+  customer_name_snapshot: Generated<string>;
+  delivery: Generated<string>;
+  edited_at: Timestamp | null;
+  id: Generated<number>;
+  rev: Generated<number>;
+  round_off_paise: number;
+  session_id: number;
+  status: Generated<string>;
+  subtotal_paise: number;
+  terminal_id: number;
+  total_paise: number;
+  txn: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface SalesCreditNotes {
+  amount_paise: number;
+  bill_id: number;
+  cn_no: string;
+  created_at: Timestamp;
+  edit_id: number;
+  id: Generated<number>;
+  mode: string;
+}
+
+export interface SalesDailyModeTotals {
+  bill_count: number | null;
+  business_date: string | null;
+  collect_paise: number | null;
+  mode: string | null;
+  net_paise: number | null;
+  refund_paise: number | null;
+  sale_paise: number | null;
+  terminal_id: number | null;
+  void_count: number | null;
+}
+
+export interface SalesIdempotencyKeys {
+  actor_id: number;
+  created_at: Generated<Timestamp>;
+  key: string;
+  request_hash: Buffer;
+  response_body: Json | null;
+  scope: string;
+  status_code: number | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface SalesPinFailures {
+  cashier_id: number | null;
+  created_at: Timestamp;
+  device_id: number;
+  id: Generated<number>;
+  kind: string;
+  terminal_id: number;
+}
+
+export interface SalesTerminalDevices {
+  app_version: string | null;
+  device_epoch_at_pairing: number;
+  id: Generated<number>;
+  last_seen_at: Timestamp;
+  offline_since: Timestamp | null;
+  paired_at: Timestamp;
+  revoked_at: Timestamp | null;
+  terminal_id: number;
+  token_hash: Buffer;
+  user_agent: string;
+}
+
+export interface SalesTerminalLiveStatus {
+  bills_today: number | null;
+  cashier_id: number | null;
+  device_last_seen_at: Timestamp | null;
+  is_online: boolean | null;
+  last_bill_at: Timestamp | null;
+  sales_today_paise: number | null;
+  session_started_at: Timestamp | null;
+  terminal_id: number | null;
+}
+
+export interface SalesTerminalSessions {
+  cashier_id: number;
+  credential_version_at_start: number;
+  device_id: number;
+  ended_at: Timestamp | null;
+  ended_reason: string | null;
+  id: Generated<number>;
+  last_seen_at: Timestamp;
+  session_epoch_at_start: number;
+  started_at: Timestamp;
+  terminal_id: number;
+  token_hash: Buffer;
+}
+
 export interface StaffAdvances {
   amount_paise: number;
   code: string;
@@ -486,6 +655,19 @@ export interface DB {
   "platform.idempotency_keys": PlatformIdempotencyKeys;
   "platform.number_series": PlatformNumberSeries;
   "platform.store_settings": PlatformStoreSettings;
+  "sales.bill_current_lines": SalesBillCurrentLines;
+  "sales.bill_edit_lines": SalesBillEditLines;
+  "sales.bill_edits": SalesBillEdits;
+  "sales.bill_lines": SalesBillLines;
+  "sales.bill_payments": SalesBillPayments;
+  "sales.bills": SalesBills;
+  "sales.credit_notes": SalesCreditNotes;
+  "sales.daily_mode_totals": SalesDailyModeTotals;
+  "sales.idempotency_keys": SalesIdempotencyKeys;
+  "sales.pin_failures": SalesPinFailures;
+  "sales.terminal_devices": SalesTerminalDevices;
+  "sales.terminal_live_status": SalesTerminalLiveStatus;
+  "sales.terminal_sessions": SalesTerminalSessions;
   "staff.advances": StaffAdvances;
   "staff.cashiers": StaffCashiers;
   "staff.employee_balances": StaffEmployeeBalances;
