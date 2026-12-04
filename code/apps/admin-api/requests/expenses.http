@@ -1,0 +1,84 @@
+### Expenses & budgets (04 §C.12). Sign in first with auth.http; mutations need X-VP-Client (04 §E.4).
+# Adding an expense (#60) and "Mark paid" (#62) take a new Idempotency-Key per save.
+# Changes (#61–#63) need If-Match = the version (ETag) from #59.
+
+### The ten categories (04 #54)
+GET http://localhost:4001/api/admin/v1/expense-categories
+
+### Overview tab (04 #55); month is optional (default: this month)
+GET http://localhost:4001/api/admin/v1/expenses/overview?month=2026-11
+
+### All expenses (04 #56): month=YYYY-MM|all, categoryId, status=paid|unpaid, q, limit, cursor
+GET http://localhost:4001/api/admin/v1/expenses?month=2026-11&status=unpaid
+
+### Export CSV (04 #57), the same filters without paging
+GET http://localhost:4001/api/admin/v1/expenses/export.csv?month=all
+
+### Duplicate pre-check (04 #58)
+GET http://localhost:4001/api/admin/v1/expenses/duplicates?payee=Shree%20Dairy&amountPaise=980000&date=2026-11-07
+
+### The expense form's data (04 #59). Note the ETag.
+GET http://localhost:4001/api/admin/v1/expenses/EXP-0039
+
+### Add a bill to pay later (04 #60)
+POST http://localhost:4001/api/admin/v1/expenses
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+Idempotency-Key: {{$uuid}}
+
+{
+  "payee": "Shree Dairy · 15-day credit",
+  "amountPaise": 980000,
+  "date": "2026-11-07",
+  "dueOn": "2026-11-22",
+  "status": "unpaid",
+  "categoryId": 1,
+  "mode": "upi"
+}
+
+### Save changes (04 #61)
+PATCH http://localhost:4001/api/admin/v1/expenses/EXP-0039
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+If-Match: "1796025600000"
+
+{ "note": "Paid half in cash" }
+
+### Mark paid (04 #62)
+POST http://localhost:4001/api/admin/v1/expenses/EXP-0039/mark-paid
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+If-Match: "1796025600000"
+Idempotency-Key: {{$uuid}}
+
+{ "paidOn": "2026-11-17", "mode": "upi", "reference": "UPI 4471" }
+
+### Delete, owner only (04 #63)
+DELETE http://localhost:4001/api/admin/v1/expenses/EXP-0039
+X-VP-Client: admin-web@dev
+If-Match: "1796025600000"
+
+### Upload a bill photo (04 #64): one multipart field "photo", JPG or PNG, up to 5 MB
+POST http://localhost:4001/api/admin/v1/expense-photos
+Content-Type: multipart/form-data; boundary=vp-boundary
+X-VP-Client: admin-web@dev
+
+--vp-boundary
+Content-Disposition: form-data; name="photo"; filename="bill.jpg"
+Content-Type: image/jpeg
+
+< ./bill.jpg
+--vp-boundary--
+
+### A bill photo (04 #65): its uploader, or anyone with Expenses once an expense uses it
+GET http://localhost:4001/api/admin/v1/expense-photos/00000000-0000-4000-8000-000000000000
+
+### Budgets (04 #66)
+GET http://localhost:4001/api/admin/v1/expense-budgets
+
+### Save budgets, owner only (04 #67): only the listed categories change
+PUT http://localhost:4001/api/admin/v1/expense-budgets
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{ "items": [{ "categoryId": 1, "monthlyBudgetPaise": 9500000 }] }

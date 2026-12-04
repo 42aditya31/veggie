@@ -1,0 +1,18 @@
+### Udhaar payments and counter actions (04 §C.6 #30, §C.13 #75, #81). Sign in first with auth.http.
+# They need a customer, a counter or a cashier in the database.
+
+### Take an udhaar payment (04 #30). Paying more than is owed takes just what is owed.
+POST http://localhost:4001/api/admin/v1/customers/1/udhaar-receipts
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+Idempotency-Key: {{$uuid}}
+
+{ "amountPaise": 50000 }
+
+### A pairing code for a counter device (04 #75): shown once, good for 15 minutes
+POST http://localhost:4001/api/admin/v1/terminals/POS-01/pairing-codes
+X-VP-Client: admin-web@dev
+
+### Reset a cashier's PIN (04 #81): the new PIN is shown once
+POST http://localhost:4001/api/admin/v1/cashiers/CSH-001/pin-reset
+X-VP-Client: admin-web@dev

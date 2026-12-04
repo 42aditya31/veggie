@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises';
 
 import { describe, expect, it } from 'vitest';
 
+import { LATEST_MIGRATION } from '../src/migration-state';
 import { isMigrationFile, MIGRATION_NAME_PATTERN, MIGRATIONS_DIR } from '../src/migrator';
 
 describe('migration files', () => {
@@ -11,6 +12,11 @@ describe('migration files', () => {
     for (const file of files) {
       expect(MIGRATION_NAME_PATTERN.test(file), file).toBe(true);
     }
+  });
+
+  it('the newest one is LATEST_MIGRATION (src/migration-state.ts)', async () => {
+    const files = (await readdir(MIGRATIONS_DIR)).filter(isMigrationFile).sort();
+    expect(LATEST_MIGRATION).toBe(files.at(-1)?.replace(/\.ts$/, ''));
   });
 
   it('accepts schema-scoped names and rejects others', () => {

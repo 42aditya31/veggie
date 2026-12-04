@@ -153,7 +153,7 @@ flowchart TB
 | Need | Approach |
 |---|---|
 | Unit/component | Factories in each app's `test/factories.ts` built from contract fixtures |
-| API tests | Fresh schema per test run (`db:reset` in CI), per-test transaction with rollback where the code under test doesn't manage its own transaction; otherwise truncate owned tables between tests |
+| API tests | Fresh schema per test run (`db:reset` in CI); each test runs in one transaction that is rolled back at the end, and transactions opened by the code under test become savepoints inside it (04 §F.2); concurrency tests use separate connections in a scratch database of their own, created, migrated and dropped per run, so nothing is truncated (04 §F.2) |
 | E2E | Demo seed ([14 §8](14_DATABASE_ARCHITECTURE.md#8-seeding)); clock control via a test-only `X-Test-Now` header accepted only when `NODE_ENV=test` |
 | Flakiness | A flaky test is fixed or quarantined (tagged `@flaky`, issue linked) within 1 working day; quarantined tests don't block merges for ≤ 5 days |
 

@@ -1,0 +1,113 @@
+# Admin backend: what is built and how to call it
+
+For whoever builds the Admin website (and their Claude). Read this before building a screen.
+
+**60 of 91 endpoints** are built and tested. The other 31 need POS data (bills, payments, live counters), and the POS is not started. Status: 2 December 2026.
+
+The code is the truth: `adminContracts` in [`@vp/admin-contracts`](../../packages/admin-contracts/src/index.ts) lists every built endpoint with its path, schemas, errors and permission. The rules behind each one are in [spec 04](../../../docs/SPEC_TECHNICAL/04_ADMIN_BACKEND_SPEC.md); look for "**As built**" for decisions made while building.
+
+## Which screens can be built now
+
+| Screen               | Built: use these from `@vp/admin-contracts`                                                                                                                                                                                                                                                                                                             | Not built yet                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Sign-in, shell       | `login` `logout` `me`                                                                                                                                                                                                                                                                                                                                   | —                                                                  |
+| Bell, live updates   | `listActivity` `streamEvents`                                                                                                                                                                                                                                                                                                                           | —                                                                  |
+| Dashboard            | `getDashboardAttention` ("Needs attention")                                                                                                                                                                                                                                                                                                             | sales cards, top products, sales by hour, money in/out (#4, #6–#8) |
+| Prices & stock       | `listPrices` `previewDailyCosts` `saveDailyCosts` `setAvailability`                                                                                                                                                                                                                                                                                     | —                                                                  |
+| Products             | `listCategories` `listProducts` `getProduct` `createProduct` `updateProduct` `archiveProduct` `updateMargins`                                                                                                                                                                                                                                           | —                                                                  |
+| Stock & wastage      | `getStockOverview` `receiveStock` `recordWastage` `listWastage` `listMismatches` `countStock`                                                                                                                                                                                                                                                           | —                                                                  |
+| Customers            | `receiveUdhaarPayment`                                                                                                                                                                                                                                                                                                                                  | list, drawer, ledger, bills (#26–#29)                              |
+| Invoices             | —                                                                                                                                                                                                                                                                                                                                                       | all (#31–#33)                                                      |
+| Payments & day close | `reopenDayClose`                                                                                                                                                                                                                                                                                                                                        | the rest (#34–#37)                                                 |
+| Reports              | —                                                                                                                                                                                                                                                                                                                                                       | all (#39–#41)                                                      |
+| Employees & salary   | `listEmployees` `getEmployee` `addEmployee` `updateEmployee` `payEmployee` `setAdvanceEmi` `listPayPeriods` `openPayPeriod`                                                                                                                                                                                                                             | —                                                                  |
+| Expenses & advances  | `getExpensesOverview` `listExpenses` `getExpense` `createExpense` `updateExpense` `markExpensePaid` `deleteExpense` `findExpenseDuplicate` `exportExpensesCsv` `uploadExpensePhoto` `getExpensePhoto` `listExpenseCategories` `getExpenseBudgets` `updateExpenseBudgets` `payAdvance` `listAdvances` `listRunningAdvances` `listAdvanceEmployeeOptions` | —                                                                  |
+| Cashiers & POS       | `createPairingCode` `resetCashierPin`                                                                                                                                                                                                                                                                                                                   | counters and cashiers (#68–#74, #76–#80)                           |
+| Staff & roles        | `getPermissionMatrix` `createManagerLogin` `resetManagerPin` `deactivateManager`                                                                                                                                                                                                                                                                        | staff cards (#82)                                                  |
+| Settings             | `getSettings` `updateSettings` `changeOwnerApprovalPin`                                                                                                                                                                                                                                                                                                 | —                                                                  |
+
+The missing endpoints have **no contract yet**. Do not invent their fields: build the rest of the screen, or ask.
+
+Sample requests and responses for mocks (MSW): `@vp/admin-contracts/fixtures`. They are checked against the schemas.
+
+## Run it
+
+From `code/`. First time: copy the `.env.example` files as in the [main README](../../../README.md#first-time-setup).
+
+```bash
+pnpm install
+pnpm db:up
+pnpm db:migrate                             # after every pull: the server refuses to start without it
+pnpm --filter @vp/database seed:required    # after every pull: categories, budgets, first pay month
+pnpm --filter @vp/admin-api cli create-owner --name "Your Name" --mobile 98xxxxxxxx   # once
+pnpm dev:admin                              # website on :5173 and backend on :4001
+```
+
+- The website calls `/api/admin/v1/…`; Vite passes it on to port 4001, so cookies work. `curl http://localhost:4001/readyz` says whether the backend is ready.
+- Use Chrome or Edge. The session cookie is `Secure`, and Safari may not keep it on `http://localhost`.
+- There is no demo data yet: lists start empty. Add some with [Postman](postman/README.md) or `requests/*.http`.
+- `PUBLIC_ORIGIN` in `.env` must be the website's address (`http://localhost:5173`), or every save answers 403.
+
+## Rules for every call
+
+| What                                    | Rule                                                                                                                                                  |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in                                 | A cookie the browser keeps (12 hours idle, 7 days at most). Send requests with `credentials: 'same-origin'`. No tokens in the page.                   |
+| POST, PUT, PATCH, DELETE                | Header `X-VP-Client: admin-web@<version>`, else 403.                                                                                                  |
+| `idempotency: 'header'` in the contract | Header `Idempotency-Key`: one new UUID v4 per user action, the same one on a retry. The same key with other details answers 409.                      |
+| `ifMatch: true` in the contract         | Header `If-Match: "<version>"`, with the `version` you last read. Old version: 412 with the current data in `details.current`.                        |
+| Money, quantities                       | Whole paise (`…Paise`) and thousandths of a unit (`…Milli`: 1.25 kg = 1250). Format with `@vp/domain`; never calculate totals in the page.            |
+| Dates                                   | `YYYY-MM-DD` for shop days (India time), ISO UTC for moments (`…At`), `YYYY-MM-01` for pay months.                                                    |
+| Long lists                              | `listExpenses`, `listAdvances`, `listWastage`, `listActivity` give `nextCursor`; send it back as `cursor`. It is opaque. Other lists come whole.      |
+| Errors                                  | `ErrorEnvelope` from `@vp/api-core`. Show `error.message` as it is: it is the product copy. Form errors are in `error.details.fieldErrors`, by field. |
+
+| Status  | Means                                                    |
+| ------- | -------------------------------------------------------- |
+| 400     | A field is wrong (`details.fieldErrors`)                 |
+| 401     | Signed out, or wrong mobile/PIN on `login`               |
+| 403     | Not allowed for this role, or a header is missing        |
+| 404     | Not there                                                |
+| 409     | A clash: already exists, already done, or a repeated key |
+| 412     | Someone else changed it (`details.current`)              |
+| 413/415 | The photo is over 5 MB / is not a JPG or PNG             |
+| 422     | A business rule says no                                  |
+| 423     | Sign-in is locked until `details.until`                  |
+| 429     | Too many requests; wait for `Retry-After`                |
+| 503     | Someone else is saving this; try again                   |
+
+## What the Manager gets
+
+`me` returns the user's `permissions`. Use them only to hide buttons; the server decides. The role rules are in [`permissions.ts`](src/shared/permissions.ts), and [`rbac-matrix.test.ts`](test/integration/rbac-matrix.test.ts) lists every endpoint as "anyone", "signed in" or "owner only".
+
+- **Hidden fields are missing, not null.** Show "₹ ••••" or a lock when the key is not there. The exact list is in [`field-omission.test.ts`](test/integration/field-omission.test.ts): product cost, margin and earnings; stock value and wastage cost; every salary, advance and payment amount on the Employees endpoints; the salary in `listAdvanceEmployeeOptions`.
+- **Text is hidden too.** Payment notes and `staff` lines of the bell come as "Salary ₹ •••• paid · Pooja". Show them as they are.
+- **Expenses show amounts to the Manager**, salary rows included. That is by design.
+- The same endpoint can differ by input: `payEmployee` lets the Manager pay an advance but not a salary or bonus; `updateProduct` lets them change details and stock but not cost or margin (403).
+
+## Live updates
+
+`streamEvents` (`GET /events/stream`) sends server-sent events. Read it with `fetch`, not `EventSource` (03 §B.10.6).
+
+- Each message is an `SseEnvelope` (`@vp/api-core`). Treat it as a hint: refetch the lists it touches (03 §B.8.4) and ignore types you don't know.
+- The backend sends today: `settings.updated` `staff.changed` `expense.changed` `product.updated` `stock.changed` `customer.updated` `day_close.changed` `cashier.updated` `terminal.updated`, and `resync.required` (refetch everything).
+- After a drop, reconnect with `Last-Event-ID`. A `: ping` comes every 15 seconds; none for a while means the connection is dead. Up to 5 open streams per user.
+
+## Good to know
+
+- **Opening a pay month** (`openPayPeriod`): send the `month` the screen shows (`YYYY-MM-01`). A second click then answers 409 instead of opening the month after.
+- **Changing a product's unit** is refused (422 `PRODUCT_HAS_STOCK`) while its counted stock isn't 0.
+- **Saving without a change** (product, employee, expense, settings, budgets) succeeds and writes nothing: same version, no event.
+- **PINs and pairing codes appear once**, in the answer that makes them: `addEmployee` (with a POS login), `createManagerLogin`, `resetManagerPin`, `resetCashierPin`, `createPairingCode` (15 minutes). Show them then; there is no way to read them again.
+- **Counts and summaries ignore filters and search** (`listProducts`, `listPrices`, `listEmployees`). `listExpenses.summary` is for the filtered rows.
+- **Stock:** `onHandMilli` is `null` when a product's stock is not tracked. `setAvailability` is only for those; tracked ones answer 422.
+- **Prices:** the server computes every price. In a batch, `PRICE_ABOVE_MRP` names the product in `details.productId` and nothing is saved.
+- **Expenses:** salary and advance rows have `version: null` and are read-only. A likely duplicate answers 409 with `details.duplicateOf`. A budget of 0 means no budget.
+- **Photos:** send the file as multipart field `photo` to `uploadExpensePhoto`, then put its `fileId` in the expense as `photoFileId`.
+- **Category icons and colours are temporary**, until the design's own values arrive. Use what the API sends (`icon` is a name, `color` a hex value) and fall back as 03 says. Nothing to change in the website later.
+
+## Rules for working together
+
+- Don't edit `apps/admin-api` from the website's side. Need another field or endpoint? Ask the backend developer; contracts change first (13 §10), then both sides.
+- What changed in the contracts: [CHANGELOG](../../packages/admin-contracts/CHANGELOG.md).
+- Product questions answered with a default for now: "AB-OQ" in spec 04.
+- Working on the backend itself: [CLAUDE.md](CLAUDE.md).

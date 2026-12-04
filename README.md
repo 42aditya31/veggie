@@ -79,6 +79,8 @@ These imports are forbidden and fail CI:
 
 ## First-time setup
 
+On Windows, `pnpm install` may stop at argon2's install script (`cross-env node-gyp-build`, MODULE_NOT_FOUND; seen in review PR #1, F-23). Run `pnpm install --ignore-scripts` instead: argon2 then uses its bundled Windows build, which works. Linux and macOS are not affected.
+
 ```bash
 git clone <repo-url> veggie && cd veggie/code
 corepack enable
@@ -95,6 +97,9 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 
 pnpm db:up                       # PostgreSQL 17 on :5432; roles provisioned on first start
 pnpm db:migrate                  # schemas + grants (000_roles_and_grants)
+pnpm --filter @vp/database seed:required   # rows every environment needs (14 §8)
+pnpm --filter @vp/admin-api cli create-owner --name "Your Name" --mobile 98xxxxxxxx
+                                 # first back-office login; asks for the PINs (14 §8)
 pnpm verify                      # everything green before you start
 ```
 
@@ -111,6 +116,8 @@ Each app validates its environment at startup. A missing or invalid value stops 
 | admin-api | `FILES_DIR` | yes | Expense bill photo storage |
 | pos-api | `MIN_CLIENT_VERSION` | no | Oldest pos-web allowed (default 0.0.0) |
 | database | `MIGRATION_DATABASE_URL` | yes | Role `vp_migrator` (migrations and codegen only) |
+| admin-api tests | `ADMIN_API_TEST_DATABASE_URL` | no | Database for API tests, role `vp_admin_app`. Default: the local `pnpm db:up` database; CI sets it |
+| admin-api tests | `ADMIN_API_TEST_SUPERUSER_URL` | no | Superuser of the same server: the race tests create a scratch database and drop it. Localhost only. Default: the local `pnpm db:up` one |
 | admin-web, pos-web | `VITE_API_BASE`, `VITE_GLITCHTIP_DSN`, `VITE_RELEASE`, `VITE_API_MOCKS` | no | API path, GlitchTip, release, MSW mock mode |
 | pos-web | `VITE_ENABLE_DEMO_SCALE` | no | Simulated scale (refused in production builds) |
 
@@ -129,7 +136,7 @@ Run from `code/`. Root scripts run in every relevant workspace and report all fa
 | `pnpm lint` | ESLint in every workspace, root scripts, and dependency boundaries |
 | `pnpm lint:deps` | Dependency boundaries only |
 | `pnpm format` / `pnpm format:check` | Prettier |
-| `pnpm test` | Unit, component and API tests (no database needed) |
+| `pnpm test` | Unit, component and API tests. admin-api's API tests need the local database: run `pnpm db:up && pnpm db:migrate && pnpm --filter @vp/database seed:required` first |
 | `pnpm verify` | format:check + lint + typecheck + test: what CI runs. Run it before every PR |
 | `pnpm check:bundle` | Gzip budgets (Admin 200 KB, POS 250 KB) and forbidden-string scan (WhatsApp, mocks, hardware fakes) |
 | `pnpm build:test` | POS test-mode build (mocks and fakes allowed) for E2E |
@@ -155,7 +162,7 @@ Database-only tasks are `pnpm --filter @vp/database migrate:make <schema>_<descr
 |---|---|---|
 | Unit | Vitest | next to the code (`*.test.ts`) and `test/` in every workspace |
 | Component | Vitest + Testing Library + jsdom + MSW (unhandled requests fail the test) | `apps/*-web/test/` |
-| API | Vitest + Fastify `inject()`; database stub from `@vp/database/testing` | `apps/*-api/test/` |
+| API | Vitest + Fastify `inject()` against the real PostgreSQL 17, each test in a rolled-back transaction (04 §F.2); the stub from `@vp/database/testing` where no database is needed | `apps/*-api/src/modules/*/`, `apps/*-api/test/` |
 | Contract | Every descriptor in a contract package must be a registered route | `apps/*-api/test/contract/` |
 | Database | Real PostgreSQL: migrate up, check grants, down, up | `pnpm --filter @vp/database test:integration` |
 | E2E | Playwright: added with the first user journey (11 §7) | — |
@@ -193,7 +200,7 @@ Database-only tasks are `pnpm --filter @vp/database migrate:make <schema>_<descr
 | You are | Start with |
 |---|---|
 | Everyone | [SPEC_TECHNICAL/README](docs/SPEC_TECHNICAL/README.md) → [01 overview](docs/SPEC_TECHNICAL/01_PROJECT_OVERVIEW.md) → [02 architecture](docs/SPEC_TECHNICAL/02_SYSTEM_ARCHITECTURE.md) → [12 workflow](docs/SPEC_TECHNICAL/12_DEVELOPMENT_WORKFLOW.md) |
-| Admin Frontend | [03](docs/SPEC_TECHNICAL/03_ADMIN_FRONTEND_SPEC.md), [11](docs/SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md) |
+| Admin Frontend | [03](docs/SPEC_TECHNICAL/03_ADMIN_FRONTEND_SPEC.md), [11](docs/SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md), [what the Admin backend has built](code/apps/admin-api/README.md) |
 | Admin Backend | [04](docs/SPEC_TECHNICAL/04_ADMIN_BACKEND_SPEC.md), [13](docs/SPEC_TECHNICAL/13_API_CONTRACT_STRATEGY.md), [14](docs/SPEC_TECHNICAL/14_DATABASE_ARCHITECTURE.md) |
 | POS Frontend | [05](docs/SPEC_TECHNICAL/05_POS_FRONTEND_SPEC.md), [11](docs/SPEC_TECHNICAL/11_ENGINEERING_STANDARDS.md) |
 | POS Backend | [06](docs/SPEC_TECHNICAL/06_POS_BACKEND_SPEC.md), [13](docs/SPEC_TECHNICAL/13_API_CONTRACT_STRATEGY.md), [14](docs/SPEC_TECHNICAL/14_DATABASE_ARCHITECTURE.md) |

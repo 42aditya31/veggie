@@ -208,7 +208,7 @@ apps/admin-api/
 ├── package.json                 # @vp/admin-api; scripts dev/build/start/test/typecheck/lint/cli
 ├── tsconfig.json                # extends @vp/tsconfig/node.json, "@/*": ["./src/*"]
 ├── tsup.config.ts               # entry src/main.ts + src/cli/index.ts; noExternal [/^@vp\//]
-├── vitest.config.ts             # projects: unit (no DB) and integration (DB)
+├── vitest.config.ts             # projects: unit (no DB) and integration (DB: *.int.test.ts, test/integration/)
 ├── .env.example
 ├── src/
 │   ├── main.ts                  # loadEnv → createContainer → buildApp → listen → startJobs; SIGTERM drain
@@ -222,14 +222,19 @@ apps/admin-api/
 │   │   ├── idempotency.ts       # @vp/server-core idempotency bound to platform.idempotency_keys
 │   │   ├── if-match.ts          # requires/parses If-Match where route config.ifMatch = true
 │   │   ├── rate-limit.ts        # @fastify/rate-limit config per route
-│   │   └── sse.ts               # SseHub + OutboxListener lifecycle (onReady/onClose)
+│   │   ├── request-log.ts       # one log line per request: route pattern, status, ms, actor, role (F.6)
+│   │   └── sse.ts               # SseHub + OutboxListener lifecycle (onReady/preClose)
 │   ├── shared/
 │   │   ├── permissions.ts       # PERMISSIONS, ROLE_PERMISSIONS, can(), assertCan()
 │   │   ├── actor.ts             # AdminActor type
 │   │   ├── errors.ts            # Admin AppError subclasses + factory per code (C.0.3)
 │   │   ├── pg-error-map.ts      # SQLSTATE + constraint name → AppError
+│   │   ├── pg-errors.ts         # uniqueViolation(error) → constraint name, for check-then-insert races
+│   │   ├── transaction.ts       # inTransaction(db, work): one retry after a deadlock (B.6)
 │   │   ├── clock.ts             # Clock { now(): Date } (system / fixed for tests)
-│   │   ├── pin.ts               # generatePin, hashPin, verifyPin, assertCashierPinFree
+│   │   ├── pin.ts               # hash, verify, needsRehash, verifyDummy: the only module calling argon2 (E.6)
+│   │   ├── pin-registry.ts      # advisory lock 7101 + "is this PIN an active cashier's?" (02 §6.4, E.6)
+│   │   ├── mask.ts              # maskMobile: XXXXX + last 5 (E.11)
 │   │   ├── version.ts           # updated_at ↔ version number ↔ ETag
 │   │   ├── activity-text.ts     # every stored activity sentence (single place)
 │   │   ├── csv.ts               # RFC 4180 writer with formula-injection guard
@@ -238,27 +243,29 @@ apps/admin-api/
 │   │       ├── outbox.repository.ts         # insertEvent(trx, AppEventInput)
 │   │       ├── audit.repository.ts          # insertAudit(trx, AuditInput)
 │   │       ├── number-series.repository.ts  # allocate(trx, key, fyCode?) → code
+│   │       ├── pin-registry.repository.ts   # lock 7101, active cashier PIN hashes
+│   │       ├── idempotency.repository.ts    # IdempotencyStore over platform.idempotency_keys
 │   │       └── files.repository.ts
 │   ├── modules/
-│   │   ├── auth/            auth.routes.ts auth.service.ts auth.repository.ts auth.mapper.ts auth.test.ts
-│   │   ├── dashboard/       dashboard.routes.ts dashboard.service.ts dashboard.repository.ts dashboard.test.ts
-│   │   ├── prices/          prices.routes.ts prices.service.ts prices.repository.ts prices.mapper.ts prices.test.ts
-│   │   ├── products/        products.routes.ts products.service.ts products.repository.ts products.mapper.ts products.test.ts
-│   │   ├── stock/           stock.routes.ts stock.service.ts stock.repository.ts stock.mapper.ts stock.test.ts
-│   │   ├── customers/       customers.routes.ts customers.service.ts customers.repository.ts customers.mapper.ts customers.test.ts
-│   │   ├── invoices/        invoices.routes.ts invoices.service.ts invoices.repository.ts invoices.mapper.ts invoices.test.ts
-│   │   ├── day-close/       day-close.routes.ts day-close.service.ts day-close.repository.ts day-close.test.ts
-│   │   ├── reports/         reports.routes.ts reports.service.ts reports.repository.ts reports.test.ts
-│   │   ├── employees/       employees.routes.ts employees.service.ts employees.repository.ts employees.mapper.ts employees.test.ts
-│   │   ├── payroll/         payroll.routes.ts payroll.service.ts payroll.repository.ts payroll.mapper.ts payroll.test.ts
+│   │   ├── auth/            auth.routes.ts auth.service.ts auth.repository.ts auth.mapper.ts auth.int.test.ts
+│   │   ├── dashboard/       dashboard.routes.ts dashboard.service.ts dashboard.repository.ts dashboard.int.test.ts
+│   │   ├── prices/          prices.routes.ts prices.service.ts prices.repository.ts prices.mapper.ts prices.int.test.ts
+│   │   ├── products/        products.routes.ts products.service.ts products.repository.ts products.mapper.ts products.int.test.ts
+│   │   ├── stock/           stock.routes.ts stock.service.ts stock.repository.ts stock.mapper.ts stock.int.test.ts
+│   │   ├── customers/       customers.routes.ts customers.service.ts customers.repository.ts customers.mapper.ts customers.int.test.ts
+│   │   ├── invoices/        invoices.routes.ts invoices.service.ts invoices.repository.ts invoices.mapper.ts invoices.int.test.ts
+│   │   ├── day-close/       day-close.routes.ts day-close.service.ts day-close.repository.ts day-close.int.test.ts
+│   │   ├── reports/         reports.routes.ts reports.service.ts reports.repository.ts reports.int.test.ts
+│   │   ├── employees/       employees.routes.ts employees.service.ts employees.repository.ts employees.mapper.ts employees.int.test.ts
+│   │   ├── payroll/         payroll.routes.ts payroll.service.ts payroll.repository.ts payroll.mapper.ts payroll.int.test.ts
 │   │   ├── expenses/        expenses.routes.ts expenses.service.ts expenses.repository.ts expenses.mapper.ts
-│   │   │                    expenses.csv.ts expense-photos.routes.ts budgets.routes.ts expenses.test.ts
+│   │   │                    expenses.csv.ts expense-photos.routes.ts budgets.routes.ts expenses.int.test.ts
 │   │   ├── pos-admin/       terminals.routes.ts cashiers.routes.ts pos-admin.service.ts pos-admin.repository.ts
-│   │   │                    pos-admin.mapper.ts pos-admin.test.ts
-│   │   ├── staff/           staff.routes.ts staff.service.ts staff.repository.ts staff.test.ts
-│   │   ├── settings/        settings.routes.ts settings.service.ts settings.repository.ts settings.test.ts
-│   │   ├── activity/        activity.routes.ts activity.repository.ts activity.test.ts
-│   │   ├── events/          events.routes.ts events.test.ts
+│   │   │                    pos-admin.mapper.ts pos-admin.int.test.ts
+│   │   ├── staff/           staff.routes.ts staff.service.ts staff.repository.ts staff.int.test.ts
+│   │   ├── settings/        settings.routes.ts settings.service.ts settings.repository.ts settings.int.test.ts
+│   │   ├── activity/        activity.routes.ts activity.service.ts activity.repository.ts activity.int.test.ts
+│   │   ├── events/          events.routes.ts events.int.test.ts
 │   │   └── health/          health.routes.ts
 │   ├── jobs/
 │   │   ├── scheduler.ts                 # runEvery(name, ms, lockKey, fn)
@@ -267,17 +274,22 @@ apps/admin-api/
 │   │   ├── session-cleanup.job.ts
 │   │   └── orphan-files.job.ts
 │   └── cli/
-│       ├── index.ts                     # dispatch: create-owner | reset-owner-pin | pairing-code (dev only)
+│       ├── index.ts                     # entry (dist/cli.js): env → container → run.ts
+│       ├── run.ts                       # dispatch: create-owner | reset-owner-pin | pairing-code (dev only)
+│       ├── prompt.ts                    # hidden PIN prompts (raw terminal) or one PIN per piped line
+│       ├── inputs.ts                    # name / mobile / PIN rules shared with the contracts
 │       ├── create-owner.ts
 │       └── reset-owner-pin.ts
 ├── test/
 │   ├── helpers/  test-db.ts  build-test-app.ts  factories.ts  login.ts  fixed-clock.ts
 │   ├── integration/  money-flows.test.ts  pos-control.test.ts  rbac-matrix.test.ts  field-omission.test.ts
-│   └── contract/  routes-match-contracts.test.ts  responses-match-schemas.test.ts  events-match-schemas.test.ts
+│   └── contract/  routes.contract.test.ts  events.contract.test.ts   # responses: every route serialises through its contract schema
 └── requests/  auth.http prices.http stock.http customers.http payroll.http expenses.http pos-admin.http …
 ```
 
 Rules: a module imports another module only through its service factory passed in by the container (never its repository); `shared/` never imports from `modules/`. Enforced by dependency-cruiser rule `admin-api-module-boundaries` (added to `.dependency-cruiser.cjs` by the first PR).
+
+**As built**: the rules are `admin-api-module-boundaries` (a module reaches another only through its `*.service.ts`) and `admin-api-shared-not-modules`. `pnpm lint:deps` checks admin-api in a run of its own with `--ts-config apps/admin-api/tsconfig.json`, so `@/` imports resolve (the shared run cannot resolve one app's alias).
 
 ### B.2 Fastify bootstrap and plugin order
 
@@ -295,17 +307,16 @@ export async function buildApp(c: Container): Promise<FastifyInstance> {
 
   await app.register(requestIdPlugin);        // 1. echo X-Request-Id on every response   (@vp/server-core)
   await app.register(glitchTipPlugin, { dsn: c.env.GLITCHTIP_DSN, release: c.env.RELEASE }); // 2. error capture hook
-  await app.register(fastifyCookie);          // 3. cookie parsing (no signing; token is opaque)
-  await app.register(rateLimitPlugin, c);     // 4. global + per-route limits (E.8)
-  await app.register(healthRoutes, c);        //    /healthz, /readyz — no auth, no CSRF
+  await app.register(healthRoutes, c);        //    /healthz, /readyz — no auth, no CSRF, no rate limit
   await app.register(async (api) => {         // everything under /api/admin/v1
-    await api.register(csrfPlugin, c);        // 5. X-VP-Client + Origin on POST/PUT/PATCH/DELETE
-    await api.register(authPlugin, c);        // 6. session → req.actor (routes may set config.public)
-    await api.register(rbacPlugin);           // 7. config.permission check (preHandler)
+    await api.register(fastifyCookie);        // 3. cookie parsing (no signing; token is opaque)
+    await api.register(csrfPlugin, c);        // 4. X-VP-Client + Origin on POST/PUT/PATCH/DELETE
+    await api.register(authPlugin, c);        // 5. session → req.actor (onRequest)
+    await api.register(rateLimitPlugin);      // 6. default + per-route limits, keyed by user or IP (E.8)
+    await api.register(rbacPlugin);           // 7. config.permission check (preValidation)
     await api.register(ifMatchPlugin);        // 8. config.ifMatch → req.ifMatchVersion
     await api.register(idempotencyPlugin, c); // 9. config.idempotency → replay / store
-    await api.register(sseRoutes, c);         // 10. routes (all modules)
-    for (const m of c.routeModules) await api.register(m.plugin, m.options);
+    registerRoutes(api, c);                   // 10. routes: SSE + each module's register…Routes (B.3)
   }, { prefix: '/api/admin/v1' });
   app.setErrorHandler(errorHandler(c));       // 11. AppError/Zod/PG → envelope (@vp/server-core + Admin map)
   app.setNotFoundHandler(notFoundHandler);    //     404 NOT_FOUND envelope
@@ -313,7 +324,7 @@ export async function buildApp(c: Container): Promise<FastifyInstance> {
 }
 ```
 
-Order rationale: request id first so every log line and envelope has it; GlitchTip before anything that can throw; cookie before auth; rate limit before auth so login brute force is throttled before Argon2 work; CSRF before auth so cross-site posts are rejected without a DB lookup; RBAC needs the actor; If-Match and idempotency need the authenticated actor (idempotency keys are scoped by actor id).
+Order rationale: request id first so every log line and envelope has it; GlitchTip before anything that can throw; cookie before auth; CSRF before auth so cross-site posts are rejected without a DB lookup; the rate limit is a route-level `onRequest` hook, so it runs after the session lookup (it keys by user, E.8) and before RBAC, validation and the handler — refused requests count too, and login brute force is throttled before any Argon2 work; RBAC needs the actor and runs at `preValidation`, so a caller without access gets `401`/`403`, never a `400` (02 §8); If-Match and idempotency need the authenticated actor (idempotency keys are scoped by actor id). Health routes sit outside the API scope.
 
 ### B.3 Module anatomy
 
@@ -323,24 +334,30 @@ Worked example: receive udhaar payment, `POST /customers/{id}/udhaar-receipts` (
 
 ```ts
 // src/modules/customers/customers.routes.ts
-import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { receiveUdhaarPayment } from '@vp/admin-contracts';
+
+import { requireActor } from '@/shared/actor';
+import type { ApiInstance } from '@/shared/api-instance';
+import { routePath } from '@/shared/route-path';
+
 import type { CustomersService } from './customers.service';
 
-export const customersRoutes: FastifyPluginAsyncZod<{ service: CustomersService }> = async (app, { service }) => {
-  app.post('/customers/:id/udhaar-receipts', {
+export function registerCustomersRoutes(app: ApiInstance, service: CustomersService): void {
+  app.post(routePath(receiveUdhaarPayment), {           // '/customers/:id/udhaar-receipts'
     schema: {
       params: receiveUdhaarPayment.request.params,      // { id: z.coerce.number().int().positive() }
       body: receiveUdhaarPayment.request.body,          // { amountPaise: Paise.positive() }
       response: { 201: receiveUdhaarPayment.response[201] },
     },
-    config: { permission: 'customers:receive_payment', idempotency: true },
+    config: { permission: receiveUdhaarPayment.auth, idempotency: true }, // 'customers:receive_payment'
   }, async (req, reply) => {
-    const result = await service.receiveUdhaarPayment(req.actor, req.params.id, req.body.amountPaise);
+    const result = await service.receiveUdhaarPayment(requireActor(req.actor), req.params.id, req.body.amountPaise);
     return reply.code(201).header('Location', `/api/admin/v1/customers/${req.params.id}/ledger`).send(result);
   });
-};
+}
 ```
+
+A module exports a plain `register<Module>Routes(app, service)` function, called from `src/routes.ts` inside the API scope (B.2) — not a Fastify plugin: an `async` plugin that never awaits fails the `require-await` lint rule, and inside a callback plugin the `onRoute` permission assertion (E.5) becomes an uncaught exception instead of a start-up error. Method, path, schemas and `config.permission` come from the contract descriptor; `routePath()` strips `ADMIN_API_PREFIX` and turns `{id}` into `:id`.
 
 **Service** — business rules, transaction, events, audit; no HTTP knowledge.
 
@@ -409,7 +426,7 @@ export function createCustomersRepository() {
 **Test** — integration via `inject()` against real PostgreSQL 17 (F.2).
 
 ```ts
-// src/modules/customers/customers.test.ts
+// src/modules/customers/customers.int.test.ts
 describe('POST /customers/:id/udhaar-receipts', () => {
   it('caps the amount at the due (E6) and allocates VP-P', async () => {
     const { app, db } = await buildTestApp({ clock: fixedClock('2026-11-17T08:00:00Z') });
@@ -446,12 +463,12 @@ export function createContainer(env: Env) {
   const posAdmin = createPosAdminService({ db, repo: createPosAdminRepository(), series, outbox, audit, clock, pins });
   const employees = createEmployeesService({ db, repo: createEmployeesRepository(), series, outbox, audit, clock, pins, posAdmin });
   // … one line per service
-  return { env, logger, db, clock, routeModules: [/* { plugin, options: { service } } per module */], jobs: [...] };
+  return { env, logger, db, clock, customers, payroll, posAdmin, employees, /* … every service */ jobs: [...] };
 }
 export type Container = ReturnType<typeof createContainer>;
 ```
 
-Tests build the same container with a test DB URL and `fixedClock`.
+`src/routes.ts` hands each service to its module's `register…Routes` (B.3). Tests build the same container with overrides: the test database (`openTestDb`, F.2) and `fixedClock`.
 
 ### B.5 Validation
 
@@ -490,7 +507,7 @@ Tests build the same container with a test DB URL and `fixedClock`.
 | `23505` | `day_closes_business_date_key` | `409 DAY_ALREADY_CLOSED` |
 | `23505` | `admin_users_mobile_key` | `409 DUPLICATE_ADMIN_MOBILE` |
 | `23505` | `pay_periods_pkey` | `409 PAY_PERIOD_EXISTS` |
-| `23505` | `platform_idempotency_keys_pkey` | handled inside the idempotency plugin (concurrent same key → wait 200 ms and replay) |
+| `23505` | `idempotency_keys_pkey` | handled inside the idempotency plugin (concurrent same key → wait 200 ms and replay) |
 | `23514` check | `products_price_lte_mrp_chk` | `422 PRICE_ABOVE_MRP` (only reachable in a race; services pre-check) |
 | `23514` | `customers_udhaar_due_nonneg_chk` | `503 BUSY_RETRY` (race on due) |
 | `23503` FK | any | `422 VALIDATION_FAILED` with `details.fieldErrors` for the FK column if known, else `500` |
@@ -499,6 +516,8 @@ Tests build the same container with a test DB URL and `fixedClock`.
 | anything else | — | `500 INTERNAL` "Something went wrong. Try again." |
 
 5xx never expose SQL, table names or stack traces (02 §8.2).
+
+**As built** [Decision]: `registerErrorHandling(app, { mapError })` passes the request, so the employee-mobile copy follows the form (POST add, PATCH edit). A broken foreign key answers **400** `VALIDATION_FAILED` (as the `ValidationError` row and the C.0.3 registry say; the 422 in the table above is read as a slip) with "Refresh and try again." on the field the constraint name `<table>_<column>_fkey` gives, else 500. `products_price_lte_mrp_chk` answers `PRICE_ABOVE_MRP` "Price goes above the MRP. Lower the margin." (the database error does not name the MRP; services check first under the row lock). Services check for a taken value first; when two requests race for it, the map gives the loser the same message, so services do not catch unique violations themselves. Every service transaction goes through `shared/transaction.ts` `inTransaction`, which retries a deadlock once; a 503 `BUSY_RETRY` is logged at warn and not sent to GlitchTip (F.6).
 
 ### B.7 Configuration and environment
 
@@ -518,6 +537,8 @@ Tests build the same container with a test DB URL and `fixedClock`.
 
 No other variables in v1 (07 §10.1). Feature constants (limits, TTLs) live in code (`src/config/constants.ts`).
 
+**As built** [Decision]: in production a missing `FILES_DIR` stops the start (making it would hide a forgotten volume); in development it is made. A folder that cannot be written to stops the start everywhere.
+
 ### B.8 Background jobs
 
 In-process scheduler (`jobs/scheduler.ts`): `setInterval` per job, each run wrapped in `pg_try_advisory_lock(<key>)` on a pooled connection so that, if two containers ever run during a rolling restart, only one executes; lock released in `finally`. Jobs never run inside request transactions, log `info` with counts, and report exceptions to GlitchTip.
@@ -531,33 +552,47 @@ In-process scheduler (`jobs/scheduler.ts`): `setInterval` per job, each run wrap
 
 No job changes business data (no automatic pay-period rollover — OD-25; no automatic day close).
 
+**As built** [Decision]: all four jobs run: the migrations already grant the DELETEs of Z-1, Z-2 and Z-3. Cutoffs come from the app clock. `event-retention` acts once per business day, on the first hourly run after 03:00 IST (the business date three hours earlier is today's); hours it skips log nothing. `orphan-files` deletes the row first, and only while no expense uses it, then the file, so a photo attached at that moment is never lost. `main.ts` starts the scheduler after `listen`; on shutdown it stops together with the requests, waiting for runs in progress (G).
+
 ### B.9 SSE stream
 
 Uses `SseHub` and `OutboxListener` from `@vp/server-core` (expected interface below; if server-core's final API differs, server-core wins and this section is updated in the same PR).
 
 ```ts
-// src/plugins/sse.ts
-const hub = new SseHub({
-  heartbeatMs: 15_000,                                   // ": ping" (13 §7)
-  audience: (e: AppEventRow) => e.type !== 'session.ended', // Admin audience = everything except POS-private
-  loadSince: (afterSeq, limit) => repo.eventsAfter(afterSeq, limit),   // SELECT … FROM platform.app_events WHERE seq > $1 ORDER BY seq LIMIT $2
-  oldestSeq: () => repo.oldestSeq(),                     // for resync.required decision
+// src/plugins/sse.ts (as built)
+const hub = new SseHub<AppEventRow>({
+  heartbeatMs: 15_000, revalidateMs: 60_000, maxStreamsPerUser: 5, pageSize: 500,
+  audience: (e) => e.type !== 'session.ended',           // Admin audience = everything except POS-private
+  loadSince: (afterSeq, limit) => outbox.eventsAfter(db, afterSeq, limit), // WHERE seq > $1 ORDER BY seq LIMIT $2
+  oldestSeq: () => outbox.oldestSeq(db),                 // for the resync.required decision
+  latestSeq: () => outbox.latestSeq(db),                 // where a fresh stream starts
   toEnvelope: (e) => ({ seq: e.seq, type: e.type, at: e.created_at.toISOString(),
                         entity: { type: e.entity_type, id: e.entity_id }, payload: e.payload }),
+  now: () => clock.now(), onError: (err) => logger.error({ err }, 'event stream failed'),
 });
-const listener = new OutboxListener({ connectionString: env.DATABASE_URL, channel: 'vp_events',
-  onSeq: () => hub.pump() });                            // NOTIFY is a wake-up only; hub reads rows by seq
-app.addHook('onReady', () => listener.start());
-app.addHook('onClose', async () => { await listener.stop(); hub.closeAll(); });
+const listener = new OutboxListener({                     // server-core imports no pg driver:
+  connect: () => connectListener({ connectionString: env.DATABASE_URL,   // @vp/database opens the
+                                   applicationName: 'vp-admin-api-listen' }), // connection
+  channel: 'vp_events', retryMs: 5_000,
+  onNotify: () => void hub.pump(),                        // NOTIFY is a wake-up only; hub reads rows by seq
+  onError: …,                                            // lost: error + GlitchTip, once; retries: warn (F.6)
+});
+app.addHook('onReady', async () => { hub.start(); await listener.start(); });
+// preClose, not onClose: Fastify waits for open responses first, and a stream never ends by itself
+app.addHook('preClose', async () => { hub.closeAll(); await listener.stop(); });
 ```
 
 Route `GET /events/stream` (authenticated, any role): sets `Content-Type: text/event-stream`, `Cache-Control: no-store`, `X-Accel-Buffering: no`; registers the client with `Last-Event-ID` (header or `?lastEventId=`). Replay: if `lastEventId < oldestSeq − 1` → send one `resync.required` and continue live; else replay `seq > lastEventId` in pages of 500. Max 5 concurrent streams per admin user (oldest closed). Every 60 s the hub re-validates each client's session (revoked/expired → close stream; the client's next request gets 401). Events are not filtered by role: Admin event payloads never contain cost, margin, salary or PIN data (rule enforced by `events-match-schemas.test.ts`).
 
 Events streamed to Admin: `product.updated`, `stock.changed`, `cashier.updated`, `terminal.updated`, `settings.updated`, `bill.completed`, `bill.edited`, `bill.customer_set`, `customer.updated`, `terminal_session.changed`, `terminal.heartbeat_lost`, `terminal.heartbeat_restored`, `terminal_device.paired`, `expense.changed`, `staff.changed`, `day_close.changed`, `resync.required`, and any future type except `session.ended` (clients ignore unknown types, 13 §7). Admin-emitted payloads: [C.16.3](#c163-events-emitted-by-the-admin-backend).
 
+**As built** [Decision]: the route hands each stream to the hub with `connect({ userId, lastEventId, write, end, isValid })`. The minute's session check is `auth.isSessionLive`, which does not count as activity, so an open tab does not keep an idle session alive (E.2). A `Last-Event-ID` ahead of the newest event (a reset database) also gets `resync.required`, sent as `{ seq: <newest>, type: 'resync.required', entity: { type: 'stream', id: '' }, payload: {} }`; a malformed one starts a fresh stream; the header wins over `?lastEventId=`. The stream's headers are sent at once, so the browser knows it is open before the first event. Tests run without the LISTEN connection (`createContainer(env, { listen: false })`) and pump the hub themselves. Streams follow events by sequence, and a save takes its number before it commits, so a later number can be seen first. The hub holds back what comes after a missing number until it arrives, or for at most 2 s, after which the number is taken to belong to a save that rolled back (review PR #1 F-03; `gapWaitMs` of `SseHub`). In a completely empty event table (a new install, or 30 days without any event) the first event waits those 2 s once, because the numbers before it look like a gap.
+
 ### B.10 Logging
 
-`createLogger()` from `@vp/server-core` (pino JSON to stdout). Admin adds redaction paths: `req.headers.cookie`, `req.headers.authorization`, `res.headers["set-cookie"]`, `*.pin`, `*.newPin`, `*.currentPin`, `*.pinHash`, `*.pairingCode`, `*.code` **only** on pairing routes (by route-level child logger), `*.mobile` (masked `XXXXX` + last 5). Request/response bodies are never logged. Levels: F.5.
+`createLogger()` from `@vp/server-core` (pino JSON to stdout). Admin adds redaction paths: `req.headers.cookie`, `req.headers.authorization`, `res.headers["set-cookie"]`, `*.pin`, `*.newPin`, `*.currentPin`, `*.pinHash`, `*.pairingCode`, `*.code` **only** on pairing routes (by route-level child logger), `*.mobile` (masked `XXXXX` + last 5). Request/response bodies are never logged. Levels: F.6.
+
+**As built** [Decision]: the shared paths are `redaction()` in `@vp/server-core` (a draft for the tech lead), on the line itself and one level down; mobile numbers are hidden unless the app asks for their last 5 digits, as the Admin does (`mobileEnd`; the POS hides them, 06 §F.4); the pairing route adds `*.code` with a route-level child logger. `test/integration/secrets-in-logs.test.ts` checks every endpoint that makes or takes a secret.
 
 ### B.11 File uploads (expense bill photos)
 
@@ -625,6 +660,7 @@ Generic codes of 13 §5.1 apply (`VALIDATION_FAILED`, `UNAUTHENTICATED`, `FORBID
 | `MRP_BELOW_PRICE` ★ | 422 | "MRP can't be below the selling price ₹X." | [Decision] AB-OQ-6 |
 | `PRODUCT_TRACKED` ★ | 422 | "This item's stock is counted. Use Stock & wastage." | [Decision] |
 | `PRODUCT_NOT_TRACKED` ★ | 422 | "Turn on stock tracking for this item first." | [Decision] |
+| `PRODUCT_HAS_STOCK` ★ | 422 | "Bring the stock to 0 before changing the unit." (#17: a counted product's unit changes only at zero stock, review PR #1 F-21) | [Decision, owner to approve the wording] |
 | `PRODUCT_ARCHIVED` ★ | 409 | "This product was removed from the list." | [Decision] |
 | `UDHAAR_AMOUNT_INVALID` ★ | 422 | "Enter an amount" | [Confirmed] |
 | `DAY_ALREADY_CLOSED` ★ | 409 | "This day is already closed." | [Decision] |
@@ -661,7 +697,7 @@ Prefix `/api/admin/v1` omitted. "Feat." = product feature id.
 |---|---|---|---|---|---|
 | **Auth & shell** |||||
 | 1 | POST | `/auth/login` | public | Sign in with mobile + PIN | F1 |
-| 2 | POST | `/auth/logout` | authenticated | Sign out (revoke session) | [Decision] 02 §6.1 |
+| 2 | POST | `/auth/logout` | public (session optional) | Sign out (revoke session) | [Decision] 02 §6.1 |
 | 3 | GET | `/auth/me` | authenticated | Current user, role, permissions | F1, F2 |
 | **Dashboard** |||||
 | 4 | GET | `/dashboard/summary` | `dashboard:view` | Stat cards, strip, quick actions, payment split, expenses by category | F6–F9 |
@@ -789,7 +825,7 @@ Prefix `/api/admin/v1` omitted. "Feat." = product feature id.
 | Events | none |
 
 #### 2. `POST /auth/logout`
-Revokes the current session (`revoked_at = now()`) and clears the cookie (`Max-Age=0`). `204`. Idempotent: an already revoked or expired session still returns `204`. Audit `auth.logout`. The design has no sign-out control [Confirmed absent]; adding it is required (02 §6.1).
+Revokes the current session (`revoked_at = now()`) and clears the cookie (`Max-Age=0`). `204`. Idempotent: an already revoked or expired session still returns `204`, so the route is `public` (an `authenticated` route would answer `401` first); CSRF header still required. Audit `auth.logout` (only when a session was revoked). The design has no sign-out control [Confirmed absent]; adding it is required (02 §6.1).
 
 #### 3. `GET /auth/me`
 `200 { user, permissions, session }` (same shape as login) — drives the sidebar footer (name + role label) and FE control hiding. `401 UNAUTHENTICATED` without a valid session. Authenticated requests slide `last_seen_at` at most once per 60 s (E.2).
@@ -869,6 +905,8 @@ Query `date` (default today). `200 { slots: [{ hour: 7..20, salesPaise }] }` —
 #### 8. `GET /dashboard/money-flow`
 Query `range` (as #4). Window [Confirmed]: today−6 … today for `today` and `last_7_days`; 1st … today for `this_month`. `200 { days: [{ date, salesPaise, expensesPaidPaise, inRange }], totals: { moneyInPaise, moneyOutPaise, leftOverPaise } }` — totals cover the **whole window** [Confirmed behaviour]; per-day figures use the #4 formulas.
 
+**As built** [Decision, where the sources are silent]: #5 is built from the price, expense, staff and stock services; the other dashboard endpoints wait for the POS bills. The week ends on Sunday (IST). The salary row reads the staff list's total, which the Manager does not get, so it never appears for them.
+
 ---
 
 ### C.3 Prices & stock
@@ -922,6 +960,8 @@ Source: [prices.md](../admin/pages/prices.md). Formulas live in `@vp/domain/pric
 | Rules | only `track_stock = false` → else `422 PRODUCT_TRACKED`; archived → `409 PRODUCT_ARCHIVED`; same value → `200`, no event; not role-limited beyond the key (both roles) |
 | Transaction | lock product → update `available` → outbox → audit `product.availability` |
 | Events | `product.updated` · activity `null` (prototype writes none [Confirmed]) · `{ productIds: [id], fields: ['availability'] }` — POS shows the tile "OUT" and disables it |
+
+**As built** [Decision, where the sources are silent]: #9's `summary` covers every listed product, whatever the filters. #10 answers 404 for unknown or removed products; #11 answers 409 `PRODUCT_ARCHIVED` for removed ones. The activity line counts items ("1 item", "2 items"), and a cost that does not move the price still saves and is counted; `price_changed_at` moves only with the price. #12 writes no activity line.
 
 ---
 
@@ -979,6 +1019,8 @@ Owner (`products:edit_pricing`; [Decision] OD-19). Sets `archived_at = now()`; a
 | Response 200 | `{ changed, items: [{ productId, marginPct, pricePaise, priceChanged }] }` (FE toast "Margins saved for {n} products · prices updated") |
 | Transaction | lock products by id → for each with a different margin: `priceFromCost(cost_paise, marginPct)`, MRP check (`422 PRICE_ABOVE_MRP`, whole batch, AB-OQ-5) → update margin + price (+ `price_changed_at` only if the price changed [Confirmed]) → `price_history` (`margin_update`) → outbox → audit `prices.margin_update` |
 | Events | `product.updated` · `price` · "Margins updated for {n} product(s)" [Confirmed] · `{ productIds, fields: ['margin', 'price'] }`; none when `changed = 0` |
+
+**As built** [Decision, where the sources are silent]: a product's `icon` is its own, else its category's; lists are in catalogue order (category, then id). #14's chip counts cover every listed product and ignore `q`. #16: "Pick a category." for a category id that does not exist; opening stock is ignored for an untracked product; the cap on a unit cost is #11's ₹1,00,000. #17: after a cost or margin change, a price above MRP is `PRICE_ABOVE_MRP`; an MRP below an unchanged price is `MRP_BELOW_PRICE`, for every role; `onHandMilli` on an untracked product is `PRODUCT_NOT_TRACKED`; the audit row holds only the changed columns; a save that changes nothing writes nothing. #18 answers the same `archivedAt` each time. #19 lists every requested product, each id once (400 "Refresh and try again." otherwise), and checks every price against its MRP before writing anything.
 
 ---
 
@@ -1038,6 +1080,8 @@ Query `date` (default today); cursor list, `-createdAt`. `200 { items: [{ id, pr
 | Transaction | lock stock level → movement (`count_correction`) when delta ≠ 0 → `UPDATE stock_levels SET on_hand_milli = $counted, mismatch = false, mismatch_since = NULL` → insert `stock_counts` (`previous_milli`, `movement_id` or NULL, `cleared_mismatch` = previous flag) → outbox → audit `stock.count` |
 | Events | `stock.changed` · `stock` · "{name} counted & corrected" [Confirmed] · `{ productIds: [id], reason: 'count_correction' }` |
 
+**As built** [Decision, where the sources are silent]: the stock value counts negative stock as none (stock.md KPI). `mismatchCount` and #24 list every flagged product still listed. Quantities are capped at 10 000 units. #22 moves the stored level of untracked products too (AB-OQ-4) but answers `onHandMilli: null` for them; reasons are stored as the design's labels and sent as codes. #23's cursor is the last entry's id. The activity lines write quantities as plain numbers ("+5", "1.5"), as the prototype.
+
 ---
 
 ### C.6 Customers
@@ -1071,6 +1115,8 @@ Cursor list, `-createdAt`. `200 { items: [{ billNo, createdAt, totalPaise, statu
 | Transaction | allocate `VP-P` for `fyCode(today)` (`FOR UPDATE` on `number_series`; FY row created `ON CONFLICT DO NOTHING` on first use — OD-11 reset) → `SELECT customer FOR UPDATE` → cap → insert `udhaar_ledger` (`payment`, −amount, "Payment received {code}" [Confirmed text]) → insert `finance.udhaar_receipts` → `UPDATE customers SET udhaar_due_paise = udhaar_due_paise − amount` → outbox → audit `customer.udhaar_payment`. Lock order per [Z-8](#appendix-z--proposed-changes-to-foundation-documents); code in [B.3](#b3-module-anatomy). |
 | Events | `customer.updated` · `sale` · "Udhaar payment ₹{a} received" [Confirmed] · `{ customerId, change: 'udhaar_payment', receiptCode }` |
 | Effect on totals | Included in Payments "Cash" ("counter sales + udhaar received" [Confirmed]) and in expected cash; **not** in Dashboard "Sales" (OD-31) |
+
+**As built** [Decision, where the sources are silent]: #30 is built; #26–#29 wait for the POS bills. The year's `VP-P` row is made on first use with six digits (OD-11). The ledger row keeps `receipt_id` empty (the app may not update the ledger); the receipt points at the ledger row by `ledger_entry_id`.
 
 ---
 
@@ -1173,6 +1219,8 @@ flowchart TD
 | Errors | `404` no row; `409 DAY_NOT_CLOSED` when status ≠ `closed` |
 | Transaction | lock row → `status = 'reopened'`, `reopened_by_user_id`, `reopened_at`, `reopen_reason` → outbox `day_close.changed` (`status: 'reopened'`) → audit `day_close.reopen`. The chosen reason chip is not kept across reopen (fixes [Confirmed] sticky chip). |
 
+**As built** [Decision, where the sources are silent]: #38 is built; counting and closing a day (#34–#37) wait for the POS payments. An empty `reason` is stored as none.
+
 ---
 
 ### C.9 Reports
@@ -1208,6 +1256,10 @@ status    = !active ? 'inactive' : salaryPaid ≥ due ? 'paid' : salaryPaid > 0 
 Advance and Bonus never count towards `salaryPaid`. No pro-rating, leaves are display-only [Confirmed]. Current period = latest `staff.pay_periods` row with `closed_at IS NULL` (OD-25). Advance balance = `staff.employee_balances` (Σ advance − Σ recovery, 14 §4.4). QA anchor E8: Pooja EMP-003, gross ₹13,000, salary paid ₹8,000, EMI ₹1,000, balance ₹2,000 → recovery ₹1,000 planned, due ₹12,000, left ₹4,000, `partial`.
 
 **EmployeeRow**: `{ code, name, designation, shiftText, joinedOn, monthlySalaryPaise‡, mobile, status: 'active'|'inactive', pay: { status, leftPaise‡, lastSalaryPaidOn: BusinessDate | null }, posLogin: { cashierCode, role: 'cashier'|'manager', active } | null, version }`.
+
+**As built** [Decision, review PR #1 F-20, decided 2026-12-04; owner to confirm]: making an employee inactive (#45) also switches off their linked back-office login and ends its sessions, in the same transaction (audit `admin_user.deactivate`); the owner's login never. Re-activating the employee does not switch it back on.
+
+**As built** [Decision, where the sources are silent]: `lastSalaryPaidOn` is the latest salary payment of the current pay month (03 shows it as "Paid on {date}" in that month's column). #42's `summary` counts everyone; `q` and `payStatus` narrow `items` only. #43 `salaryPaymentsCount` counts every salary payment on file (product doc), `salaryCard` is `null` only before any pay month exists, and a stale #45 returns the #43 detail in `details.current`. #44's 10/min limit (E.8) covers every add, since the limit runs before the body is read. A choice the design never shows (no role chip on add) → "Role is required."; text over its length limit → "Use at most {n} characters.". A #45 body equal to what is stored writes nothing (no event, no audit), as #88.
 
 #### 42. `GET /employees`
 | | |
@@ -1306,6 +1358,8 @@ Rules carried verbatim [Confirmed]: the recovery is booked on the **first salary
 |---|---|
 | Body | `{ dueOn?: BusinessDate }` — default the 5th of the month after the new period's month (prototype "Oct 2026" due "05-11-2026" [Confirmed]) |
 | Rules | new `month` = latest period's month + 1 (first period = current calendar month); all earlier open periods get `closed_at = now()` — payments always go to the current period; unpaid balances of the closed month are not carried over (AB-OQ-2) |
+| As built [Decision, review PR #1 F-19, decided 2026-12-04] | The body also carries `month`, the month the screen expects: one already open → `409 PAY_PERIOD_EXISTS`, so a second click opens nothing; a month that has not started (later than today's month) → `400` "This pay month has not started yet." on `month`; any other month → `400` "Refresh and try again."; `dueOn` before the month's first day → `400` "The due date can’t be before the pay month starts." |
+| As built [Decision, review PR #1 F-01, decided 2026-12-04; owner to confirm] | Closing the month books every planned recovery no salary payment booked (the deduction took all the salary left to pay, so no salary could be paid): kind `recovery`, mode `deducted`, reference "Advance recovery", note "Advance balance ₹X", `pay_month` = the closing month; the EMI becomes 0 when the balance reaches 0; one `staff.changed` (`payment`, no bell line) and one `payroll.payment` audit row per employee. The `empPay` formula is unchanged |
 | Response 201 | `{ month, dueOn, closedAt: null, isCurrent: true }`; `409 PAY_PERIOD_EXISTS` on race |
 | Events | `staff.changed` · `staff` · "Pay month {Mon YYYY} opened" [Decision] · `{ change: 'pay_period_opened', month }`; audit `pay_period.open` |
 
@@ -1326,6 +1380,8 @@ Cursor list, `-decidedOn`. `200 { items: [{ code, employee: { code, name }, amou
 
 #### 53. `GET /advances/employee-options`
 `200 { items: [{ code, name, designation, paysCashOnly, advanceBalancePaise, advanceEmiPaise, monthlySalaryPaise‡ }] }` — active employees for the modal select "{name} · {role}" and context line "Salary ₹X · advance running ₹Y (₹Z / month)" [Confirmed]; the salary is omitted for the Manager (02 §7.1; the FE renders "Salary ₹ ••••"; AB-OQ-14).
+
+**As built** [Decision, where the sources are silent]: #46's contract needs only a session; the service checks `payroll:pay` or `advances:pay` by `kind` before any work. The recovery is booked by the salary payment that finds none booked in the pay month and equals `payStatus`'s planned recovery, which is exactly `min(emi, balance)` whenever salary is left to pay (the cap checks run first). For the Manager (an advance from the drawer), #46's `payments` and `salaryCard` leave out the ‡ figures, as #43 does. Every payment writes the audit row `payroll.payment`; an advance (#46 or #50) also writes `advance.create` for its ADV record (E.9). `Idempotency-Key` missing or not a UUID v4 → `400 VALIDATION_FAILED` "Refresh and try again." on `headers.idempotency-key` (as If-Match); the answer to a key is saved inside the command's own transaction, so a payment that committed can always be replayed, even when the server stops right after (review PR #1 F-04; `shared/idempotency-scope.ts`); a retry that arrives while the first request is still running waits 200 ms and replays it (B.6); if the first is still running then, `409 IDEMPOTENCY_KEY_REUSED` "This request is still being saved. Try again in a moment." with `details.inProgress: true` (the shared plugin's answer, 06 §D.4); 5xx answers are not stored. #47: "Enter the monthly deduction." when the value is missing or not a whole number ≥ 0; a value equal to the stored one writes nothing (no event, no audit), as #88. #49: "Pick the due date." for a malformed `dueOn`; the event's entity is `pay_period` with the month as id. #51's cursor is opaque (the last row's `decided_on` and id); one the API did not issue → `400 VALIDATION_FAILED` "Refresh and try again." on `cursor`. #52: `payPeriod` is `null` before any pay month exists; an inactive employee with a balance has no planned recovery, so their row shows "From next month’s salary" or "Set a monthly deduction". #53 lists active employees in code order.
 
 ---
 
@@ -1423,6 +1479,8 @@ Streams the photo ([B.11](#b11-file-uploads-expense-bill-photos)); authorization
 | Response 200 | same as #66 (FE toast "Monthly budgets saved" [Confirmed]) |
 | Events | `expense.changed` · `expense` · "Expense budgets updated" [Confirmed] · `{ expenseCode: null, change: 'budgets' }`; audit `budgets.update` |
 
+**As built** [Decision, where the sources are silent]: a category id the form may not use → `400` `fieldErrors.categoryId` "Pick a category."; amounts in budgets keep #60's ₹1,00,00,000 cap with "Enter a budget of ₹0 or more.". The duplicate rule compares **entry dates** ("Paid on" for paid rows, the bill date for unpaid ones), the prototype's single `date`. #55: "Stock purchases" sums the categories of the group *Stock purchases* (only Mandi & suppliers in the design); for a month other than the current one the comparison window is the whole month before (D = month end, clamped); `deltaPct` is `null` when that window has no spending, `stockPurchasesSharePct` and `usedPct` are 0 when there is nothing to divide by, and percentages round half away from zero; `nextDueOn` is the earliest due date of all unpaid bills, overdue ones included; `recent` is the newest 6 paid entries of any month. #56: `limit` 1–200 (default 50); the cursor is opaque (the last row's entry date and code), and one the API did not issue → `400` "Refresh and try again." on `cursor`; codes order by byte (`EXP-…` < `SAL-…`). #57 ends lines with CRLF and names the file after the current month when no `month` is sent. #59: a payroll row has `version: null` and no `ETag`. #60–#62 answer `SavedExpense` (the row and `version`) with an `ETag`. #61: a body equal to what is stored writes nothing (no event, no audit), as #88; paid → unpaid keeps the bill date unless `date` is sent; a paid expense has no due date. #63's audit `before` holds the stored fields, the code and `enteredByUserId`. #66: `version` = the latest budget change (0 before any). #67: an unknown category or one listed twice → `400` "Refresh and try again."; unchanged figures write nothing; the event and audit entity is `expense` / `budgets` (C.16.3). #64: no `photo` file, any other field, or a request that is not a multipart form → `400` "Pick a photo (JPG or PNG)" on `photo`; an empty file is not a photo (`415`); the new file's id is also its name on disk; `@fastify/multipart` 10.1.9 is pinned as a draft for the tech lead's approval (11 §3). #65: a file row whose bytes are missing on disk → `404`.
+
 ---
 
 ### C.13 Cashiers & POS
@@ -1510,6 +1568,10 @@ Set `locked = true/false`; the assignment is unchanged [Confirmed]. Already in t
 | Transaction | advisory lock 7101 → lock cashier → generate until unique (≤ 20 attempts, else `500`) → hash → update → outbox → audit `cashier.reset_pin` (no PIN, no hash) |
 | Events | `cashier.updated` · `pos` · "Cashier {CSH-id} updated" [Confirmed] · `{ cashierCode, change: 'pin_reset' }` |
 
+**As built** [Decision, review PR #1 F-14]: a `201` carries `Location` when what it made can be read on its own: #16 product, #30 the customer's ledger (#28, as B.3 shows), #44 employee, #60 expense, #64 photo. The others make nothing with its own address (a movement, a payment, a code or a PIN shown once), so they have none.
+
+**As built** [Decision, where the sources are silent]: #75 and #81 are built, because they need no POS data; the other endpoints answer with counter or cashier rows that show bills or live counters, so they come with the POS tables. Making a new pairing code ends the counter's earlier codes at once. #81 never ends the cashier's open session.
+
 ---
 
 ### C.14 Staff & roles
@@ -1528,13 +1590,13 @@ Source: [staff-and-roles.md](../admin/pages/staff-and-roles.md). The page is Own
 | Body | `{ name: 1..80, mobile: string, employeeCode?: string }` |
 | Validation [Decision] | "Enter the full name." · "Enter a 10-digit mobile number." · `409 DUPLICATE_ADMIN_MOBILE` · linked employee must be active (`422 EMPLOYEE_INACTIVE`) and not linked to another admin user (`409 EMPLOYEE_ALREADY_HAS_LOGIN`, message here "This employee already has a back-office login.") |
 | Response 201 | `{ user: { id, name, role: 'manager', mobile, active, employeeCode }, pin }` — 6-digit PIN (OD-03) generated server-side, returned once |
-| Rules | role is always `manager` (one active owner, created by CLI — 14 §8); no outbox event (no other screen shows admin users); audit `admin_user.create` |
+| Rules | role is always `manager` (one active owner, created by CLI — 14 §8); no outbox event (no other screen shows admin users); audit `admin_user.create` (`after`: name, role, employeeCode — no mobile, no PIN). An unknown `employeeCode` → `404 NOT_FOUND` [Decision]. Rate limit 10/min (E.8). |
 
 #### 85. `POST /admin-users/{id}/pin-reset`
-Manager accounts only (owner's own PIN: CLI `reset-owner-pin`, 02 §6.1) → owner target `400` "Use the server command to reset the owner PIN." [Decision]. Generates a new 6-digit PIN, `failed_attempts = 0`, `locked_until = NULL`, **revokes all sessions** of that user. `200 { id, pin }` (once). Rate limit 10/min. Audit `admin_user.reset_pin`.
+Manager accounts only (owner's own PIN: CLI `reset-owner-pin`, 02 §6.1) → owner target `400` "Use the server command to reset the owner PIN." [Decision]. Generates a new 6-digit PIN, `failed_attempts = 0`, `locked_until = NULL`, **revokes all sessions** of that user. `200 { id, pin }` (once). Rate limit 10/min. Audit `admin_user.reset_pin`. A deactivated Manager can be given a new PIN too; the login stays off [Decision]. Unknown id → `404`.
 
 #### 86. `POST /admin-users/{id}/deactivate`
-`active = false`, revoke all sessions (the next request of that browser gets `401`). Owner → `422 CANNOT_DEACTIVATE_OWNER`. Already inactive → `200`. `200 { id, active: false }`. Audit `admin_user.deactivate`. Reactivation is not in the OD-05 default.
+`active = false`, revoke all sessions (the next request of that browser gets `401`). Owner → `422 CANNOT_DEACTIVATE_OWNER`. Already inactive → `200` (nothing written). `200 { id, active: false }`. Audit `admin_user.deactivate`. Reactivation is not in the OD-05 default. Unknown id → `404`.
 
 ---
 
@@ -1551,18 +1613,18 @@ Source: [settings.md](../admin/pages/settings.md). Editing is Owner-only (`setti
 | Headers | **If-Match** |
 | Body (optional) | `shopName: 1..60`, `shopPhone: ^[0-9 +-]{6,20}$`, `shopAddress: 1..300`, `gstMode`, `gstin: ^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$ \| null`, `upiId: ^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$`, `editLimitPaise: int 0..10_000_000` |
 | Validation [Decision] | "Enter the shop name." · "Enter a valid phone number." · "Enter the address printed on bills." · "Enter a valid GSTIN." · `gstMode = 'regular'` without a stored or supplied GSTIN → "Enter the GSTIN." (14 CHECK; the design has no GSTIN field — AB-OQ-15) · "Enter a valid UPI ID, e.g. veggiepoint@okaxis." · "Enter an amount between ₹0 and ₹1,00,000." |
-| Response 200 | settings DTO (FE toast "Bills now print as “Tax Invoice”" / "Bills now print as “Bill”" on GST change [Confirmed]) |
-| Transaction | lock singleton → version check → update (`updated_by_user_id`) → outbox → audit `settings.update` (before/after) |
-| Events | `settings.updated` · activity `null` (prototype writes none for GST [Confirmed]) · `{ fields: string[] }` — POS reads `edit_limit_paise` and `gst_mode` at the next use |
+| Response 200 | settings DTO + `ETag` (FE toast "Bills now print as “Tax Invoice”" / "Bills now print as “Bill”" on GST change [Confirmed]). Sent values equal to the stored ones are ignored; when nothing changes, nothing is written (same `version`, no event, no audit) [Decision] |
+| Transaction | lock singleton → version check → GSTIN rule → update the changed fields (`updated_by_user_id`) → outbox → audit `settings.update` (before/after of the changed fields) |
+| Events | `settings.updated` · activity `null` (prototype writes none for GST [Confirmed]) · `{ fields }` with the C.16.3 names (`editLimitPaise` → `editLimit`) — POS reads `edit_limit_paise` and `gst_mode` at the next use |
 
 #### 89. `PUT /settings/owner-approval-pin` (OD-36)
 | | |
 |---|---|
 | Body | `{ currentPin: string (the owner's 6-digit back-office PIN, re-confirmation), newPin: string }` |
-| Validation | `newPin` 4 digits → "PIN must be 4 digits." [Confirmed copy reused]; must differ from every active cashier PIN → `409 DUPLICATE_CASHIER_PIN` "Pick a different PIN. Another cashier uses it." (02 §6.4) |
-| Errors | `422 WRONG_PIN` "Wrong PIN. Try again." when `currentPin` does not verify (counts as a failed login attempt towards the owner lockout, E.3) |
+| Validation | `currentPin` 6 digits → "Enter your 6-digit PIN." (03 §C.17 [Confirmed copy]); `newPin` 4 digits → "PIN must be 4 digits." [Confirmed copy reused]; must differ from every active cashier PIN → `409 DUPLICATE_CASHIER_PIN` "Pick a different PIN. Another cashier uses it." (02 §6.4) |
+| Errors | `422 WRONG_PIN` "Wrong PIN. Try again." when `currentPin` does not verify (counts as a failed login attempt towards the owner lockout, E.3); `423 LOCKED` while the owner's sign-in is locked, also when this try locks it (as sign-in; 03 §C.17); `429 RATE_LIMITED` past 5/min (E.8) |
 | Response | `204` |
-| Transaction | advisory lock 7101 → verify current PIN (Argon2id) → uniqueness vs active cashiers → hash → update `owner_approval_pin_hash` → outbox → audit `settings.owner_pin_change` (no PIN) |
+| Transaction | Before it (Argon2 work stays out where it can, 14 §6): verify current PIN (a wrong one is recorded as a failed sign-in in its own transaction; the right one clears the count) → hash the new PIN. Then: advisory lock 7101 → uniqueness vs active cashiers (Argon2 verifies under the lock, E.6) → lock store_settings → update `owner_approval_pin_hash` → outbox → audit `settings.owner_pin_change` (no PIN) |
 | Events | `settings.updated` · `null` · `{ fields: ['ownerApprovalPin'] }` — POS verifies approvals against the new hash immediately |
 
 UPI test QR: the FE renders `upi://pay?pa={upiId}&pn={shopName}&am=1.00&cu=INR` (OD-15) — no endpoint.
@@ -1595,11 +1657,15 @@ Payload schemas go into `@vp/api-core/events.ts` (K3). Payloads carry ids and ch
 
 `entity_type`/`entity_id`: `product`/id (first id for batches), `customer`/id, `cashier`/code, `terminal`/code, `settings`/`1`, `expense`/code or `budgets`, `employee`/code, `day_close`/date. `actor_type = 'admin_user'`, `actor_id` = user id, `source_app = 'admin'`.
 
+**As built** [Decision]: #90's `cursor` and `nextCursor` are the last item's `seq` as text; an unknown type in `types` → `400`; `terminalCode` comes from `staff.terminals`. The activity module has a small service between its routes and repository, like every module.
+
 ---
 
 ### C.17 Health
 
 `GET /healthz` → `200 { status: 'ok', release }` (process alive; no DB). `GET /readyz` → `200 { status: 'ready' }` when `SELECT 1` succeeds within 1 s **and** the LISTEN connection is connected; else `503 { status: 'not_ready', reason }`. Both at the process root (not under `/api/admin`), not proxied by nginx, no auth, excluded from rate limiting and request logging at `info`.
+
+**As built** [Decision]: `reason` names the first check that failed: `database`, `migrations` (G) or `events` (the LISTEN connection).
 
 ---
 
@@ -1759,8 +1825,10 @@ Global order from 14 §6 (**number_series → bills → stock_levels (ascending 
 |---|---|
 | **required** (all environments, idempotent) | 7 categories with icons and sort order [Confirmed]; 10 expense categories with group, colour, `is_payroll`, `is_recoverable` and default budgets (Mandi & suppliers ₹90,000; Salaries & wages ₹86,000; Staff advances none; Rent ₹35,000; Electricity & water ₹7,000; Transport & fuel ₹5,000; Packaging & bags ₹2,500; Repairs & maintenance ₹3,000; Phone & internet ₹1,500; Tea, snacks & misc ₹1,500 [Confirmed]) in paise; number-series rows `EMP` (pad 3), `SAL` (5), `ADV` (3), `EXP` (4), `CSH` (3), `POS` (2) with `next_value 1`, `owner_app 'admin'`; `store_settings` row (`shop_name 'Veggie Point'`, empty phone/address/UPI, `gst_mode 'none'`, `edit_limit_paise 50000`, `owner_approval_pin_hash` = Argon2id of 32 random bytes — unusable until `create-owner`; `owner_approver_name 'Owner'`); the current month as the first pay period (due the 5th of next month) |
 | **demo** (dev, CI E2E, staging; refuses when `NODE_ENV=production`) | prototype sample data (14 §8) incl. demo admin users: Owner "Anil Shah" `9820012345` PIN `123456`, Manager "Sunita Rao" `9820022331` PIN `654321`; owner approval PIN `1234` [Confirmed sample]; cashiers CSH-001…004 with PINs 1111/2222/3333/4444 [Confirmed sample]; all hashed |
-| **bootstrap** | CLI `create-owner --name … --mobile …` reads the owner PIN and the owner approval PIN from stdin (no echo, asked twice), refuses if an active owner exists, writes both hashes and an audit row; `reset-owner-pin --mobile …` sets a new PIN and revokes the owner's sessions |
+| **bootstrap** | CLI `create-owner --name … --mobile …` reads the owner PIN and the owner approval PIN from stdin (no echo, asked twice), refuses if an active owner exists, writes both hashes and an audit row; `reset-owner-pin --mobile …` sets a new PIN and revokes the owner's sessions. As built [Decision]: name and mobile follow #84's rules and copy, checked before any PIN is asked; the approval PIN must differ from every active cashier PIN (E.6, under lock 7101); create-owner also sets `owner_approver_name` (E.6); `reset-owner-pin` without `--mobile` resets the one active owner (02 §6.1, 12 §9) and, like #85, clears `failed_attempts` and `locked_until`; audit `admin_user.create` / `admin_user.reset_pin` with `actor_type 'system'`; no outbox event (as #84). Piped input gives one PIN per line. |
 | **import** | OD-28 — not specified until the format is known |
+
+**As built** [Decision]: the categories' names, order, groups, flags and budgets are the design's. **Temporary, until `ui-refrence/vp-store-v2.js` (S5–6, S143–154) is at hand:** the 7 icons (names from the design's icon list; the FE falls back to `packet`) and the 10 colours (from the design's palette). They are in `seeds/required/categories.ts`. No app can edit a category, so the seed renews an existing row's icon or colour; budgets and everything else are left alone. `test/integration/fresh-install.test.ts` checks that the owner of a new shop can add a product and an expense and pay a salary.
 
 ### D.8 Query performance notes
 
@@ -1769,6 +1837,8 @@ Global order from 14 §6 (**number_series → bills → stock_levels (ascending 
 - Bounded lists (products, employees, terminals, cashiers) are single queries with joins — no N+1: mappers receive pre-joined rows; bill lists fetch payments/edits for the whole page with `= ANY($ids)`.
 - Customers lifetime spend uses the `LATERAL` sum per page (≤ 200 rows).
 - `statement_timeout = 10s` (14 §2.2); any statement > 500 ms appears in the PostgreSQL slow log (14 §9) and is a bug to fix.
+
+**As built** [Decision, review PR #1 F-12]: the expense-book lists filter the `finance.expense_book` view, whose date is a CASE over a UNION, so their date filters do not use the indexes. At 14 §9 volumes that is fine: a year of data (11 000 expenses) answers "all months" in 13 ms and a search in 34 ms (measured 2026-12-03). Push the predicates into each UNION branch if it ever shows in the slow log.
 
 ---
 
@@ -1821,11 +1891,15 @@ Same-origin `SameSite=Strict` cookie **plus** on every `POST/PUT/PATCH/DELETE`: 
 
 ### E.5 RBAC middleware and field-level omission
 
-- Every route declares `config.permission` (a key of 02 §7.1, `authenticated` or `public`). The `rbac` preHandler throws `401` without an actor and `403 FORBIDDEN` when `!actor.permissions.has(permission)`. A route without `config.permission` fails app start (`onRoute` hook asserts) — no route can be accidentally public.
-- `req.actor = { userId, name, role, permissions: ReadonlySet<Permission>, sessionId }`, built from `ROLE_PERMISSIONS[role]` (C.0.2) at session lookup; role changes take effect on the next request.
+- Every route declares `config.permission` (a key of 02 §7.1, `authenticated` or `public`). The `rbac` hook runs at `preValidation` (after the session lookup, before Zod validation — 02 §8) and throws `401` without an actor and `403 FORBIDDEN` when `!actor.permissions.has(permission)`. A route without `config.permission` fails app start (`onRoute` hook asserts) — no route can be accidentally public.
+- `req.actor = { userId, name, role, permissions: ReadonlySet<Permission>, sessionId, requestId }`, built from `ROLE_PERMISSIONS[role]` (C.0.2) at session lookup; role changes take effect on the next request.
 - Services re-check permission where it depends on input (#46 by `kind`, #17 by field) with `assertCan(actor, key)`.
 - **Field omission**: only in `*.mapper.ts`, keyed on `can(actor, 'finance:view_cost_profit')`; response schemas strip unknown keys as a second guard. Omitted for the Manager: product `costPaise`, `marginPct`, `earnPerUnitPaise`; preview `oldCostPaise`/`newCostPaise`; stock and dashboard `stockValueAtCostPaise`; dashboard `estGrossProfit`, `salaryStillToPayPaise`, the `salary_still_to_pay` attention row; every employee amount (salary, payroll totals, paid/left/due/gross/recovery, salary paid this year, advance balance/EMI on the Employees endpoints, payment amounts, salary account); advance-options `monthlySalaryPaise`; the amount inside `ADVANCE_EXCEEDS_SALARY` messages.
 - The "Viewing as" preview never reaches the server (02 §7.1).
+
+**As built** [Decision, review PR #1 F-15]: wastage cost is ‡ too (#20 `wastageToday.costPaise`, #22 `costPaise`, #23 `costPaise` and `summary.totalCostPaise`).
+
+**As built** [Decision]: a payment `note` is a sentence with amounts in it ("Part payment · ₹4,000 balance", "Advance balance ₹802", "ADV-002 · recover ₹1,000 × 2 months"). On the Employees endpoints (#43, #46) the Manager gets the words, with every amount shown as "₹ ••••" (AB-OQ-29). The bell's `staff` lines (#90) are treated the same (AB-OQ-30); the stored text and the owner's view keep the amounts. The sweep test (F.3 I4) compares the owner's and the Manager's answers key by key on every endpoint, so a new leak fails it.
 
 ### E.6 PINs
 
@@ -1845,7 +1919,7 @@ Zod at the edge for every parameter (B.5), `bodyLimit` 64 KB, multipart only on 
 
 ### E.8 Rate limiting
 
-`@fastify/rate-limit`, in-memory store (single instance), key = user id when authenticated else client IP (`trustProxy`).
+`@fastify/rate-limit`, in-memory store (single instance), key = user id when authenticated else client IP (`trustProxy`). Registered in the API scope as a route-level `onRequest` hook (B.2): after the session lookup, before RBAC, validation and the handler, so refused requests count too. `/healthz` and `/readyz` are not limited.
 
 | Scope | Limit |
 |---|---|
@@ -1898,6 +1972,8 @@ Exceeded → `429 RATE_LIMITED` with `Retry-After`.
 
 Local: `pnpm db:up && pnpm db:migrate && pnpm --filter @vp/admin-api test`. CI: PostgreSQL 17 service container (07 §11 `api` job). Time is injected (`fixedClock`) — tests never depend on wall clock; IST boundary tests use instants `…T18:29:59Z` / `…T18:30:00Z`.
 
+**As built** [Decision]: `test/integration/` holds the checks over every endpoint (who may call it: `rbac-matrix`; what the Manager never gets: `field-omission`), `readiness`, and `races`. Race tests commit on several connections, so they run in a scratch database of their own (`test/helpers/scratch-db.ts`): created on the local or CI server, migrated, seeded and dropped. Nothing is truncated, so a developer's data stays. Creating it needs the server's superuser (`ADMIN_API_TEST_SUPERUSER_URL`, default the local Docker one; only localhost is accepted).
+
 ### F.3 Critical test cases (must exist before a module is "done")
 
 | # | Case | Expected |
@@ -1945,9 +2021,13 @@ Local: `pnpm db:up && pnpm db:migrate && pnpm --filter @vp/admin-api test`. CI: 
 - Coverage via `vitest --coverage` (v8) per module glob; CI fails below threshold.
 - Contract tests per 13 §11 run in the `api` job; fixture validity runs in `packages/admin-contracts`.
 
+**As built** [Decision]: the thresholds are in `apps/admin-api/vitest.config.ts`, one per module. They are checked on every test run in CI (`CI` is set) and locally with `pnpm --filter @vp/admin-api test:coverage`.
+
 ### F.5 Performance considerations
 
 Targets on the 14 §9 volume (single SM-L2 VPS): p95 ≤ 150 ms for reads, ≤ 300 ms for `/dashboard/summary` and reports (≤ 92 days), ≤ 300 ms for commands, ≤ 1.5 s for PIN-creating commands (Argon2). Pool max 10; long work (CSV of `all`) streams rows with a cursor (`pg` query stream through Kysely `.stream()`), never buffering more than 1 000 rows. SSE clients cost one in-memory entry each; replay reads ≤ 500 rows per page.
+
+**As built** [Decision]: the CSV export reads the book page by page (1 000 rows, by date and code) while it is sent, which needs no cursor package (`pg-cursor` would be a new dependency).
 
 ### F.6 Observability
 
@@ -1960,6 +2040,8 @@ Targets on the 14 §9 volume (single SM-L2 VPS): p95 ≤ 150 ms for reads, ≤ 3
 
 GlitchTip (`vp-admin-api`, `@sentry/node` via `initGlitchTip`): only 5xx/unexpected; tags `app=admin-api`, `release`, `route` (pattern), `request_id`, `actor_id`, `actor_role`; no user names, mobiles, PINs, cookies, bodies; performance tracing off (02 §13).
 
+**As built** [Decision]: an idle database connection that breaks (a database restart) is logged at `error` and replaced; without that handling the process would stop. The actor tags come from `registerErrorHandling({ actorOf })`, the replay warning from `SseHub`'s `onReplay` (both in `@vp/server-core`, a draft for the tech lead).
+
 ---
 
 ## G. Infrastructure integration
@@ -1971,9 +2053,12 @@ GlitchTip (`vp-admin-api`, `@sentry/node` via `initGlitchTip`): only 5xx/unexpec
 | Volume | host `/var/lib/veggiepoint/files` mounted at the same path, `FILES_DIR` points to it; writable by `node` |
 | Health | Docker `HEALTHCHECK` `wget -qO- http://127.0.0.1:4001/healthz`; deploy waits for `/readyz` |
 | Migrations | run by the one-off migrator container **before** the new admin-api starts (14 §7); the app never runs migrations itself and refuses to start if the latest migration in the bundle is not applied (`kysely_migration` check in `/readyz` and at boot) |
+| Migrations, as built [Decision] | The app roles may not read `public` (provisioning), so the check reads the view `platform.applied_migrations` (14 §4.1) and looks for `LATEST_MIGRATION` of `@vp/database`. Not applied: the app exits and names the command to run. Database not reachable at boot: a warning, and `/readyz` stays 503 until it answers |
 | GlitchTip | `GLITCHTIP_DSN`, `RELEASE` = image tag |
+| Client address, as built [Decision, review PR #1 F-08] | admin-api trusts one proxy hop only (`trustProxy` accepts the hop next to it), so the client's address is the one nginx adds. nginx must pass it: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (or `$remote_addr`). An address the client sends itself is never used for rate limits or session records. Sign-in is limited per IP even with a session cookie (E.8, F-09) |
 | nginx | `admin.<domain>`: `location /api/admin/ { proxy_pass http://admin-api:4001; }`; `client_max_body_size 6m` (photo upload); for `/api/admin/v1/events/stream`: `proxy_buffering off; proxy_read_timeout 1h;` (02 §12) |
 | Shutdown | `SIGTERM` → stop accepting, close SSE streams, stop jobs and LISTEN, finish in-flight requests (10 s), close the pool |
+| Shutdown, as built [Decision] | `src/shutdown.ts`: requests and jobs stop together, then the pool closes; after 10 s the process exits with code 1 |
 | Backups | not owned by the app (02 §12); note [Z-17](#appendix-z--proposed-changes-to-foundation-documents): `FILES_DIR` must be in the backup scope |
 
 ---
@@ -2190,7 +2275,7 @@ OD-09, OD-13 and OD-22 do not affect this app (POS rules, Android scale, release
 | AB-OQ-9 | "Top products today" ranking | By amount, counter bills of the business date, top 5 | #6 |
 | AB-OQ-10 | "Bills due this week" window | Due on or before the coming Sunday (IST), overdue included | #5 |
 | AB-OQ-11 | Should "Day not closed yet" disappear after the day is closed? | Yes | #5 |
-| AB-OQ-12 | May the Manager see wastage at cost? | Yes (as designed; not in 02's omitted list) | #20, #23, #41 |
+| AB-OQ-12 | May the Manager see wastage at cost? | **No** (decided 2026-12-04, review PR #1 F-15: cost ÷ quantity gives the hidden unit cost; rule C3 of roles-permissions.md). The #10 preview stays: the Manager types today's cost. Owner to confirm | #20, #22, #23, #41 |
 | AB-OQ-13 | Manager sees payroll amounts in the expense book and advance amounts on Expenses while Employees masks them | Yes on Expenses endpoints (as designed) | #51, #52, #55, #56 |
 | AB-OQ-14 | The advance-cap message reveals the salary to the Manager | Message without the amount for the Manager; salary omitted from options | #46, #50, #53 |
 | AB-OQ-15 | GSTIN entry: the DB requires it for Regular GST but the design has no field | `PATCH /settings` requires a GSTIN to switch to Regular; FE adds an owner-only field | #88 |
@@ -2207,6 +2292,8 @@ OD-09, OD-13 and OD-22 do not affect this app (POS rules, Android scale, release
 | AB-OQ-26 | Product create/archive permission (no key in 02) | Owner (`products:edit_pricing`) | #16, #18 |
 | AB-OQ-27 | Duplicate expense: block or warn? (design blocks; 14 says warn) | Block unless `confirmDuplicate`, which the v1 FE never sends | #60–#62 |
 | AB-OQ-28 | "Wastage today" scope (prototype summed all entries) | Today's business date | #4, #20, #23 |
+| AB-OQ-29 | Payment notes carry salary and advance amounts; the design shows them to the Manager too | Words kept, amounts as "₹ ••••" for the Manager | #43, #46 |
+| AB-OQ-30 | The bell line "Salary ₹X paid · {name}" reaches the Manager | Words kept, amounts as "₹ ••••" for the Manager on every `staff` line (decided 2026-12-02; the design shows them). The expense book still shows them (AB-OQ-13) | #90 |
 
 ### Not specifiable for lack of product information
 

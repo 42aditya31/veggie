@@ -5,7 +5,8 @@
   "description": "Admin API contract (Zod schemas + endpoint descriptors + fixtures). Consumed by admin-web and admin-api only (13 §2).",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./fixtures": "./src/fixtures/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -14,6 +15,7 @@
   },
   "dependencies": {
     "@vp/api-core": "workspace:*",
+    "@vp/domain": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

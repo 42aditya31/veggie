@@ -1,0 +1,30 @@
+### Employees (04 §C.10). Sign in first with auth.http; mutations need X-VP-Client (04 §E.4).
+# Salary figures are left out for a Manager.
+
+### The register with pay status and KPIs (04 #42); q and payStatus are optional
+GET http://localhost:4001/api/admin/v1/employees?q=pooja&payStatus=partial
+
+### The drawer: details, stats, salary card, payment history (04 #43). Note the ETag.
+GET http://localhost:4001/api/admin/v1/employees/EMP-003
+
+### Add employee, with a POS login for a Cashier (04 #44). The PIN is in the response, once.
+POST http://localhost:4001/api/admin/v1/employees
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{
+  "name": "Imran Shaikh",
+  "mobile": "+91 98200 44555",
+  "joinedOn": "2026-12-01",
+  "monthlySalaryPaise": 1200000,
+  "designation": "cashier",
+  "createPosLogin": true
+}
+
+### Save changes (04 #45). If-Match = the version (ETag) from the drawer.
+PATCH http://localhost:4001/api/admin/v1/employees/EMP-003
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+If-Match: "1796025600000"
+
+{ "monthlySalaryPaise": 1400000, "salaryAccountMasked": "HDFC •••• 2207" }

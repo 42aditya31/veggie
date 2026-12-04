@@ -1,0 +1,20 @@
+### Staff & roles (04 §C.14), owner only. Sign in as the owner first with auth.http.
+# Mutations need X-VP-Client (04 §E.4).
+
+### The enforced permission matrix (04 #83)
+GET http://localhost:4001/api/admin/v1/permissions/matrix
+
+### Add a Manager login (04 #84). The 6-digit PIN is in the response, once.
+POST http://localhost:4001/api/admin/v1/admin-users
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{ "name": "Sunita Rao", "mobile": "+91 98200 22331" }
+
+### Reset a Manager's PIN (04 #85): ends their sessions; the new PIN is shown once.
+POST http://localhost:4001/api/admin/v1/admin-users/2/pin-reset
+X-VP-Client: admin-web@dev
+
+### Deactivate a Manager's login (04 #86)
+POST http://localhost:4001/api/admin/v1/admin-users/2/deactivate
+X-VP-Client: admin-web@dev

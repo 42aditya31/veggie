@@ -2,7 +2,15 @@ import * as Sentry from '@sentry/node';
 
 /** "+91 98444 55667", "9844455667", "+919844455667" etc. are masked (02 §13). */
 const MOBILE = /(\+?91[ -]?)?[6-9]\d{4}[ -]?\d{5}/g;
-const SECRET_KEYS = new Set(['pin', 'approvalPin', 'pairingCode', 'password', 'token']);
+const SECRET_KEYS = new Set([
+  'pin',
+  'approvalPin',
+  'currentPin',
+  'newPin',
+  'pairingCode',
+  'password',
+  'token',
+]);
 
 const scrubText = (text: string): string => text.replace(MOBILE, '+91 XXXXX XXXXX');
 
@@ -62,14 +70,33 @@ export function initGlitchTip({
     // No user info, cookies, bodies or query strings leave the process (02 §13).
     dataCollection: { userInfo: false, cookies: false, httpBodies: [], urlQueryParams: false },
     tracesSampleRate: 0,
+    initialScope: { tags: { app: serverName.replace(/^vp-/, '') } }, // e.g. "admin-api" (04 §F.6)
     beforeSend: scrubEvent,
   });
   return true;
 }
 
-/** Reports an unexpected (5xx) error. It is a no-op when GlitchTip is not initialised. */
-export function captureError(err: unknown, context: { requestId: string; route?: string }): void {
-  Sentry.captureException(err, {
-    tags: { requestId: context.requestId, ...(context.route ? { route: context.route } : {}) },
-  });
+/** Who made a request: id and role only, never a name or a mobile number (02 §8.2). */
+export interface ErrorActor {
+  id: number;
+  role: string;
+}
+
+/**
+ * Reports an unexpected error: a 5xx with its request and who was signed in, or a background job
+ * by name. It is a no-op when GlitchTip is not initialised.
+ */
+export function captureError(
+  err: unknown,
+  context: { requestId: string; route?: string; actor?: ErrorActor | null } | { job: string },
+): void {
+  const tags =
+    'job' in context
+      ? { job: context.job }
+      : {
+          request_id: context.requestId,
+          ...(context.route ? { route: context.route } : {}),
+          ...(context.actor ? { actor_id: context.actor.id, actor_role: context.actor.role } : {}),
+        };
+  Sentry.captureException(err, { tags });
 }

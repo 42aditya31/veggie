@@ -1,4 +1,4 @@
 {
   "extends": "@vp/tsconfig/node.json",
-  "include": ["src", "migrations", "test", "vitest.config.ts"]
+  "include": ["src", "migrations", "seeds", "test", "vitest.config.ts"]
 }

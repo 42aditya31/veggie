@@ -24,7 +24,7 @@
     "check:bundle": "pnpm --filter @vp/pos-web check:bundle && pnpm --filter @vp/admin-web check:bundle",
     "typecheck": "pnpm -r --no-bail typecheck",
     "lint": "pnpm -r --no-bail lint && eslint scripts eslint.config.js commitlint.config.js .dependency-cruiser.cjs && pnpm lint:deps",
-    "lint:deps": "depcruise apps packages --config .dependency-cruiser.cjs",
+    "lint:deps": "depcruise apps/admin-web apps/pos-web apps/pos-api packages --config .dependency-cruiser.cjs && depcruise apps/admin-api --config .dependency-cruiser.cjs --ts-config apps/admin-api/tsconfig.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "pnpm -r --no-bail test",
