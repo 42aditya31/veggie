@@ -6,7 +6,8 @@ import styles from './ConfirmDialog.module.css';
 
 interface ConfirmDialogProps {
   title: string;
-  body: string;
+  /** Omitted when there is nothing to add to the title. */
+  body?: string;
   confirmLabel: string;
   tone: 'danger' | 'primary';
   busy?: boolean;
@@ -29,7 +30,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps): ReactElement {
   return (
     <Modal title={title} width={420} onClose={onCancel}>
-      <p className={styles.body}>{body}</p>
+      {body === undefined ? null : <p className={styles.body}>{body}</p>}
       <div className={styles.actions}>
         <Button variant="secondary" size={44} onClick={onCancel}>
           Cancel

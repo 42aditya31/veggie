@@ -2,6 +2,7 @@ import type { RequestHandler } from 'msw';
 
 import { activityHandlers } from './activity';
 import { authHandlers } from './auth';
+import { employeesHandlers } from './employees';
 import { eventsHandlers } from './events';
 import { pricesHandlers } from './prices';
 import { productsHandlers } from './products';
@@ -18,4 +19,5 @@ export const handlers: RequestHandler[] = [
   ...pricesHandlers,
   ...productsHandlers,
   ...stockHandlers,
+  ...employeesHandlers,
 ];

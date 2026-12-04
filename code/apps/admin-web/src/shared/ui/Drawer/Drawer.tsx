@@ -8,7 +8,11 @@ import styles from './Drawer.module.css';
 interface DrawerProps {
   title: ReactNode;
   sub?: ReactNode;
-  icon: IconName;
+  /** The header tile's icon; `leading` replaces the tile (e.g. an Avatar). */
+  icon?: IconName;
+  leading?: ReactNode;
+  /** Header buttons before the close X (e.g. "Edit"). */
+  actions?: ReactNode;
   /** 560 customer · 640 employee · 720 product · 860 margins (03 B.14). */
   width: 560 | 640 | 720 | 860;
   onClose: () => void;
@@ -26,7 +30,9 @@ interface DrawerProps {
 export function Drawer({
   title,
   sub,
-  icon,
+  icon = 'leaf',
+  leading,
+  actions,
   width,
   onClose,
   header,
@@ -69,15 +75,18 @@ export function Drawer({
       >
         <div className={styles.head}>
           <div className={styles.titleRow}>
-            <span className={styles.icon} aria-hidden="true">
-              <Icon name={icon} />
-            </span>
+            {leading ?? (
+              <span className={styles.icon} aria-hidden="true">
+                <Icon name={icon} />
+              </span>
+            )}
             <span className={styles.titles}>
               <h2 id={titleId} className={styles.title}>
                 {title}
               </h2>
               {sub === undefined ? null : <span className={styles.sub}>{sub}</span>}
             </span>
+            {actions}
             <button type="button" className={styles.close} aria-label="Close" onClick={onClose}>
               <Icon name="x" />
             </button>
