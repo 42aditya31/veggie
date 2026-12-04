@@ -17,6 +17,9 @@
   "dependencies": {
     "@sentry/react": "catalog:",
     "@tanstack/react-query": "catalog:",
+    "@vp/admin-contracts": "workspace:*",
+    "@vp/api-core": "workspace:*",
+    "@vp/domain": "workspace:*",
     "@vp/ui-tokens": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:",
