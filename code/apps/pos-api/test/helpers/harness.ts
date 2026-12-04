@@ -195,7 +195,9 @@ export interface Caller {
 }
 
 /** The app on the scratch database as vp_pos_app, with a test clock and fake PINs. */
-export async function openHarness(options: { realPins?: PinVerifier } = {}) {
+export async function openHarness(
+  options: { realPins?: PinVerifier; logger?: ReturnType<typeof createLogger> } = {},
+) {
   const db = createDb({ connectionString: posAppUrl(), applicationName: 'vp-pos-api-test' });
   const admin = createDb({
     connectionString: superuserUrl(),
@@ -205,7 +207,7 @@ export async function openHarness(options: { realPins?: PinVerifier } = {}) {
   const container = createContainer(testEnv(), {
     db,
     clock,
-    logger: createLogger({ name: 'pos-api', level: 'silent' }),
+    logger: options.logger ?? createLogger({ name: 'pos-api', level: 'silent' }),
     pinVerifier: options.realPins ?? fakePinVerifier,
     listen: false,
   });
