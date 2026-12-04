@@ -1,4 +1,4 @@
-import { type ReactElement } from 'react';
+import { type ReactElement, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { z } from 'zod';
 
@@ -6,12 +6,17 @@ import { useMeQuery } from '@/features/auth';
 import { EmployeeDrawer, PayAdvanceModal } from '@/features/employees';
 import { isApiError } from '@/shared/api';
 import { useBusinessDate } from '@/shared/lib/use-business-date';
+import { useDebouncedValue } from '@/shared/lib/use-debounced-value';
 import { Button, ErrorState, Notice, SegmentedControl } from '@/shared/ui';
 
+import type { ExpensesFilter } from '../api/keys';
 import { useExpenseCategoriesQuery, useExpensesOverviewQuery } from '../api/queries';
 import { AdvancesTab } from '../components/AdvancesTab';
+import { ExpenseFormModal } from '../components/ExpenseFormModal';
 import styles from '../components/Expenses.module.css';
+import { ListTab } from '../components/ListTab';
 import { OverviewTab } from '../components/OverviewTab';
+import type { FormMode } from '../model/form';
 
 const Tab = z.enum(['overview', 'list', 'advances']).catch('overview');
 type Tab = z.infer<typeof Tab>;
@@ -31,6 +36,38 @@ function ExpensesView({ permissions }: { permissions: readonly string[] }): Reac
   const overview = useExpensesOverviewQuery(currentMonth, tab === 'overview');
   const categories = useExpenseCategoriesQuery();
   const employeeCode = params.get('employee');
+  const expenseParam = params.get('expense');
+  const payParam = params.get('pay');
+
+  // All expenses filters (03 C.14): month (default this month), category, status, server search.
+  const monthParam = params.get('month');
+  const listMonth =
+    monthParam === 'all' || (monthParam !== null && /^\d{4}-\d{2}$/.test(monthParam))
+      ? monthParam
+      : currentMonth;
+  const categoryParam = Number(params.get('category'));
+  const statusParam = params.get('status');
+  const urlQ = params.get('q') ?? '';
+  const [searchText, setSearchText] = useState(urlQ);
+  const q = useDebouncedValue(searchText.trim().slice(0, 80), 300);
+  useEffect(() => {
+    if (q === urlQ) return;
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (q === '') next.delete('q');
+        else next.set('q', q);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [q, urlQ, setParams]);
+  const listFilter: ExpensesFilter = {
+    month: listMonth,
+    ...(Number.isInteger(categoryParam) && categoryParam > 0 ? { categoryId: categoryParam } : {}),
+    ...(statusParam === 'paid' || statusParam === 'unpaid' ? { status: statusParam } : {}),
+    ...(urlQ === '' ? {} : { q: urlQ }),
+  };
   const advance = params.get('advance');
   const can = (key: string) => permissions.includes(key);
 
@@ -51,6 +88,16 @@ function ExpensesView({ permissions }: { permissions: readonly string[] }): Reac
     update({ tab: value === 'overview' ? null : value }, true);
   };
 
+  // One form at a time: "Mark paid" (`pay`) wins over an open expense (03 C.14).
+  let formMode: FormMode | null = null;
+  if (can('expenses:write') || can('expenses:view')) {
+    if (payParam !== null && can('expenses:write')) formMode = { kind: 'pay', code: payParam };
+    else if (expenseParam === 'new' && can('expenses:write')) formMode = { kind: 'new' };
+    else if (expenseParam !== null && expenseParam !== 'new') {
+      formMode = { kind: 'edit', code: expenseParam };
+    }
+  }
+
   let body: ReactElement;
   if (tab === 'advances') {
     body = (
@@ -63,8 +110,30 @@ function ExpensesView({ permissions }: { permissions: readonly string[] }): Reac
       />
     );
   } else if (tab === 'list') {
-    // The All expenses tab arrives with the expense form (milestone 7b).
-    body = <p className={styles.empty}>All expenses</p>;
+    body = (
+      <ListTab
+        filter={listFilter}
+        categories={categories.data ?? []}
+        today={today}
+        canExport={can('expenses:export')}
+        searchText={searchText}
+        onSearch={setSearchText}
+        onFilter={(patch) => {
+          update(patch, true);
+        }}
+        rowHref={(row) => {
+          const next = new URLSearchParams(params);
+          next.delete('pay');
+          next.delete('expense');
+          if (row.source === 'payroll' && row.employeeCode !== null) {
+            next.set('employee', row.employeeCode);
+          } else {
+            next.set('expense', row.code);
+          }
+          return `?${next.toString()}`;
+        }}
+      />
+    );
   } else if (overview.isError && !overview.data) {
     body = (
       <ErrorState
@@ -149,6 +218,18 @@ function ExpensesView({ permissions }: { permissions: readonly string[] }): Reac
       <div id="expenses-panel" role="tabpanel">
         {body}
       </div>
+      {formMode === null ? null : (
+        <ExpenseFormModal
+          key={formMode.kind === 'new' ? 'new' : `${formMode.kind}-${formMode.code}`}
+          mode={formMode}
+          categories={categories.data ?? []}
+          today={today}
+          canDelete={can('expenses:delete')}
+          onClose={() => {
+            update({ expense: null, pay: null }, true);
+          }}
+        />
+      )}
       {employeeCode === null ? null : (
         <EmployeeDrawer
           key={`drawer-${employeeCode}`}

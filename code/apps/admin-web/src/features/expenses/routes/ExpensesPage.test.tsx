@@ -80,6 +80,11 @@ describe('Expenses — Overview (03 C.14)', () => {
     const bills = await screen.findByRole('region', { name: /^Bills to pay/ });
     fireEvent.click(within(bills).getByRole('button', { name: 'Mark paid' }));
     expect(router.state.location.search).toContain('pay=EXP-0039');
+    expect(await screen.findByRole('dialog', { name: 'Pay bill · EXP-0039' })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
     fireEvent.click(within(card('Recent expenses')).getByRole('button', { name: /Pooja Patil/ }));
     expect(await screen.findByRole('dialog', { name: 'Pooja Patil' })).toBeInTheDocument();
     fireEvent.keyDown(document.body, { key: 'Escape' });

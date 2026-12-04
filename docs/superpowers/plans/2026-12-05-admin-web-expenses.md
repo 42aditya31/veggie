@@ -60,3 +60,26 @@ Deferred minors:
 - Final: minor (deferred): table loading bodies are one bar; non-row children inside `role="table"`; scrollable table card not focusable.
 - Final: minor (deferred): camera icon only has a title; "Recent expenses" has no empty text (needs [Decision] copy); chart summary "highest … ₹0" when all zero; Edit budgets disabled without a reason when #66 fails.
 - Final: minor (deferred): `['advances']` keys duplicated with `employees` `advanceKeys`.
+
+## 7b final review (fresh Opus reviewer) — outcome
+
+No Critical. Fixed test-first (RED watched, then GREEN; expenses suite 41/41):
+
+- Final: fixed I1 a late save/delete closed a form opened since (stale URL params) — `a save that finishes late never closes a form opened since` RED→GREEN (closing only while the form is mounted).
+- Final: fixed I2 a 412 in pay mode reset to the bill date — `after a 412 in pay mode it still pays today` RED→GREEN.
+- Final: fixed I3 pay mode switched to "Bill to pay later" still marked paid — `pay mode switched back … edits the bill instead` RED→GREEN (mode from stored status + segment; bill date restored).
+- Final: fixed I4 "Add expense" skeleton forever when #54 fails — `says the categories could not load …` RED→GREEN.
+- Final: fixed M1 (re-graded Important: the photo could be silently dropped) — `keeps Save disabled while a photo is still being resized` RED→GREEN.
+- Final: Ruling: one full-suite run failed `session journey › returns to the deep link …` (returnTo missing) and passed on every rerun (3 isolated + 2 full). A second session-end on /login is not the cause (new test `keeps the return path when a second session-end signal arrives on /login` passes on the old code). Likely a stale location in SessionWatcher's subscription right after a navigation under load — recorded, not changed without a reproducing test.
+
+Deferred minors:
+
+- Final: minor (deferred): M2 a payroll entry opened via `?expense=SAL-…` is editable (server refuses).
+- Final: minor (deferred): M3 a deleted expense shows a retryable error instead of "Not found."; M4 a 412 without readable details loops.
+- Final: minor (deferred): M5 if-match fieldErrors → toast; IDEMPOTENCY_KEY_REUSED → new key; field-level aria-invalid.
+- Final: minor (deferred): M6 Save and Delete can run together; M7 focus lost after a 412 remount; M8 category chips lack colour dots.
+- Final: minor (deferred): M9 a rejected 201 upload shows the network copy.
+- Final: minor (deferred): M10 no "Couldn't refresh" notice on the list; M11 month check too loose.
+- Final: minor (deferred): M12 CSV revoke timing, missing total → "0 expenses exported".
+- Final: minor (deferred): M13 thumbnails load full photos (no lazy), same accessible name, "—" cell not clickable.
+- Final: minor (deferred): M14 mock-mode gaps (export.csv routed to detail; no PATCH/DELETE handlers); M15 test gaps.

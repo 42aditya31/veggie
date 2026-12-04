@@ -3,7 +3,7 @@ import { authFixtures } from '@vp/admin-contracts/fixtures';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { ApiError } from '@/shared/api';
+import { ApiError, sessionEvents } from '@/shared/api';
 
 import { server } from './msw-server';
 import { renderApp, setReducedMotion } from './render';
@@ -125,5 +125,26 @@ describe('session journey', () => {
     await waitFor(() => {
       expect(meCalls).toBe(2);
     });
+  });
+
+  it('keeps the return path when a second session-end signal arrives on /login', async () => {
+    server.use(http.get(ME, () => HttpResponse.json(authFixtures.ownerMe)));
+    const { router, client } = renderApp('/products?filter=out_of_stock');
+    await screen.findByRole('heading', { level: 1, name: 'Products' });
+    act(() => {
+      sessionEvents.emit('unauthenticated');
+    });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/login');
+    });
+    // A late refetch fills `me` again and its 401 signals once more while already on /login.
+    client.setQueryData(['auth', 'me'], authFixtures.ownerMe);
+    act(() => {
+      sessionEvents.emit('unauthenticated');
+    });
+    await act(() => Promise.resolve());
+    expect(router.state.location.search).toBe(
+      '?returnTo=%2Fproducts%3Ffilter%3Dout_of_stock&notice=session-ended',
+    );
   });
 });

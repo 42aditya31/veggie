@@ -5,7 +5,7 @@ export {
   INTERNAL_ERROR_MESSAGE,
   type ClientErrorCode,
 } from './api-error';
-export { apiRequest, type BodyOf, type RequestOptions, type ResponseOf } from './client';
+export { apiRequest, buildUrl, type BodyOf, type RequestOptions, type ResponseOf } from './client';
 export { isRetryable, retryDelay } from './retry';
 export { type SseStatus } from './sse-client';
 export { SseProvider, useSseStatus } from './SseProvider';
