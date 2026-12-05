@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatInr, formatRupeesPlain } from '../src';
+import { formatInr, formatRupeesPlain, formatSignedInr } from '../src';
 
 describe('formatInr (07 §4 money)', () => {
   it('shows whole rupees with Indian digit grouping', () => {
@@ -26,5 +26,21 @@ describe('formatRupeesPlain (04 #57 export amounts)', () => {
 
   it('refuses a fraction of a paisa', () => {
     expect(() => formatRupeesPlain(1.5)).toThrow(RangeError);
+  });
+});
+
+describe('formatSignedInr (pos/pages/billing.md "Round off", POS v3 L645)', () => {
+  it('puts + before zero and positive amounts', () => {
+    expect(formatSignedInr(40, { decimals: 2 })).toBe('+₹0.40');
+    expect(formatSignedInr(0, { decimals: 2 })).toBe('+₹0.00');
+  });
+
+  it('puts a minus sign (U+2212) before negative amounts, no space', () => {
+    expect(formatSignedInr(-25, { decimals: 2 })).toBe('−₹0.25');
+    expect(formatSignedInr(-6_000)).toBe('−₹60');
+  });
+
+  it('groups like formatInr', () => {
+    expect(formatSignedInr(-10_000_000)).toBe('−₹1,00,000');
   });
 });

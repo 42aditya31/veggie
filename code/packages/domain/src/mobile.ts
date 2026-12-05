@@ -12,3 +12,9 @@
 export function normaliseMobile(input: string): string {
   return input.replace(/\D/g, '').slice(-10);
 }
+
+/** A mobile as the screens show it (05 §B.13.3): "+91 98333 44556". */
+export function formatMobile(input: string): string {
+  const digits = normaliseMobile(input);
+  return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+}
