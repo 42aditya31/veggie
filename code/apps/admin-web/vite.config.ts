@@ -21,6 +21,12 @@ export default defineConfig(({ mode }) => {
       sourcemap: 'hidden', // uploaded to GlitchTip by CI, never served (02 §13)
       manifest: true, // read by scripts/check-bundle.mjs
       rolldownOptions: {
+        // The contract and api-core sources only declare schemas: modules whose exports nothing
+        // uses are dropped, so the shell does not carry every page's contracts (11 §4 budget).
+        treeshake: {
+          moduleSideEffects: (id: string) =>
+            !/[\\/]packages[\\/](admin-contracts|api-core)[\\/]src[\\/]/.test(id),
+        },
         output: {
           // Vendor split for long-term caching (03 §B.2). forms/virtual groups join with their routes.
           codeSplitting: {
