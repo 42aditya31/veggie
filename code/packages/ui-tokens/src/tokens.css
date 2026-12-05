@@ -4,10 +4,11 @@
  * ui-refrence/Veggie Point Design System.dc.html (line 14). v1 is light only (03 AF-OQ-2).
  * Every value must also appear in tokens.ts; a unit test checks the two stay in sync.
  *
- * Still to add (owned jointly by the Admin FE and POS FE leads, 07 §4): --z-*, --dur-*, --ease-*,
- * --r-*, --space-*, the remaining shadows, Admin control heights, the [data-density="pos"]
- * overrides and self-hosted fonts.css. Until fonts.css exists, the font stacks fall back to
- * system fonts.
+ * Scales, shadows and motion follow 03 C.1. Keyframes are copied from ui-refrence/Admin v3.dc.html
+ * (vpShakeA/B from POS v3); their colours use tokens. Fonts load from fonts.css.
+ *
+ * Still to add (owned jointly by the Admin FE and POS FE leads, 07 §4): the [data-density="pos"]
+ * overrides.
  */
 :root {
   --bg: #f7f8f6;
@@ -51,9 +52,60 @@
   --logo-v: #0f3d30;
   --logo-ld: #0f3d30;
   --logo-ll: #3a9468;
+  --logo-reversed-v: #ffffff;
+  --logo-reversed-ld: #8cc9a6;
+  --logo-reversed-ll: #cde8d7;
+  --logo-mono: #000000;
 
   --shadow-float: 0 8px 24px rgba(15, 61, 48, 0.1), 0 2px 6px rgba(15, 61, 48, 0.06);
+  --shadow-dialog: 0 8px 24px rgba(15, 61, 48, 0.12);
+  --shadow-drawer: 0 8px 24px rgba(15, 61, 48, 0.1);
+  --shadow-toast: 0 8px 24px rgba(15, 61, 48, 0.18);
+  --shadow-login: 0 8px 24px rgba(15, 61, 48, 0.08);
   --shadow-cta: 0 6px 16px rgba(15, 61, 48, 0.22);
+
+  --z-sticky: 5;
+  --z-dropdown: 30;
+  --z-drawer-scrim: 40;
+  --z-drawer: 41;
+  --z-modal-scrim: 50;
+  --z-modal: 51;
+  --z-toast: 60;
+  --z-lightbox: 80;
+  --z-login: 90;
+
+  --dur-instant: 80ms;
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-medium: 280ms;
+  --dur-slow: 600ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+
+  --r-pill: 999px;
+  --r-xl: 24px;
+  --r-lg: 20px;
+  --r-md: 14px;
+  --r-sm: 10px;
+  --r-xs: 6px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 48px;
+  --space-10: 64px;
+
+  --control-32: 32px;
+  --control-40: 40px;
+  --control-44: 44px;
+  --control-48: 48px;
+  --control-52: 52px;
 
   --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
   --font-body: 'Inter', system-ui, sans-serif;
@@ -61,4 +113,200 @@
   --font-devanagari: 'Noto Sans Devanagari', 'Inter', system-ui, sans-serif;
 
   --focus-ring: #3a9468;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+  }
+}
+
+@keyframes vpFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes vpPage {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes vpDrawer {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes vpDialog {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes vpToast {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes vpSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes vpFlashA {
+  from {
+    background-color: var(--flash);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@keyframes vpFlashB {
+  from {
+    background-color: var(--flash);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@keyframes vpLeaf {
+  from {
+    background-color: var(--leaf-100);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@keyframes vpGrowY {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes vpSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes vpShakeA {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
+}
+@keyframes vpShakeB {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
+}
+@keyframes vpDraw {
+  from {
+    stroke-dashoffset: 200;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes vpFill {
+  from {
+    fill-opacity: 0;
+  }
+  to {
+    fill-opacity: 1;
+  }
+}
+@keyframes vpSway {
+  0% {
+    transform: rotate(0);
+  }
+  40% {
+    transform: rotate(-5deg);
+  }
+  75% {
+    transform: rotate(2deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+@keyframes vpRise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes vpWipe {
+  from {
+    clip-path: inset(-30% 100% -60% 0);
+  }
+  to {
+    clip-path: inset(-30% -8% -60% 0);
+  }
+}
+@keyframes vpShine {
+  from {
+    transform: translateX(-150%);
+  }
+  to {
+    transform: translateX(420%);
+  }
+}
+@keyframes vpPop {
+  0% {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
