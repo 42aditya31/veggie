@@ -1,0 +1,100 @@
+.anchor {
+  position: relative;
+  flex: none;
+}
+
+.bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--control-40);
+  height: var(--control-40);
+  border: none;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.dot {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-2);
+}
+
+.panel {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  z-index: var(--z-dropdown);
+  width: 340px;
+  max-height: 380px;
+  overflow: auto;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  animation: vpPage 200ms var(--ease-decelerate) both;
+}
+
+.title {
+  margin: 0;
+  padding: 14px var(--space-4);
+  border-bottom: 1px solid var(--hairline);
+  font: 600 14px/1 var(--font-body);
+  color: var(--ink);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--hairline);
+  font: 400 13px/1.4 var(--font-body);
+  color: var(--ink-2);
+}
+
+.rowIcon {
+  display: flex;
+  margin-top: 1px;
+  color: var(--primary);
+  font-size: 16px;
+}
+
+.rowText {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.rowTime {
+  font: 500 12px/1.4 var(--font-body);
+  color: var(--ink-4);
+  white-space: nowrap;
+}
+
+.state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-6) var(--space-4);
+  font: 400 13px/1.4 var(--font-body);
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.state p {
+  margin: 0;
+}

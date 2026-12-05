@@ -8,9 +8,13 @@ import { routes } from '@/app/routes';
 /** Renders the whole app router at `route` with fresh providers (03 §E.6). */
 export function renderApp(route = '/') {
   const router = createMemoryRouter(routes, { initialEntries: [route] });
-  return render(
-    <Providers client={createQueryClient()}>
+  const client = createQueryClient();
+  const view = render(
+    <Providers client={client}>
       <RouterProvider router={router} />
     </Providers>,
   );
+  return { ...view, router, client };
 }
+
+export { setReducedMotion } from './match-media';

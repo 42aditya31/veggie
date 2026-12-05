@@ -1,0 +1,35 @@
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  font: 500 13px/1.4 var(--font-body);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  font-size: 18px;
+}
+
+.text {
+  padding-top: 1px;
+}
+
+.info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.amber {
+  background: var(--amber-50);
+  color: var(--amber-text);
+}
+.danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.neutral {
+  background: var(--surface-2);
+  color: var(--ink-2);
+}

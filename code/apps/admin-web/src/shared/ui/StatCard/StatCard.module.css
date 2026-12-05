@@ -1,0 +1,43 @@
+.card {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.label {
+  font: 600 11px/1.3 var(--font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.value {
+  font: 700 28px/1.1 var(--font-display);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-feature-settings: 'tnum' 1;
+}
+
+.amber {
+  color: var(--amber-text);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.success {
+  color: var(--success);
+}
+
+.sub {
+  overflow: hidden;
+  font: 500 12px/1.35 var(--font-body);
+  color: var(--ink-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

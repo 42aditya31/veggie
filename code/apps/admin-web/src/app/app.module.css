@@ -1,0 +1,33 @@
+/* Page wrapper for shell pages (03 C.2 page padding) and the error card. Tokens only (11 §4). */
+.page {
+  padding: 24px 28px 80px;
+}
+
+.link {
+  color: var(--link);
+  font: 500 14px/1.4 var(--font-body);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: 480px;
+  margin: 24px 28px;
+  padding: 20px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.cardTitle {
+  margin: 0;
+  font: 700 16px/1.3 var(--font-display);
+  color: var(--ink);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}

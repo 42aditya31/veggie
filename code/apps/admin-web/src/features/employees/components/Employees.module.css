@@ -1,0 +1,381 @@
+.page {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  padding: var(--space-6) 28px 80px;
+  animation: vpPage 200ms var(--ease-decelerate) both;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: var(--amber-50);
+  color: var(--amber-text);
+  font: 500 14px/1.4 var(--font-body);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.monthLabel {
+  font: 600 13px/1 var(--font-body);
+  color: var(--ink-3);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.tableCard {
+  overflow-x: auto;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.table {
+  min-width: 1000px;
+  font-feature-settings: 'tnum' 1;
+}
+
+.headRow,
+.row {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) 150px 120px 120px 170px 160px;
+  gap: 12px;
+  align-items: center;
+  padding: 0 18px;
+}
+
+.headRow {
+  padding-top: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  font: 600 11px/1.3 var(--font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.row {
+  position: relative;
+  min-height: 64px;
+  border-top: 1px solid var(--hairline);
+  font: 400 14px/1.3 var(--font-body);
+}
+
+.row:hover {
+  background: var(--bg);
+}
+
+.row:has(.nameLink:focus-visible) {
+  outline: 2px solid var(--leaf-500);
+  outline-offset: -2px;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.names {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.nameLink {
+  font: 600 14px/1.25 var(--font-body);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.nameLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.nameLink:focus-visible {
+  outline: none;
+}
+
+.codeLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.code {
+  font: 500 12px/1 var(--font-mono);
+  color: var(--ink-3);
+}
+
+.pill {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font: 600 11px/20px var(--font-body);
+}
+
+.stack {
+  display: grid;
+  gap: 3px;
+}
+
+.sub {
+  font: 500 12px/1.3 var(--font-body);
+  color: var(--ink-3);
+}
+
+.empty {
+  padding: 40px 20px;
+  color: var(--ink-2);
+  font: 500 14px/1.4 var(--font-body);
+  text-align: center;
+}
+
+.skeletonRow {
+  padding: 22px 18px;
+  border-top: 1px solid var(--hairline);
+}
+
+/* Drawer */
+.drawerBody {
+  display: grid;
+  gap: 16px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.tileLabel {
+  font: 500 12px/1.3 var(--font-body);
+  color: var(--ink-3);
+}
+
+.tileValue {
+  overflow: hidden;
+  font: 700 16px/1.25 var(--font-display);
+  color: var(--ink);
+  text-overflow: ellipsis;
+  font-feature-settings: 'tnum' 1;
+}
+
+.card {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  font-feature-settings: 'tnum' 1;
+}
+
+.editCard {
+  border: 1.5px solid var(--primary);
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cardTitle {
+  margin: 0;
+  font: 700 16px/1.3 var(--font-display);
+  color: var(--ink);
+}
+
+.line {
+  margin: 0;
+  font: 500 13px/1.4 var(--font-body);
+  color: var(--ink-2);
+}
+
+.progress {
+  overflow: hidden;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.progressBar {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--leaf);
+}
+
+.breakdown {
+  display: grid;
+  gap: 6px;
+}
+
+.breakRow {
+  display: flex;
+  justify-content: space-between;
+  font: 500 13px/1.3 var(--font-body);
+  color: var(--ink-2);
+}
+
+.recovery {
+  color: var(--amber-text);
+}
+
+.strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.lock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--amber-text);
+  font: 500 13px/1.4 var(--font-body);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.form {
+  display: grid;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.fieldGroup {
+  display: grid;
+  gap: 6px;
+}
+
+.fieldLabel {
+  font: 500 12px/1.35 var(--font-body);
+  color: var(--ink-3);
+}
+
+.note {
+  margin: 0;
+  font: 500 12px/1.4 var(--font-body);
+  color: var(--ink-3);
+}
+
+.errorLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--danger);
+  font: 500 13px/1.35 var(--font-body);
+  animation: vpFade 150ms ease both;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.twoCols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.history {
+  font: 400 13px/1.3 var(--font-body);
+}
+
+.histHead,
+.histRow {
+  display: grid;
+  grid-template-columns: 70px 82px 78px 80px 48px minmax(120px, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 10px 0;
+}
+
+.histHead {
+  border-bottom: 1px solid var(--hairline);
+  font: 600 11px/1.3 var(--font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.histRow {
+  border-top: 1px solid var(--hairline);
+}
+
+.mono {
+  font: 500 12px/1.3 var(--font-mono);
+  color: var(--ink-2);
+}
+
+.histNote {
+  color: var(--amber-text);
+  font: 500 12px/1.3 var(--font-body);
+}
+
+.right {
+  text-align: right;
+}
+
+.modalBody {
+  display: grid;
+  gap: 12px;
+}
+
+.modalSub {
+  margin: -8px 0 0;
+  font: 500 13px/1.4 var(--font-body);
+  color: var(--ink-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .errorLine {
+    animation: none;
+  }
+}

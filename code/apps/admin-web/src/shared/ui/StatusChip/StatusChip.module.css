@@ -1,0 +1,34 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  font: 600 12px/24px var(--font-body);
+  white-space: nowrap;
+}
+
+.success {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.amber {
+  background: var(--amber-50);
+  color: var(--amber-text);
+}
+
+.danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.neutral {
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
+
+.info {
+  background: var(--surface-2);
+  color: var(--ink-2);
+}

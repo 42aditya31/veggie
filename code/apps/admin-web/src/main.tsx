@@ -1,3 +1,4 @@
+import '@vp/ui-tokens/fonts.css';
 import '@vp/ui-tokens/tokens.css';
 import './styles/global.css';
 

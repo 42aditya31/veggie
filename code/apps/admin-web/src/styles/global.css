@@ -14,12 +14,40 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Admin is a desktop app: below 1024 px the page scrolls sideways instead of reflowing (03 C.2). */
+body {
+  min-width: 1024px;
+}
+
+/* Tabular figures on every number container (03 C.1). */
+.tnum {
+  font-feature-settings:
+    'tnum' 1,
+    'cv11' 1;
+}
+
+/* Thin scrollbar for the main area and scrolling panels (Admin v3 .vp-thin). */
+.vp-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
 button {
   font-family: inherit;
   cursor: pointer;
 }
 
 :focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--leaf-500);
   outline-offset: 2px;
+}
+
+/* Text for assistive tech only (labels the design does not show). */
+.vp-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

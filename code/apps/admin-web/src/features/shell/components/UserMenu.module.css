@@ -1,0 +1,32 @@
+.menu {
+  position: absolute;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: calc(100% + var(--space-2));
+  z-index: var(--z-dropdown);
+  padding: 6px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  animation: vpPage var(--dur-base) var(--ease-decelerate) both;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--control-40);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink);
+  font: 500 14px/1 var(--font-body);
+  text-align: left;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--surface-2);
+}

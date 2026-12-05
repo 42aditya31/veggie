@@ -1,0 +1,11 @@
+.body {
+  margin: 0;
+  font: 400 14px/1.5 var(--font-body);
+  color: var(--ink-2);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

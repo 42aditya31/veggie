@@ -1,7 +1,31 @@
 import type { RequestHandler } from 'msw';
 
+import { activityHandlers } from './activity';
+import { authHandlers } from './auth';
+import { dashboardHandlers } from './dashboard';
+import { employeesHandlers } from './employees';
+import { eventsHandlers } from './events';
+import { expensesHandlers } from './expenses';
+import { pricesHandlers } from './prices';
+import { productsHandlers } from './products';
+import { settingsHandlers } from './settings';
+import { staffHandlers } from './staff';
+import { stockHandlers } from './stock';
+
 /**
  * MSW handlers (13 §9), one file per feature in this folder, built from @vp/admin-contracts
- * fixtures. Handlers must return contract-valid data (Schema.parse in dev). Empty at bootstrap.
+ * fixtures. Handlers must return contract-valid data.
  */
-export const handlers: RequestHandler[] = [];
+export const handlers: RequestHandler[] = [
+  ...authHandlers,
+  ...activityHandlers,
+  ...eventsHandlers,
+  ...pricesHandlers,
+  ...productsHandlers,
+  ...stockHandlers,
+  ...employeesHandlers,
+  ...expensesHandlers,
+  ...settingsHandlers,
+  ...staffHandlers,
+  ...dashboardHandlers,
+];
