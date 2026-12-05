@@ -5,7 +5,7 @@
   display: grid;
   place-items: center;
   background: var(--scrim);
-  animation: vpFade 100ms linear both;
+  animation: global(vpFade) 100ms linear both;
 }
 
 .card {
@@ -18,7 +18,7 @@
   justify-items: center;
   gap: 10px;
   text-align: center;
-  animation: vpModal 100ms linear both;
+  animation: global(vpModal) 100ms linear both;
 }
 
 .icon {

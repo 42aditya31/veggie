@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { signOut } from '@vp/pos-contracts';
 
+import { useCartStore } from '@/features/cart';
 import { useUiStore } from '@/features/shell';
 import { useSessionStore } from '@/features/sign-in';
+import { useScaleStore } from '@/hardware/scale';
 import { request } from '@/shared/api/client';
 import { sessionKeys } from '@/shared/api/query-keys';
 import { isRetryableCommand } from '@/shared/api/retry';
@@ -20,6 +22,9 @@ export function useSignOut(): () => void {
   });
   return () => {
     useUiStore.getState().closePopover();
+    // Lines and customer go with the cashier ([Decision] fixes B6); tare too (PF-OQ-5).
+    useCartStore.getState().resetForSignIn();
+    useScaleStore.getState().clearTare();
     qc.removeQueries({ queryKey: sessionKeys.current });
     qc.removeQueries({ queryKey: sessionKeys.summary });
     useSessionStore.getState().signedOut();

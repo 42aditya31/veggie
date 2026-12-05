@@ -240,7 +240,7 @@
 }
 
 .dotsShake {
-  animation: vpShakeA 300ms linear;
+  animation: global(vpShakeA) 300ms linear;
 }
 
 .box {

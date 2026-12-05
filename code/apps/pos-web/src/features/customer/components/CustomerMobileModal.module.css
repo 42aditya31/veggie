@@ -1,0 +1,267 @@
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  background: var(--scrim);
+  animation: global(vpFade) 100ms linear both;
+}
+
+.card {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: 27;
+  width: 520px;
+  height: max-content;
+  padding: 20px;
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-dialog);
+  display: grid;
+  gap: 14px;
+  animation: global(vpModal) 100ms linear both;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.titles {
+  display: grid;
+  gap: 4px;
+}
+
+.title {
+  margin: 0;
+  font: 700 22px/1.2 var(--font-display);
+}
+
+.sub {
+  font: 500 14px/1.4 var(--font-body);
+  color: var(--ink-3);
+}
+
+.close {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: var(--r-pill);
+  border: none;
+  background: var(--surface-2);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+}
+
+.number,
+.numberDone,
+.numberError {
+  height: 72px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 2px solid transparent;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  font-feature-settings: 'tnum' 1;
+}
+
+.numberDone {
+  border-color: var(--leaf);
+}
+
+.numberError {
+  border-color: var(--danger);
+}
+
+.shake {
+  animation: global(vpShakeA) 300ms linear;
+}
+
+.prefix {
+  font: 600 20px/1 var(--font-body);
+  color: var(--ink-3);
+}
+
+.digits,
+.digitsEmpty {
+  flex: 1;
+  font: 700 30px/1 var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+.digits {
+  color: var(--ink);
+}
+
+.digitsEmpty {
+  color: var(--ink-4);
+}
+
+.counter {
+  font: 500 14px/1 var(--font-body);
+  color: var(--ink-3);
+}
+
+.matches {
+  display: grid;
+  gap: 6px;
+}
+
+.match,
+.matchExact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  text-align: left;
+  color: var(--ink);
+}
+
+.match {
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+.matchExact {
+  border: 2px solid var(--primary);
+  background: var(--leaf-50);
+}
+
+.avatar {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--r-pill);
+  background: var(--leaf-100);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  font: 700 14px/1 var(--font-display);
+}
+
+.matchText {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+
+.matchName {
+  font: 600 16px/1.2 var(--font-body);
+}
+
+.matchMobile {
+  font: 500 13px/1 var(--font-mono);
+  color: var(--ink-3);
+}
+
+.udhaar {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--amber-50);
+  color: var(--amber-text);
+  font: 600 12px/26px var(--font-body);
+  white-space: nowrap;
+}
+
+.nameField {
+  display: grid;
+  gap: 6px;
+}
+
+.nameLabel {
+  font: 500 13px/1.35 var(--font-body);
+  color: var(--ink-3);
+}
+
+.nameInput {
+  height: var(--control-52);
+  width: 100%;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1.5px solid transparent;
+  padding: 0 16px;
+  font: 500 17px/1 var(--font-body);
+  color: var(--ink);
+  outline: none;
+  user-select: text;
+}
+
+.nameInput:focus-visible {
+  border-color: var(--leaf-500);
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.key {
+  height: 56px;
+  border-radius: var(--r-md);
+  border: none;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: 600 22px/1 var(--font-display);
+  display: grid;
+  place-items: center;
+}
+
+.key:active {
+  background: var(--surface-3);
+}
+
+.error {
+  font: 500 14px/1.3 var(--font-body);
+  color: var(--danger);
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+}
+
+.cancel {
+  height: 60px;
+  padding: 0 20px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 15px/1 var(--font-body);
+}
+
+.save,
+.saveOff {
+  height: 60px;
+  border: none;
+  border-radius: var(--r-pill);
+  color: var(--on-primary);
+  font: 700 17px/1 var(--font-body);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.save {
+  background: var(--primary);
+}
+
+.saveOff {
+  background: var(--ink-4);
+}
+
+.saveKey {
+  font: 500 13px/1 var(--font-body);
+  opacity: 0.7;
+}

@@ -10,5 +10,17 @@
   grid-template-columns: 1fr 430px;
   gap: 8px;
   padding: 8px;
+  min-height: 0;
   background: var(--bg);
+}
+
+.products {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-md);
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 0;
+  overflow: hidden;
 }

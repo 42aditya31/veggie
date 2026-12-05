@@ -91,6 +91,23 @@ export interface UiActions {
   toast(text: string): void;
   setUpdateAvailable(): void;
   setUpdateRequired(): void;
+  openWeight(productId: number, source: 'scale' | 'manual', mode: WeightMode): void;
+  openCustomer(mode: 'bill' | 'pay', prefill?: { digits: string; name: string }): void;
+  /** Only the fields of the open modal are applied. */
+  patchModal(patch: ModalPatch): void;
+  shakeModal(): void;
+  closeModal(): void;
+  openPayment(): void;
+  closePanel(): void;
+}
+
+export interface ModalPatch {
+  source?: 'scale' | 'manual';
+  mode?: WeightMode;
+  entry?: string;
+  digits?: string;
+  name?: string;
+  error?: string | null;
 }
 
 export const TOAST_MS = 2600;
@@ -159,6 +176,60 @@ export const useUiStore = create<UiState & UiActions>()(
     },
     setUpdateRequired: () => {
       set({ updateRequired: true });
+    },
+    openWeight: (productId, source, mode) => {
+      set({
+        modal: { kind: 'weightEntry', productId, source, mode, entry: '', shake: 0 },
+        popover: { kind: 'none' },
+      });
+    },
+    openCustomer: (mode, prefill) => {
+      set({
+        modal: {
+          kind: 'customerMobile',
+          mode,
+          digits: prefill?.digits ?? '',
+          name: prefill?.name ?? '',
+          error: null,
+          shake: 0,
+        },
+        popover: { kind: 'none' },
+      });
+    },
+    patchModal: (p) => {
+      const m = get().modal;
+      if (m.kind === 'weightEntry') {
+        set({
+          modal: {
+            ...m,
+            source: p.source ?? m.source,
+            mode: p.mode ?? m.mode,
+            entry: p.entry ?? m.entry,
+          },
+        });
+      } else if (m.kind === 'customerMobile') {
+        set({
+          modal: {
+            ...m,
+            digits: p.digits ?? m.digits,
+            name: p.name ?? m.name,
+            error: p.error === undefined ? m.error : p.error,
+          },
+        });
+      }
+    },
+    shakeModal: () => {
+      const m = get().modal;
+      if (m.kind !== 'none') set({ modal: { ...m, shake: m.shake + 1 } });
+    },
+    closeModal: () => {
+      set({ modal: { kind: 'none' } });
+    },
+    openPayment: () => {
+      set({ panel: { kind: 'payment' }, popover: { kind: 'none' } });
+    },
+    closePanel: () => {
+      set({ panel: { kind: 'none' } });
     },
   })),
 );

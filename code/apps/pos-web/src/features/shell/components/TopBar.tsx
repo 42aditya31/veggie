@@ -1,4 +1,5 @@
 import { Icon } from '@vp/ui-tokens/icons';
+import type { ReactNode } from 'react';
 
 import { useCurrentSession, useSessionSummary } from '@/shared/api/queries';
 import { MonogramTile } from '@/shared/ui/MonogramTile';
@@ -9,9 +10,10 @@ import { UpdatePill } from './UpdatePill';
 
 /**
  * The billing top bar (05 §C.3.1). M1 renders the logo tile, the counter/cashier button, the
- * update pill and the next-bill preview; search, Bill history and the device chips come with M2–M5.
+ * search (passed in by the billing screen), the update pill and the next-bill preview; Bill history
+ * and the device chips come with M4–M5.
  */
-export function TopBar() {
+export function TopBar({ search }: { search?: ReactNode }) {
   const session = useCurrentSession().data;
   const nextBill = useSessionSummary().data?.nextBillNoPreview ?? '—';
   return (
@@ -38,6 +40,7 @@ export function TopBar() {
             : `${session.cashier.shortName} · ${session.cashier.role} · ${session.cashier.code}`}
         </span>
       </button>
+      {search}
       <span className={styles.spacer} />
       <UpdatePill />
       <span className={styles.nextBill}>{nextBill}</span>

@@ -17,6 +17,10 @@ export function useGlobalKeys(): void {
         screen: ui.screen.kind,
         popoverOpen: ui.popover.kind !== 'none',
         typing: isTyping(document.activeElement),
+        searchFocused: document.activeElement?.getAttribute('data-search') === 'products',
+        modal: ui.modal.kind,
+        weightSource: ui.modal.kind === 'weightEntry' ? ui.modal.source : null,
+        panel: ui.panel.kind,
       });
       if (action === null) return;
       if (action.type === 'swallow') {
@@ -26,6 +30,16 @@ export function useGlobalKeys(): void {
       if (action.type === 'closePopover') {
         e.preventDefault();
         ui.closePopover();
+        return;
+      }
+      if (action.type === 'toast') {
+        e.preventDefault();
+        ui.toast(action.text);
+        return;
+      }
+      if (action.type === 'paymentBack') {
+        e.preventDefault();
+        ui.closePanel();
         return;
       }
       if (dispatchKeyAction(action)) e.preventDefault();

@@ -9,7 +9,8 @@ import { env } from '@/config/env';
 import { ApiError, GENERIC_MESSAGE } from './api-error';
 import { routeAuthError } from './auth-router';
 
-type SuccessStatus = 200 | 201 | 204;
+/** 304 (catalogue ETag) answers `undefined`: the caller keeps its cached copy. */
+type SuccessStatus = 200 | 201 | 204 | 304;
 type SchemaAt<D extends EndpointContract, S> = S extends keyof D['response']
   ? D['response'][S]
   : never;
@@ -33,6 +34,10 @@ export interface RequestInput<D extends EndpointContract> {
   query?: Record<string, QueryValue>;
   body?: BodyOf<D>;
   idempotencyKey?: string;
+  /** `If-None-Match` for the catalogue (05 §B.6.3). */
+  ifNoneMatch?: string;
+  /** Sees the raw response, e.g. to read `ETag`. */
+  onResponse?: (res: Response) => void;
   signal?: AbortSignal;
   /** Defaults: 8 s for reads, 10 s for commands (05 §B.7.4); callers pass their class's value. */
   timeoutMs?: number;
@@ -104,6 +109,7 @@ export async function request<D extends EndpointContract>(
   const requestId = crypto.randomUUID();
   const headers = baseHeaders(requestId);
   if (input.idempotencyKey !== undefined) headers.set('Idempotency-Key', input.idempotencyKey);
+  if (input.ifNoneMatch !== undefined) headers.set('If-None-Match', input.ifNoneMatch);
   const hasBody = input.body !== undefined;
   if (hasBody) {
     headers.set('Content-Type', 'application/json');
@@ -144,6 +150,7 @@ export async function request<D extends EndpointContract>(
       throw fail('NETWORK');
     }
 
+    input.onResponse?.(res);
     let body: unknown;
     try {
       body = await readJson(res);
@@ -152,14 +159,14 @@ export async function request<D extends EndpointContract>(
         state.timedOut ? 'TIMEOUT' : input.signal?.aborted === true ? 'ABORTED' : 'NETWORK',
       );
     }
-    if (!res.ok) {
+    if (!res.ok && res.status !== 304) {
       const error = errorFrom(res.status, body);
       routeAuthError(error.code, error.details);
       throw error;
     }
 
     const schema: ZodType | undefined = descriptor.response[res.status];
-    const parsed = schema?.safeParse(res.status === 204 ? undefined : body);
+    const parsed = schema?.safeParse(res.status === 204 || res.status === 304 ? undefined : body);
     if (parsed?.success !== true) {
       const ref = res.headers.get('X-Request-Id') ?? requestId;
       Sentry.captureMessage('API contract mismatch', {

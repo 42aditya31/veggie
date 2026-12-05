@@ -22,7 +22,7 @@
   display: grid;
   gap: 10px;
   outline: none;
-  animation: vpModal 100ms linear both;
+  animation: global(vpModal) 100ms linear both;
 }
 
 .head {

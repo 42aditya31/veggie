@@ -80,3 +80,42 @@ describe('ui store (05 §B.4, §B.5.5)', () => {
     expect(ui().updateRequired).toBe(true);
   });
 });
+
+describe('ui store modals and panels (05 §B.5.5)', () => {
+  it('opens the weight modal, patches and shakes it, closes it', () => {
+    ui().toBilling();
+    ui().togglePopover('cashierMenu');
+    ui().openWeight(1, 'manual', 'kg');
+    expect(ui().modal).toEqual({
+      kind: 'weightEntry',
+      productId: 1,
+      source: 'manual',
+      mode: 'kg',
+      entry: '',
+      shake: 0,
+    });
+    expect(ui().popover).toEqual({ kind: 'none' });
+    ui().patchModal({ entry: '1.2' });
+    ui().shakeModal();
+    expect(ui().modal).toMatchObject({ entry: '1.2', shake: 1 });
+    ui().closeModal();
+    expect(ui().modal).toEqual({ kind: 'none' });
+  });
+
+  it('opens the customer modal prefilled, and over the payment panel (I3)', () => {
+    ui().toBilling();
+    ui().openPayment();
+    ui().openCustomer('bill', { digits: '9833344556', name: 'Asha Patil' });
+    expect(ui().panel).toEqual({ kind: 'payment' });
+    expect(ui().modal).toEqual({
+      kind: 'customerMobile',
+      mode: 'bill',
+      digits: '9833344556',
+      name: 'Asha Patil',
+      error: null,
+      shake: 0,
+    });
+    ui().closePanel();
+    expect(ui().panel).toEqual({ kind: 'none' });
+  });
+});

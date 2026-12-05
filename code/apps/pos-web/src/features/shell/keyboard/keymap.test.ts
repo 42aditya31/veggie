@@ -18,6 +18,10 @@ const snap = (over: Partial<KeySnapshot> = {}): KeySnapshot => ({
   screen: 'billing',
   popoverOpen: false,
   typing: false,
+  searchFocused: false,
+  modal: 'none',
+  weightSource: null,
+  panel: 'none',
   ...over,
 });
 
@@ -60,10 +64,75 @@ describe('resolveKey (05 §B.11.2)', () => {
     expect(resolveKey(key('Escape'), snap({ popoverOpen: true }))).toEqual({
       type: 'closePopover',
     });
-    expect(resolveKey(key('Escape'), snap())).toBeNull();
+    expect(resolveKey(key('Escape'), snap())).toEqual({ type: 'billingEscape' });
   });
 
   it('leaves modified keys alone on sign-in', () => {
     expect(resolveKey(key('1', { ctrlKey: true }), snap({ screen: 'signIn' }))).toBeNull();
+  });
+});
+
+describe('resolveKey — M2 rows (05 §B.11.2 priorities 2, 8, 9, 10)', () => {
+  const billing = (over: Partial<KeySnapshot> = {}) => snap({ screen: 'billing', ...over });
+
+  it('2: the customer modal takes Esc, Enter, and digits unless the name field has focus', () => {
+    const s = billing({ modal: 'customerMobile' });
+    expect(resolveKey(key('Escape'), s)).toEqual({ type: 'customerClose' });
+    expect(resolveKey(key('Enter'), s)).toEqual({ type: 'customerSave' });
+    expect(resolveKey(key('9'), s)).toEqual({ type: 'customerDigit', digit: '9' });
+    expect(resolveKey(key('Backspace'), s)).toEqual({ type: 'customerBackspace' });
+    expect(resolveKey(key('9'), { ...s, typing: true })).toBeNull();
+    expect(resolveKey(key('Backspace'), { ...s, typing: true })).toBeNull();
+  });
+
+  it('2 wins over the payment panel underneath (I3)', () => {
+    expect(
+      resolveKey(key('Escape'), billing({ modal: 'customerMobile', panel: 'payment' })),
+    ).toEqual({ type: 'customerClose' });
+  });
+
+  it('8: the weight modal takes digits, ".", Backspace, Enter, Esc; T and R only from the scale', () => {
+    const manual = billing({ modal: 'weightEntry', weightSource: 'manual' });
+    expect(resolveKey(key('5'), manual)).toEqual({ type: 'weightKey', key: '5' });
+    expect(resolveKey(key('.'), manual)).toEqual({ type: 'weightKey', key: '.' });
+    expect(resolveKey(key('Backspace'), manual)).toEqual({ type: 'weightBackspace' });
+    expect(resolveKey(key('Enter'), manual)).toEqual({ type: 'weightAdd' });
+    expect(resolveKey(key('Escape'), manual)).toEqual({ type: 'weightClose' });
+    expect(resolveKey(key('t'), manual)).toBeNull();
+    const scale = { ...manual, weightSource: 'scale' as const };
+    expect(resolveKey(key('t'), scale)).toEqual({ type: 'weightTare' });
+    expect(resolveKey(key('R'), scale)).toEqual({ type: 'weightReweigh' });
+  });
+
+  it('9: Esc leaves the payment panel (the rest arrives with M3)', () => {
+    expect(resolveKey(key('Escape'), billing({ panel: 'payment' }))).toEqual({
+      type: 'paymentBack',
+    });
+    expect(resolveKey(key('F12'), billing({ panel: 'payment' }))).toBeNull();
+  });
+
+  it('10: billing function keys', () => {
+    expect(resolveKey(key('F2'), billing())).toEqual({ type: 'focusSearch' });
+    expect(resolveKey(key('F4'), billing())).toEqual({ type: 'openCustomer' });
+    expect(resolveKey(key('F8'), billing())).toEqual({
+      type: 'toast',
+      text: 'Hold bill: next build',
+    });
+    expect(resolveKey(key('F9'), billing())).toEqual({
+      type: 'toast',
+      text: 'Discount: next build',
+    });
+    expect(resolveKey(key('F12'), billing())).toEqual({ type: 'pay' });
+    expect(resolveKey(key('Escape'), billing())).toEqual({ type: 'billingEscape' });
+  });
+
+  it('10: Delete removes the selected line only when not typing; Enter in search adds the first result', () => {
+    expect(resolveKey(key('Delete'), billing())).toEqual({ type: 'removeSelected' });
+    expect(resolveKey(key('Delete'), billing({ typing: true }))).toBeNull();
+    expect(resolveKey(key('Enter'), billing({ typing: true, searchFocused: true }))).toEqual({
+      type: 'searchEnter',
+    });
+    expect(resolveKey(key('Enter'), billing())).toBeNull();
+    expect(resolveKey(key('F12', { repeat: true }), billing())).toBeNull();
   });
 });

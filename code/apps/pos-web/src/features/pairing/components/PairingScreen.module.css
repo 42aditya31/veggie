@@ -52,7 +52,7 @@
 
 .invalid {
   border-color: var(--danger);
-  animation: vpShakeA 300ms linear;
+  animation: global(vpShakeA) 300ms linear;
 }
 
 .error {

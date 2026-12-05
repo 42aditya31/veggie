@@ -13,6 +13,7 @@ import { registerPwa } from './app/pwa';
 import { createQueryClient } from './app/query-client';
 import { createAppRuntime } from './app/runtime';
 import { env } from './config/env';
+import { initScale } from './hardware/scale';
 
 // 05 §B.1 order: env parse (module load) → GlitchTip → mocks (non-production only) → render.
 initGlitchTip(env);
@@ -31,6 +32,7 @@ if (!container) throw new Error('#root element missing from index.html');
 const queryClient = createQueryClient();
 const runtime = createAppRuntime(queryClient, () => {
   void boot(queryClient, runtime);
+  void initScale();
 });
 
 createRoot(container).render(

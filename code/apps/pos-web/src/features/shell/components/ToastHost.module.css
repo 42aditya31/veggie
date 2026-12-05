@@ -19,7 +19,7 @@
   align-items: center;
   gap: 8px;
   font: 500 15px/1 var(--font-body);
-  animation: vpFade 100ms linear both;
+  animation: global(vpFade) 100ms linear both;
 }
 
 .icon {
