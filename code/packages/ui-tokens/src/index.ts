@@ -4,6 +4,7 @@ export {
   controlHeights,
   durations,
   easings,
+  posControlHeights,
   radii,
   shadows,
   space,

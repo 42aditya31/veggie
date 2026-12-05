@@ -2,7 +2,17 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { colors, controlHeights, durations, easings, radii, shadows, space, zIndex } from '../src';
+import {
+  colors,
+  controlHeights,
+  durations,
+  easings,
+  posControlHeights,
+  radii,
+  shadows,
+  space,
+  zIndex,
+} from '../src';
 
 const css = readFileSync(new URL('../src/tokens.css', import.meta.url), 'utf8');
 
@@ -88,5 +98,28 @@ describe('motion', () => {
     const block = /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
     expect(block).toContain('animation-duration: 1ms !important;');
     expect(block).toContain('transition-duration: 120ms !important;');
+  });
+});
+
+describe('POS density (07 §4, 05 §C.0)', () => {
+  const block = /\[data-density='pos'\]\s*\{([^}]*)\}/.exec(css.replace(/"/g, "'"))?.[1] ?? '';
+
+  it('caps the transitions that gate input at 120 ms, linear', () => {
+    expect(block).toContain('--dur-fast: 100ms;');
+    expect(block).toContain('--dur-base: 120ms;');
+    expect(block).toContain('--dur-medium: 120ms;');
+    for (const ease of ['standard', 'decelerate', 'accelerate']) {
+      expect(block).toContain(`--ease-${ease}: linear;`);
+    }
+  });
+
+  it.each(Object.entries(posControlHeights))('has the POS control height %s', (key, value) => {
+    expect(block).toContain(`--control-${key}: ${value};`);
+  });
+
+  it('has the design one-off colours as named tokens (07 §4)', () => {
+    expect(colors.editChanged).toBe('#fffdf5');
+    expect(colors.emptyIcon).toBe('#c2ccc6');
+    expect(colors.onPrimaryMuted).toBe('#cde8d7');
   });
 });

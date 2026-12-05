@@ -7,8 +7,8 @@
  * Scales, shadows and motion follow 03 C.1. Keyframes are copied from ui-refrence/Admin v3.dc.html
  * (vpShakeA/B from POS v3); their colours use tokens. Fonts load from fonts.css.
  *
- * Still to add (owned jointly by the Admin FE and POS FE leads, 07 §4): the [data-density="pos"]
- * overrides.
+ * [data-density="pos"] (07 §4, 05 §C.0): transitions that gate input are at most 120 ms and linear;
+ * decorative feedback keeps the v3 durations in the POS CSS. POS touch controls are 56–96 px.
  */
 :root {
   --bg: #f7f8f6;
@@ -112,7 +112,23 @@
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   --font-devanagari: 'Noto Sans Devanagari', 'Inter', system-ui, sans-serif;
 
+  --edit-changed: #fffdf5;
+  --empty-icon: #c2ccc6;
+  --on-primary-muted: #cde8d7;
   --focus-ring: #3a9468;
+}
+
+[data-density='pos'] {
+  --dur-fast: 100ms;
+  --dur-base: 120ms;
+  --dur-medium: 120ms;
+  --ease-standard: linear;
+  --ease-decelerate: linear;
+  --ease-accelerate: linear;
+  --control-56: 56px;
+  --control-64: 64px;
+  --control-72: 72px;
+  --control-96: 96px;
 }
 
 @media (prefers-reduced-motion: reduce) {
