@@ -1,0 +1,9 @@
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(120% 70% at 50% 0%, var(--leaf-100) 0%, var(--bg) 55%);
+  animation: vpFade 120ms linear both;
+}

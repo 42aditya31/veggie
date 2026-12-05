@@ -1,10 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { z } from 'zod';
 
 // 05 §B.2.1. Same-origin cookie model locally: /api/pos is proxied to pos-api (07 §10.1).
+/** The calendar version from package.json, compared with the backend's MIN_CLIENT_VERSION (05 §B.14). */
+const { version } = z
+  .object({ version: z.string() })
+  .parse(JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')));
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   if (
@@ -31,6 +38,7 @@ export default defineConfig(({ mode }) => {
         },
       }),
     ],
+    define: { __APP_VERSION__: JSON.stringify(version) },
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     css: { modules: { localsConvention: 'camelCaseOnly' } },
     server: { port: 5174, strictPort: true, proxy: apiProxy },

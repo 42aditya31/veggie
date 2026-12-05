@@ -1,8 +1,10 @@
 {
   "extends": "@vp/tsconfig/react.json",
   "compilerOptions": {
-    "paths": { "@/*": ["./src/*"] },
-    "types": ["vite/client", "node"]
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "types": ["vite/client", "vite-plugin-pwa/client", "node"]
   },
   "include": ["src", "test", "vite.config.ts", "vitest.config.ts"]
 }

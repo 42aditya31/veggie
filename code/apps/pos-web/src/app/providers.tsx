@@ -2,6 +2,8 @@ import * as Sentry from '@sentry/react';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
+import { RuntimeContext, type Runtime } from '@/features/shell';
+
 import styles from './App.module.css';
 
 function Crashed() {
@@ -21,11 +23,21 @@ function Crashed() {
   );
 }
 
-/** QueryClientProvider plus the top-level error boundary that reports to GlitchTip (05 §B.1). */
-export function Providers({ client, children }: { client: QueryClient; children: ReactNode }) {
+/** Query client, app runtime and the top-level error boundary reporting to GlitchTip (05 §B.9). */
+export function Providers({
+  client,
+  runtime,
+  children,
+}: {
+  client: QueryClient;
+  runtime: Runtime;
+  children: ReactNode;
+}) {
   return (
     <Sentry.ErrorBoundary fallback={<Crashed />}>
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      <QueryClientProvider client={client}>
+        <RuntimeContext value={runtime}>{children}</RuntimeContext>
+      </QueryClientProvider>
     </Sentry.ErrorBoundary>
   );
 }

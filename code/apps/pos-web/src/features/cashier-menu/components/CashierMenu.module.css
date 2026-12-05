@@ -1,0 +1,82 @@
+.catcher {
+  position: absolute;
+  inset: 0;
+  z-index: 24;
+  border: none;
+  padding: 0;
+  background: none;
+  cursor: default;
+}
+
+.card {
+  position: absolute;
+  top: 60px;
+  left: 64px;
+  z-index: 25;
+  width: 300px;
+  padding: 14px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-dialog);
+  display: grid;
+  gap: 10px;
+  outline: none;
+  animation: vpModal 100ms linear both;
+}
+
+.head {
+  display: grid;
+  gap: 4px;
+}
+
+.name {
+  font: 700 16px/1.2 var(--font-display);
+}
+
+.sub {
+  font: 500 13px/1.4 var(--font-body);
+  color: var(--ink-3);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  font-feature-settings: 'tnum' 1;
+}
+
+.stat {
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  display: grid;
+  gap: 4px;
+}
+
+.statLabel {
+  font: 500 12px/1 var(--font-body);
+  color: var(--ink-3);
+}
+
+.statValue {
+  font: 700 18px/1 var(--font-display);
+}
+
+.retry {
+  justify-self: start;
+  border: none;
+  background: none;
+  padding: 0;
+  font: 600 13px/1 var(--font-body);
+  color: var(--link);
+}
+
+.signOut {
+  height: var(--control-48);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--danger);
+  font: 600 15px/1 var(--font-body);
+}

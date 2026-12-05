@@ -1,0 +1,51 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.counter {
+  display: grid;
+  gap: 2px;
+  flex: none;
+  border: none;
+  background: none;
+  padding: 0;
+  text-align: left;
+  color: var(--ink);
+}
+
+.line1 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 15px/1.1 var(--font-display);
+}
+
+.code {
+  font: 500 12px/1 var(--font-mono);
+  color: var(--ink-4);
+}
+
+.chevron {
+  font-size: 14px;
+  display: flex;
+  color: var(--ink-4);
+}
+
+.line2 {
+  font: 500 13px/1 var(--font-body);
+  color: var(--ink-3);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.nextBill {
+  font: 500 14px/1 var(--font-mono);
+  color: var(--ink-3);
+}

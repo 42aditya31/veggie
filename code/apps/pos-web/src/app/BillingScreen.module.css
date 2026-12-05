@@ -1,0 +1,14 @@
+.screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 56px 1fr;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 1fr 430px;
+  gap: 8px;
+  padding: 8px;
+  background: var(--bg);
+}

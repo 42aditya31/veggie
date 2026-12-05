@@ -1,19 +1,53 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/App';
+import { boot } from '@/app/boot';
 import { Providers } from '@/app/providers';
 import { createQueryClient } from '@/app/query-client';
+import { createAppRuntime, type AppRuntime } from '@/app/runtime';
+import { isIdle } from '@/app/use-update-watch';
 import { parseEnv } from '@/config/env';
+import { resetUiStore, useUiStore } from '@/features/shell';
+import { resetSessionStore } from '@/features/sign-in';
 
-describe('pos-web shell', () => {
-  it('renders inside the providers', () => {
+let rt: AppRuntime | undefined;
+
+beforeEach(() => {
+  resetUiStore();
+  resetSessionStore();
+});
+afterEach(() => {
+  rt?.dispose();
+});
+
+describe('pos-web app', () => {
+  it('boots a paired counter with a live session to the billing screen', async () => {
+    const client = createQueryClient();
+    const runtime = createAppRuntime(client);
+    rt = runtime;
     render(
-      <Providers client={createQueryClient()}>
+      <Providers client={client} runtime={runtime}>
         <App />
       </Providers>,
     );
-    expect(screen.getByRole('heading', { name: 'Veggie Point POS' })).toBeInTheDocument();
+    await boot(client, runtime);
+    expect(await screen.findByRole('button', { name: /Counter 1/ })).toBeInTheDocument();
+    expect(screen.getByRole('main', { name: 'Billing' })).toBeInTheDocument();
+  });
+});
+
+describe('update watch idle rule (05 §B.14)', () => {
+  it('is idle on sign-in and on a bare billing screen, not with a popover or the block', () => {
+    useUiStore.getState().toSignIn(null);
+    expect(isIdle(useUiStore.getState())).toBe(true);
+    useUiStore.getState().toBilling();
+    expect(isIdle(useUiStore.getState())).toBe(true);
+    useUiStore.getState().togglePopover('cashierMenu');
+    expect(isIdle(useUiStore.getState())).toBe(false);
+    useUiStore.getState().closePopover();
+    useUiStore.getState().showConnectivity(0);
+    expect(isIdle(useUiStore.getState())).toBe(false);
   });
 });
 

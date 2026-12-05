@@ -1,7 +1,11 @@
 import type { RequestHandler } from 'msw';
 
+import { deviceHandlers } from './device';
+import { metaHandlers } from './meta';
+import { sessionHandlers } from './session';
+
 /**
- * MSW handlers (13 §9), one file per feature in this folder (device, session, catalog, …), built
- * from @vp/pos-contracts fixtures. Handlers must return contract-valid data. Empty at bootstrap.
+ * MSW handlers (13 §9), one file per feature, built from @vp/pos-contracts fixtures so they are
+ * contract-valid. Shared by `dev:mock` and the tests.
  */
-export const handlers: RequestHandler[] = [];
+export const handlers: RequestHandler[] = [...metaHandlers, ...deviceHandlers, ...sessionHandlers];
