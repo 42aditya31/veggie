@@ -23,25 +23,41 @@ const BILL_DONE: QueryKey[] = [
 ];
 const TERMINAL_SET: QueryKey[] = [['terminals'], ['cashiers'], ['staff', 'overview']];
 
-/** Counter events the Admin map names (B.8.4) that carry no Admin payload schema: keyed by type. */
-const BY_TYPE_ONLY: Record<string, (entityId: string) => QueryKey[]> = {
-  'bill.completed': () => BILL_DONE,
-  'bill.edited': (id) => [...BILL_DONE, ['bills', 'detail', id]],
-  'bill.customer_set': (id) => [
-    ['bills', 'list'],
-    ['bills', 'detail', id],
-    ['customers', 'list'],
-  ],
-  'terminal_session.changed': () => TERMINAL_SET,
-  'terminal.heartbeat_lost': () => [['terminals']],
-  'terminal.heartbeat_restored': () => [['terminals']],
-  'terminal_device.paired': () => [['terminals']],
-};
-
 const STOCK_FIELDS = new Set(['stock_tracking', 'created', 'archived']);
 
-function keysForKnown(type: AppEventType, payload: unknown): QueryKey[] | null {
+/** The payload matches its `@vp/api-core` schema: then `keys`, else null (invalid). */
+const when = (type: AppEventType, payload: unknown, keys: QueryKey[]): QueryKey[] | null =>
+  EVENT_PAYLOADS[type].safeParse(payload).success ? keys : null;
+
+/**
+ * Keys for a type with a payload schema; null when the payload does not match it; 'ignore' for a
+ * type the Admin map does not name (B.8.4). Counter events are keyed by the entity id (B.8.4).
+ */
+function keysForKnown(
+  type: AppEventType,
+  payload: unknown,
+  entityId: string,
+): QueryKey[] | null | 'ignore' {
   switch (type) {
+    case 'bill.completed':
+      return when(type, payload, BILL_DONE);
+    case 'bill.edited':
+      return when(type, payload, [...BILL_DONE, ['bills', 'detail', entityId]]);
+    case 'bill.customer_set':
+      return when(type, payload, [
+        ['bills', 'list'],
+        ['bills', 'detail', entityId],
+        ['customers', 'list'],
+      ]);
+    case 'terminal_session.changed':
+      return when(type, payload, TERMINAL_SET);
+    case 'terminal.heartbeat_lost':
+    case 'terminal.heartbeat_restored':
+    case 'terminal_device.paired':
+      return when(type, payload, [['terminals']]);
+    // For the counter only (06 §B.10); the Admin stream filters it out as well.
+    case 'session.ended':
+      return 'ignore';
     case 'product.updated': {
       const p = EVENT_PAYLOADS[type].safeParse(payload);
       if (!p.success) return null;
@@ -123,15 +139,9 @@ function keysForKnown(type: AppEventType, payload: unknown): QueryKey[] | null {
 
 export function keysForEvent(envelope: SseEnvelope): EventKeys {
   if (envelope.type === RESYNC_REQUIRED) return { kind: 'all' };
-  let keys: QueryKey[] | null;
-  if (isKnown(envelope.type)) keys = keysForKnown(envelope.type, envelope.payload);
-  else {
-    const byType = Object.hasOwn(BY_TYPE_ONLY, envelope.type)
-      ? BY_TYPE_ONLY[envelope.type]
-      : undefined;
-    if (byType === undefined) return { kind: 'ignore' };
-    keys = byType(envelope.entity.id);
-  }
+  if (!isKnown(envelope.type)) return { kind: 'ignore' };
+  const keys = keysForKnown(envelope.type, envelope.payload, envelope.entity.id);
+  if (keys === 'ignore') return { kind: 'ignore' };
   // Every event can carry an activity line: the bell and live feed refetch (cheap).
   return keys === null ? { kind: 'invalid' } : { kind: 'keys', keys: [...keys, ['activity']] };
 }

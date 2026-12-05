@@ -130,8 +130,36 @@ describe('keysForEvent (03 B.8.4)', () => {
     });
   });
 
-  it('counter events named by type (B.8.4), keyed by the entity id', () => {
-    expect(keys('bill.edited', {}, 'VP-C-2627-000213')).toEqual({
+  // The POS events now carry @vp/api-core payload schemas (06 §B.11): checked like the others.
+  const billNo = 'VP-C-2627-000213';
+  const billCompleted = {
+    billNo,
+    terminalCode: 'POS-01',
+    cashierCode: 'CSH-001',
+    totalPaise: 24_800,
+    businessDate: '2026-12-04',
+    modes: ['cash'],
+  };
+  const billEdited = {
+    billNo,
+    rev: 2,
+    status: 'edited',
+    deltaPaise: -6_000,
+    creditNoteNo: 'VP-R-2627-000045',
+    settlementMode: 'upi',
+    terminalCode: 'POS-01',
+    cashierCode: 'CSH-001',
+    businessDate: '2026-12-04',
+  };
+  const sessionChanged = {
+    terminalCode: 'POS-01',
+    cashierCode: 'CSH-001',
+    sessionId: 9,
+    change: 'started',
+  };
+
+  it('counter events (B.8.4), keyed by the entity id, with their payloads checked', () => {
+    expect(keys('bill.completed', billCompleted, billNo)).toEqual({
       kind: 'keys',
       keys: [
         ['dashboard'],
@@ -142,22 +170,63 @@ describe('keysForEvent (03 B.8.4)', () => {
         ['day-close'],
         ['reports'],
         ['customers', 'list'],
-        ['bills', 'detail', 'VP-C-2627-000213'],
         ['activity'],
       ],
     });
-    expect(keys('bill.customer_set', {}, 'B1')).toEqual({
+    expect(keys('bill.edited', billEdited, billNo)).toEqual({
       kind: 'keys',
-      keys: [['bills', 'list'], ['bills', 'detail', 'B1'], ['customers', 'list'], ['activity']],
+      keys: [
+        ['dashboard'],
+        ['bills', 'list'],
+        ['terminals'],
+        ['cashiers'],
+        ['payments'],
+        ['day-close'],
+        ['reports'],
+        ['customers', 'list'],
+        ['bills', 'detail', billNo],
+        ['activity'],
+      ],
     });
-    expect(keys('terminal.heartbeat_lost', {})).toEqual({
+    expect(keys('bill.customer_set', { billNo, customerId: 481 }, billNo)).toEqual({
+      kind: 'keys',
+      keys: [['bills', 'list'], ['bills', 'detail', billNo], ['customers', 'list'], ['activity']],
+    });
+    expect(
+      keys('terminal.heartbeat_lost', {
+        terminalCode: 'POS-01',
+        lastSeenAt: '2026-12-04T09:29:00.000Z',
+      }),
+    ).toEqual({ kind: 'keys', keys: [['terminals'], ['activity']] });
+    expect(keys('terminal.heartbeat_restored', { terminalCode: 'POS-01' })).toEqual({
       kind: 'keys',
       keys: [['terminals'], ['activity']],
     });
-    expect(keys('terminal_session.changed', {})).toEqual({
+    expect(
+      keys('terminal_device.paired', { terminalCode: 'POS-01', deviceId: 3, userAgent: 'Chrome' }),
+    ).toEqual({ kind: 'keys', keys: [['terminals'], ['activity']] });
+    expect(keys('terminal_session.changed', sessionChanged)).toEqual({
       kind: 'keys',
       keys: [['terminals'], ['cashiers'], ['staff', 'overview'], ['activity']],
     });
+  });
+
+  it('a counter event whose payload does not match its schema is invalid', () => {
+    expect(keys('bill.completed', {}, billNo)).toEqual({ kind: 'invalid' });
+    expect(keys('terminal_session.changed', { terminalCode: 'POS-01' })).toEqual({
+      kind: 'invalid',
+    });
+  });
+
+  it('ignores session.ended: it is for the counter only (06 §B.10)', () => {
+    expect(
+      keys('session.ended', {
+        sessionId: 9,
+        terminalCode: 'POS-01',
+        reason: 'terminal_locked',
+        message: 'Counter locked from the back office',
+      }),
+    ).toEqual({ kind: 'ignore' });
   });
 
   it('resync.required refetches everything', () => {
