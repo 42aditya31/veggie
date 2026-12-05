@@ -2,6 +2,15 @@
 // quantity, bill, pricing, approval, payroll, codes, dates, labels, display, input, mobile), each
 // with 100 % line coverage (11 §7.3) and a doc comment naming the product source it implements.
 // Changes need the tech lead and both backend leads.
+export {
+  amountToQtyMilli,
+  type ApprovalInput,
+  type ApprovalReason,
+  billTotals,
+  type BillTotals,
+  lineAmount,
+  needsApproval,
+} from './bill';
 export { formatSeriesCode, fyCode } from './codes';
 export { businessDate, formatDate, formatPayMonth } from './dates';
 export { normaliseMobile } from './mobile';
