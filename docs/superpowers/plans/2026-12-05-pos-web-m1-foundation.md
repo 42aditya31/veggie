@@ -125,3 +125,33 @@ Cashier menu per 05 §C.9: name line, sub-line with the start time in Asia/Kolka
 - Real backend, scratch only: embedded PostgreSQL, then migrate, seed, `create-owner`, then a terminal by SQL and a cashier through the Admin `addEmployee` API. Then a pairing code through the Admin `createPairingCode`, pos-api on 4002, pos-web on 5174.
 - Playwright (scratch) runs: pair, sign in (wrong PIN, then the right one), cashier menu, sign out. Then the Admin `deactivate`/lock path where an endpoint exists, otherwise end the session with an SQL lock (`staff.terminals.locked`) and see the pill. Then stop pos-api and see "Can't reach the server", restart it, and watch it recover.
 - Commit per task group: `feat(pos-web): …`.
+
+---
+
+## Rulings made during M1
+
+Each line: what was decided, why, and the cost if it is wrong.
+
+1. **Signed amounts follow the POS design** ("−₹0.25", no space) instead of 07 §4's "− ₹60". The design is the visual truth, and Admin has no caller yet. If wrong: one format string in `@vp/domain`.
+2. **Query keys and the `GET /device`, `/session` and `/session/summary` hooks live in `shared/api`**, not in a feature. Several features read them, and keeping them in shared stops one feature from importing another's internals. If wrong: a move of two files.
+3. **The billing screen composition (`BillingScreen`, `ScreenHost`) lives in `app/`**, not in `features/shell`. Shell would otherwise import cashier-menu, which imports shell (a cycle). If wrong: a move.
+4. **Sign-in refetches `GET /session` rather than writing it from the `POST /session` answer** (05 §C.2.4 says `setQueryData`). The sign-in answer has no `edit` policy, so it cannot fill that cache entry. Cost: one extra GET per sign-in.
+5. **`updateRequired` reloads by itself only when a new bundle is waiting** (`updateAvailable`). 05 §B.14 reloads as soon as the canvas is idle, but with no new bundle deployed that loops forever. The amber pill still lets the cashier reload by hand. If wrong: one condition in `use-update-watch.ts`.
+6. **MSW `minClientVersion` is `0.0.0`** (pos-api's default) instead of the fixture's `2026.12.1`. The fixture value would make `dev:mock` demand an update. If wrong: a mock-only value.
+7. **The cashier menu focuses its card, not the sign-out button**, when it opens. With the button focused, a stray Enter would sign the cashier out. 05 §B.11.3 asks for focus on "the primary control", and here that control is destructive.
+8. **The PIN keypad keys use radius 10 (`--r-sm`), as 05 §C.0 says.** The v3 file uses 12 px, which is not a token.
+9. **The SSE client is admin-web's reviewed fetch-based reader**, copied (apps may not import each other) and changed to 05 §B.8.2: backoff 1/2/4/8/15 s ±20 %, reset only after 60 s open, `reconnectNow()` on `online` and when the tab is visible, and `X-VP-Client`. If both apps keep it, it could become a shared package later.
+
+## M1 verification (2026-12-05)
+
+- pos-web: 119 tests; typecheck, lint and Prettier clean; build OK; `check:bundle` 159.2 KB gzip (budget 250); `lint:deps` clean. `@vp/domain` 56 tests; `@vp/ui-tokens` 209 tests.
+- Real backend (scratch, embedded PostgreSQL). The counter was added by SQL; the cashier through the real Admin `addEmployee` and `pin-reset`; the pairing code through the real `createPairingCode`.
+  1. A wrong code shows the server message.
+  2. Pairing works, and the toast reads "Paired with Counter 1". This proves F-12.
+  3. A wrong PIN shows the server message.
+  4. Sign-in works: the top bar reads "Counter 1 · POS-01 · Ramesh · cashier · CSH-001", and the next bill is "VP-C-2627-000001".
+  5. The menu shows the start time and "0" / "₹0".
+  6. Sign out works, and signing in again works.
+  7. A lock by SQL shows "Counter locked from the back office" at once (the trigger fires, then the ender, then SSE `session.ended`).
+  8. With pos-api stopped, "Can't reach the server" appears after 23 s (two failed heartbeats).
+  9. After pos-api restarts, the overlay goes away by itself within 13 s, still on billing.
