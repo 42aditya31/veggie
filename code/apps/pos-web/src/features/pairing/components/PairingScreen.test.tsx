@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { resetUiStore, useUiStore } from '@/features/shell';
 import { resetSessionStore, useSessionStore } from '@/features/sign-in';
+import { deviceKeys } from '@/shared/api/query-keys';
 
 import { server } from '../../../../test/msw-server';
 import { renderPos, testRuntime } from '../../../../test/render';
@@ -77,9 +78,9 @@ describe('PairingScreen (05 §C.1)', () => {
     expect(useUiStore.getState().screen.kind).toBe('pairing');
   });
 
-  it('pairs: toast, live updates, sign-in screen', async () => {
+  it('pairs: toast, live updates, device config loaded, sign-in screen', async () => {
     const runtime = testRuntime();
-    renderPos(<PairingScreen />, runtime);
+    const { client } = renderPos(<PairingScreen />, runtime);
     await userEvent.type(field(), 'K7QM3XTP{Enter}');
     await waitFor(() => {
       expect(useUiStore.getState().screen).toEqual({ kind: 'signIn', notice: null });
@@ -90,6 +91,12 @@ describe('PairingScreen (05 §C.1)', () => {
       terminalCode: 'POS-01',
     });
     expect(runtime.startLive).toHaveBeenCalledTimes(1);
+    // Printing needs the paper width and shop header right away (05 §D.7.3).
+    await waitFor(() => {
+      expect(client.getQueryData(deviceKeys.config)).toMatchObject({
+        terminal: { code: 'POS-01' },
+      });
+    });
   });
 
   it('keeps the code and shows the blocking state when the server is unreachable', async () => {

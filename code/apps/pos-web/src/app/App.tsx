@@ -1,5 +1,6 @@
 import { Canvas, ConnectivityOverlay, ToastHost, useGlobalKeys } from '@/features/shell';
 
+import { PrintPreview } from './PrintPreview';
 import { ScreenHost } from './ScreenHost';
 import { useUpdateWatch } from './use-update-watch';
 
@@ -14,6 +15,7 @@ export function App() {
     <Canvas>
       <ScreenHost />
       <ToastHost />
+      <PrintPreview />
       <ConnectivityOverlay />
     </Canvas>
   );

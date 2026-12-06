@@ -37,11 +37,6 @@ export function useGlobalKeys(): void {
         ui.toast(action.text);
         return;
       }
-      if (action.type === 'paymentBack') {
-        e.preventDefault();
-        ui.closePanel();
-        return;
-      }
       if (dispatchKeyAction(action)) e.preventDefault();
     };
     window.addEventListener('keydown', onKey);

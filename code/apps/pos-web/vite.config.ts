@@ -52,7 +52,11 @@ export default defineConfig(({ mode }) => {
           // Vendor split (05 §B.2.1), in Vite 8 / Rolldown codeSplitting form.
           codeSplitting: {
             groups: [
-              { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+              // react-dom/server belongs to the lazy print chunk (05 §B.13.4), not this initial one.
+              {
+                name: 'react',
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/](?!server|cjs[\\/]react-dom-server)/,
+              },
               { name: 'query', test: /node_modules[\\/]@tanstack[\\/]react-query/ },
             ],
           },

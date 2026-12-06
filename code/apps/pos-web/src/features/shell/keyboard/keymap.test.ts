@@ -104,11 +104,27 @@ describe('resolveKey — M2 rows (05 §B.11.2 priorities 2, 8, 9, 10)', () => {
     expect(resolveKey(key('R'), scale)).toEqual({ type: 'weightReweigh' });
   });
 
-  it('9: Esc leaves the payment panel (the rest arrives with M3)', () => {
-    expect(resolveKey(key('Escape'), billing({ panel: 'payment' }))).toEqual({
-      type: 'paymentBack',
+  it('9: the payment panel takes Esc, Enter, Alt+1–3, digits and Backspace', () => {
+    const p = billing({ panel: 'payment' });
+    expect(resolveKey(key('Escape'), p)).toEqual({ type: 'paymentBack' });
+    expect(resolveKey(key('Enter'), p)).toEqual({ type: 'paymentComplete' });
+    expect(resolveKey(key('2', { altKey: true }), p)).toEqual({ type: 'paymentMode', mode: 'upi' });
+    expect(resolveKey(key('3', { altKey: true }), p)).toEqual({
+      type: 'paymentMode',
+      mode: 'split',
     });
-    expect(resolveKey(key('F12'), billing({ panel: 'payment' }))).toBeNull();
+    expect(resolveKey(key('5'), p)).toEqual({ type: 'paymentDigit', digit: '5' });
+    expect(resolveKey(key('Backspace'), p)).toEqual({ type: 'paymentBackspace' });
+    expect(resolveKey(key('F12'), p)).toBeNull();
+    expect(resolveKey(key('1', { altKey: true, repeat: true }), p)).toBeNull();
+  });
+
+  it('3: on sale complete any key except a modifier starts the new bill', () => {
+    const s = billing({ panel: 'saleComplete' });
+    expect(resolveKey(key('a'), s)).toEqual({ type: 'newBill' });
+    expect(resolveKey(key('F6'), s)).toEqual({ type: 'newBill' });
+    expect(resolveKey(key('Shift'), s)).toBeNull();
+    expect(resolveKey(key('Control'), s)).toBeNull();
   });
 
   it('10: billing function keys', () => {

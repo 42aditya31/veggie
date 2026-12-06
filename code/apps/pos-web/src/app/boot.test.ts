@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetUiStore, useUiStore } from '@/features/shell';
 import { resetSessionStore, useSessionStore } from '@/features/sign-in';
@@ -22,10 +22,36 @@ beforeEach(() => {
   rt = createAppRuntime(qc);
 });
 afterEach(() => {
+  vi.useRealTimers();
   rt.dispose();
 });
 
 describe('boot (05 §B.4.4)', () => {
+  it('never runs again once another flow has left the boot screen', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let metaCalls = 0;
+    server.use(
+      http.get('/api/pos/v1/meta', () => {
+        metaCalls += 1;
+        return HttpResponse.json({
+          minClientVersion: '0.0.0',
+          serverRelease: 'x',
+          serverTime: '2026-12-05T10:00:00.000Z',
+        });
+      }),
+      http.get('/api/pos/v1/device', () => unauthorized('DEVICE_NOT_PAIRED')),
+    );
+    await boot(qc, rt);
+    expect(useUiStore.getState().screen).toEqual({ kind: 'pairing', notice: null });
+    // The cashier pairs and signs in; a late boot must not touch the screen.
+    useUiStore.getState().toBilling();
+    useUiStore.getState().openPayment();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(metaCalls).toBe(1);
+    expect(useUiStore.getState().panel).toEqual({ kind: 'payment' });
+    vi.useRealTimers();
+  });
+
   it('paired with a live session → billing, live updates started', async () => {
     await boot(qc, rt);
     expect(useUiStore.getState().screen).toEqual({ kind: 'billing' });

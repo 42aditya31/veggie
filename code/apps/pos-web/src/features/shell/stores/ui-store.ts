@@ -99,6 +99,11 @@ export interface UiActions {
   closeModal(): void;
   openPayment(): void;
   closePanel(): void;
+  /** I5: replaces the payment panel and closes any modal. */
+  showSaleComplete(billNo: string, changePaise: number): void;
+  /** A failed print holds the overlay so the cashier sees NOT PRINTED (05 §C.7). */
+  setPrintStatus(status: PrintStatus): void;
+  holdSaleComplete(): void;
 }
 
 export interface ModalPatch {
@@ -230,6 +235,22 @@ export const useUiStore = create<UiState & UiActions>()(
     },
     closePanel: () => {
       set({ panel: { kind: 'none' } });
+    },
+    showSaleComplete: (billNo, changePaise) => {
+      set({
+        panel: { kind: 'saleComplete', billNo, changePaise, print: 'printing', held: false },
+        modal: { kind: 'none' },
+        popover: { kind: 'none' },
+      });
+    },
+    setPrintStatus: (print) => {
+      const p = get().panel;
+      if (p.kind === 'saleComplete')
+        set({ panel: { ...p, print, held: p.held || print === 'failed' } });
+    },
+    holdSaleComplete: () => {
+      const p = get().panel;
+      if (p.kind === 'saleComplete') set({ panel: { ...p, held: true } });
     },
   })),
 );

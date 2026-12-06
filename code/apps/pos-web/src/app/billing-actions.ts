@@ -2,6 +2,7 @@ import type { CatalogProduct } from '@vp/pos-contracts';
 
 import { selectTotals, useCartStore } from '@/features/cart';
 import { blurSearch, useCatalogView, visibleProducts } from '@/features/catalog';
+import { usePaymentStore } from '@/features/payment';
 import { playSound, useUiStore } from '@/features/shell';
 import { scaleAdapter, scaleReady, useScaleStore } from '@/hardware/scale';
 
@@ -26,6 +27,18 @@ export function tapProduct(p: CatalogProduct): void {
   }
   useCartStore.getState().addCounted(p);
   playSound('tick');
+}
+
+/**
+ * New bill (05 §C.7): lines, selection and customer, the search, the payment draft and the tare
+ * (PF-OQ-5) all go; the sale complete overlay closes.
+ */
+export function newBill(): void {
+  useCartStore.getState().resetForNewBill();
+  useCatalogView.getState().setSearch('');
+  usePaymentStore.getState().reset();
+  useScaleStore.getState().clearTare();
+  useUiStore.getState().closePanel();
 }
 
 /** Pay / F12 (05 §C.3.6): the mobile first, a ₹0 preview refused before the server sees it. */

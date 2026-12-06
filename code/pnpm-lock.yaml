@@ -389,6 +389,9 @@ importers:
       '@vp/pos-contracts':
         specifier: workspace:*
         version: link:../../packages/pos-contracts
+      '@vp/receipt':
+        specifier: workspace:*
+        version: link:../../packages/receipt
       '@vp/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens

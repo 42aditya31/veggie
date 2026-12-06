@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { type QueryClient, useQuery } from '@tanstack/react-query';
 import { getDevice, getSession, getSessionSummary } from '@vp/pos-contracts';
 
 import { request } from './client';
@@ -10,6 +10,18 @@ export function useDeviceConfig() {
     queryKey: deviceKeys.config,
     queryFn: ({ signal }) => request(getDevice, { signal }),
     staleTime: Infinity,
+  });
+}
+
+/**
+ * The device config, fetched if it is not cached yet (right after pairing nothing has asked for
+ * it): printing needs the paper width and the shop header (05 §D.7.3).
+ */
+export function ensureDeviceConfig(qc: QueryClient) {
+  return qc.query({
+    queryKey: deviceKeys.config,
+    queryFn: ({ signal }) => request(getDevice, { signal }),
+    staleTime: 'static',
   });
 }
 

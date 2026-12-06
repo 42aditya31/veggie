@@ -4,6 +4,7 @@ import { SseEnvelope, type SessionEndedReason } from '@vp/api-core';
 import { getMeta, heartbeat as heartbeatEndpoint } from '@vp/pos-contracts';
 
 import { env } from '@/config/env';
+import { usePaymentStore } from '@/features/payment';
 import type { Runtime } from '@/features/shell';
 import {
   createConnectivity,
@@ -45,6 +46,8 @@ export function createAppRuntime(
 
   /** Forced sign-out: the session's cached data goes; the cart stays (05 §B.9). */
   const endSession = (message: string | null) => {
+    // Forced sign-out drops the payment txn: nothing was committed (05 §B.9).
+    usePaymentStore.getState().reset();
     qc.removeQueries({ queryKey: sessionKeys.current });
     qc.removeQueries({ queryKey: sessionKeys.summary });
     void qc.invalidateQueries({ queryKey: sessionKeys.options });
@@ -148,6 +151,7 @@ export function createAppRuntime(
     unpaired: () => {
       const notice = useSessionStore.getState().status === 'signedIn' ? BACK_OFFICE : null;
       stopLive();
+      usePaymentStore.getState().reset();
       qc.clear();
       useSessionStore.getState().unpaired(notice);
     },

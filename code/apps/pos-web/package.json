@@ -21,6 +21,7 @@
     "@vp/api-core": "workspace:*",
     "@vp/domain": "workspace:*",
     "@vp/pos-contracts": "workspace:*",
+    "@vp/receipt": "workspace:*",
     "@vp/ui-tokens": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:",

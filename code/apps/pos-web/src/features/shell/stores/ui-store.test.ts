@@ -119,3 +119,28 @@ describe('ui store modals and panels (05 §B.5.5)', () => {
     expect(ui().panel).toEqual({ kind: 'none' });
   });
 });
+
+describe('ui store sale complete (05 §C.7, I5)', () => {
+  it('replaces the payment panel, closes the modal, and holds on a failed print', () => {
+    ui().toBilling();
+    ui().openPayment();
+    ui().openCustomer('bill');
+    ui().showSaleComplete('VP-C-2627-000213', 25_200);
+    expect(ui().panel).toEqual({
+      kind: 'saleComplete',
+      billNo: 'VP-C-2627-000213',
+      changePaise: 25_200,
+      print: 'printing',
+      held: false,
+    });
+    expect(ui().modal).toEqual({ kind: 'none' });
+    ui().setPrintStatus('printed');
+    expect(ui().panel).toMatchObject({ print: 'printed', held: false });
+    ui().setPrintStatus('failed');
+    expect(ui().panel).toMatchObject({ print: 'failed', held: true });
+    ui().closePanel();
+    ui().showSaleComplete('VP-C-2627-000214', 0);
+    ui().holdSaleComplete();
+    expect(ui().panel).toMatchObject({ held: true });
+  });
+});

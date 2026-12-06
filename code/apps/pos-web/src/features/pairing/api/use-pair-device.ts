@@ -4,6 +4,7 @@ import { pairDevice } from '@vp/pos-contracts';
 import { useRuntime, useUiStore } from '@/features/shell';
 import { useSessionStore } from '@/features/sign-in';
 import { request } from '@/shared/api/client';
+import { ensureDeviceConfig } from '@/shared/api/queries';
 import { deviceKeys } from '@/shared/api/query-keys';
 
 /**
@@ -19,7 +20,9 @@ export function usePairDevice() {
     onSuccess: ({ terminal }) => {
       useSessionStore.getState().pairedAs(terminal.code);
       useUiStore.getState().toast(`Paired with ${terminal.name}`);
-      void qc.invalidateQueries({ queryKey: deviceKeys.config });
+      // Pairing changed the device: load its config now (printer width, shop, UPI id).
+      qc.removeQueries({ queryKey: deviceKeys.config });
+      void ensureDeviceConfig(qc);
       runtime.startLive();
       useUiStore.getState().toSignIn(null);
     },

@@ -1,7 +1,7 @@
 /**
  * The pure key resolver (05 §B.11.1): one global listener reads a snapshot of the stores and asks
  * this function what a key means. First matching context wins, in the priority order of B.11.2.
- * Sale complete (3), Bill history (5–7) and the payment rows (9) arrive with M3 and M4.
+ * Bill history (5–7) arrives with M4.
  */
 export interface KeyInput {
   key: string;
@@ -43,6 +43,11 @@ export type KeyAction =
   | { type: 'weightTare' }
   | { type: 'weightReweigh' }
   | { type: 'paymentBack' }
+  | { type: 'paymentComplete' }
+  | { type: 'paymentMode'; mode: 'cash' | 'upi' | 'split' }
+  | { type: 'paymentDigit'; digit: string }
+  | { type: 'paymentBackspace' }
+  | { type: 'newBill' }
   | { type: 'focusSearch' }
   | { type: 'openCustomer' }
   | { type: 'toast'; text: string }
@@ -55,6 +60,7 @@ export type KeyActionType = KeyAction['type'];
 
 const isDigit = (k: string): boolean => k.length === 1 && k >= '0' && k <= '9';
 const isFKey = (k: string): boolean => /^F\d{1,2}$/.test(k);
+const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock']);
 
 export function resolveKey(e: KeyInput, s: KeySnapshot): KeyAction | null {
   // 0 — the blocking connectivity overlay accepts only Enter (C.12).
@@ -63,7 +69,8 @@ export function resolveKey(e: KeyInput, s: KeySnapshot): KeyAction | null {
     return { type: 'swallow' };
   }
   // A held Enter, F-key or Delete never acts twice ([Decision] B.11.1).
-  if (e.repeat && (e.key === 'Enter' || e.key === 'Delete' || isFKey(e.key))) return null;
+  if (e.repeat && (e.key === 'Enter' || e.key === 'Delete' || isFKey(e.key) || e.altKey))
+    return null;
   // 1 — pairing: Enter pairs; the code input keeps every other key.
   if (s.screen === 'pairing') return e.key === 'Enter' ? { type: 'pair' } : null;
   // 2 — customer modal (it can sit over the payment panel, I3).
@@ -75,6 +82,10 @@ export function resolveKey(e: KeyInput, s: KeySnapshot): KeyAction | null {
     if (isDigit(e.key)) return { type: 'customerDigit', digit: e.key };
     if (e.key === 'Backspace') return { type: 'customerBackspace' };
     return null;
+  }
+  // 3 — sale complete: any key except a modifier is New bill ([Confirmed] L414).
+  if (s.screen === 'billing' && s.panel === 'saleComplete') {
+    return MODIFIERS.has(e.key) ? null : { type: 'newBill' };
   }
   // 4 — sign-in: digits and Backspace edit the PIN, Enter signs in.
   if (s.screen === 'signIn') {
@@ -96,8 +107,21 @@ export function resolveKey(e: KeyInput, s: KeySnapshot): KeyAction | null {
     if (k === 'Escape') return { type: 'weightClose' };
     return null;
   }
-  // 9 — payment panel (Esc only until M3 adds the rest).
-  if (s.panel === 'payment') return e.key === 'Escape' ? { type: 'paymentBack' } : null;
+  // 9 — payment panel (its handlers ignore Esc and Enter while submitting).
+  if (s.panel === 'payment') {
+    if (e.key === 'Escape') return { type: 'paymentBack' };
+    if (e.key === 'Enter') return { type: 'paymentComplete' };
+    if (e.altKey && (e.key === '1' || e.key === '2' || e.key === '3')) {
+      return {
+        type: 'paymentMode',
+        mode: e.key === '1' ? 'cash' : e.key === '2' ? 'upi' : 'split',
+      };
+    }
+    if (isDigit(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey)
+      return { type: 'paymentDigit', digit: e.key };
+    if (e.key === 'Backspace') return { type: 'paymentBackspace' };
+    return null;
+  }
   // Popovers close on Esc before the billing row sees it ([Decision] B.11.2).
   if (s.popoverOpen && e.key === 'Escape') return { type: 'closePopover' };
   if (s.panel !== 'none') return null;
