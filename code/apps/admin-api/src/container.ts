@@ -11,6 +11,8 @@ import { createActivityRepository } from './modules/activity/activity.repository
 import { createActivityService } from './modules/activity/activity.service';
 import { createAuthRepository } from './modules/auth/auth.repository';
 import { createAuthService } from './modules/auth/auth.service';
+import { createBillsRepository } from './modules/bills/bills.repository';
+import { createBillsService } from './modules/bills/bills.service';
 import { createCustomersRepository } from './modules/customers/customers.repository';
 import { createCustomersService } from './modules/customers/customers.service';
 import { createDashboardRepository } from './modules/dashboard/dashboard.repository';
@@ -123,6 +125,7 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
     outbox,
     audit,
   });
+  const bills = createBillsService({ db, repo: createBillsRepository(), audit });
   const payroll = createPayrollService({
     db,
     repo: createPayrollRepository(),
@@ -241,6 +244,7 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
     stock,
     customers,
     posAdmin,
+    bills,
     dashboard,
     dayClose,
     events,

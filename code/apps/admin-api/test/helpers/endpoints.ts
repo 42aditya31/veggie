@@ -29,6 +29,7 @@ import {
 } from './factories';
 import { fixedClock } from './fixed-clock';
 import { CLIENT_HEADERS, loginCookie } from './login';
+import { createBill, signIn } from './pos-factories';
 import { openTestDb, type TestDb } from './test-db';
 
 /**
@@ -101,6 +102,17 @@ async function createScenario(tdb: TestDb, today: string) {
   const cashier = await createCashier(db, { pin: '7391' });
   const disabledCashier = await createCashier(db, { pin: '7393', active: false });
   const terminal = await createTerminal(db);
+  const session = await signIn(tdb, terminal.id, cashier.id, new Date(`${today}T03:00:00Z`));
+  const sale = await createBill(tdb, {
+    terminalId: terminal.id,
+    cashierId: cashier.id,
+    sessionId: session.id,
+    businessDate: today,
+    createdAt: new Date(`${today}T04:00:00Z`),
+    lines: [
+      { productId: tracked.id, name: 'Tomato', unit: 'kg', pricePaise: 4_000, qtyMilli: 1_250 },
+    ],
+  });
   const closedDay = '2020-01-31';
   await createDayClose(db, { businessDate: closedDay, approvedByUserId: owner.id });
 
@@ -123,6 +135,7 @@ async function createScenario(tdb: TestDb, today: string) {
     employee: { ...employee, version: employeeUpdatedAt.getTime() },
     cashier,
     disabledCashier,
+    sale: { billNo: sale.bill_no },
     terminal: { id: terminal.id, code: terminal.code, version: terminal.updated_at.getTime() },
     closedDay,
     cats,
@@ -284,6 +297,10 @@ export const REQUESTS: Record<EndpointName, (s: Scenario) => EndpointRequest> = 
     body: { items: [{ categoryId: s.cats.tea, monthlyBudgetPaise: 160_000 }] },
   }),
 
+  listBills: (s) => ({ query: { from: s.today, to: s.today, include: 'edits' } }),
+  getBill: (s) => ({ params: { billNo: s.sale.billNo } }),
+  reprintBill: (s) => ({ params: { billNo: s.sale.billNo } }),
+
   listTerminals: none,
   createTerminal: () => ({ body: { name: 'Counter Back' } }),
   updateTerminal: (s) => ({
@@ -342,7 +359,7 @@ export interface Endpoints {
 
 /** The app with the scenario above, a signed-in owner and a signed-in Manager. */
 export async function openEndpoints({ logger }: { logger?: Logger } = {}): Promise<Endpoints> {
-  const tdb = await openTestDb();
+  const tdb = await openTestDb({ withPos: true });
   // The first day of the month after the open pay month: that month may be opened (review F-19).
   const open = new Date(`${(await currentPayMonth(tdb.db)).month}T00:00:00Z`);
   open.setUTCMonth(open.getUTCMonth() + 1);

@@ -1,6 +1,7 @@
 import type { Container } from './container';
 import { registerActivityRoutes } from './modules/activity/activity.routes';
 import { registerAuthRoutes } from './modules/auth/auth.routes';
+import { registerBillsRoutes } from './modules/bills/bills.routes';
 import { registerCustomersRoutes } from './modules/customers/customers.routes';
 import { registerDashboardRoutes } from './modules/dashboard/dashboard.routes';
 import { registerDayCloseRoutes } from './modules/day-close/day-close.routes';
@@ -38,6 +39,7 @@ export function registerRoutes(api: ApiInstance, c: Container): void {
   registerStockRoutes(api, c.stock);
   registerCustomersRoutes(api, c.customers);
   registerPosAdminRoutes(api, c.posAdmin);
+  registerBillsRoutes(api, c.bills);
   registerDashboardRoutes(api, c.dashboard);
   registerDayCloseRoutes(api, c.dayClose);
   registerEventsRoutes(api, c.events.hub, c.auth);

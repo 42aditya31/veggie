@@ -85,3 +85,6 @@ export const UDHAAR_RECEIPT_PAD = 6;
 
 /** "Running low": 3 or less on hand (04 §C.5, §C.2). */
 export const LOW_STOCK_MILLI = 3_000;
+
+/** `POST /bills/{billNo}/reprints` per user (04 §E.8). */
+export const REPRINT_RATE_LIMIT_PER_MINUTE = 30;

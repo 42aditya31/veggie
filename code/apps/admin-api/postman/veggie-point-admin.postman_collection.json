@@ -2780,6 +2780,80 @@
       ]
     },
     {
+      "name": "12 · Invoices",
+      "item": [
+        {
+          "name": "Bills",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/bills?include=edits",
+              "host": ["{{api}}"],
+              "path": ["bills"]
+            },
+            "description": "#31. Filters: q, status (repeat it), terminal, cashier, from, to; cursor pages."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "One bill",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/bills/{{billNo}}",
+              "host": ["{{api}}"],
+              "path": ["bills", "{{billNo}}"]
+            },
+            "description": "#32. Set billNo to a bill number from the list."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reprint",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/bills/{{billNo}}/reprints",
+              "host": ["{{api}}"],
+              "path": ["bills", "{{billNo}}", "reprints"]
+            },
+            "description": "#33. Recorded in the audit log; no change to the bill."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "11 · Refusals to try",
       "description": "Harmless requests that show how the API says no.",
       "item": [

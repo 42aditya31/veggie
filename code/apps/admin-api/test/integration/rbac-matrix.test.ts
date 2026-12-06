@@ -100,6 +100,10 @@ const ACCESS: Record<EndpointName, Access> = {
   enableCashier: 'signed in',
   disableCashier: 'signed in',
   resetCashierPin: 'signed in', // pos_admin:manage
+  // Invoices
+  listBills: 'signed in', // invoices:view
+  getBill: 'signed in', // invoices:view
+  reprintBill: 'signed in', // invoices:reprint
   // Staff & roles
   getPermissionMatrix: 'owner only', // staff:manage
   createManagerLogin: 'owner only', // staff:manage

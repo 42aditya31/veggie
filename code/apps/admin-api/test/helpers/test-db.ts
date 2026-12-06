@@ -48,8 +48,31 @@ class SavepointDriver extends PostgresDriver {
   }
 }
 
+/**
+ * Opened `withPos`, the test connects through the local server's superuser but acts as
+ * vp_admin_app (the `role` option), so the app's grants still apply; {@link TestDb.asPos} acts as
+ * vp_pos_app for a moment to write the POS rows the Admin reads. Only ever on localhost.
+ */
+function posCapableUrl(): string {
+  const superuser = new URL(
+    process.env.ADMIN_API_TEST_SUPERUSER_URL ??
+      'postgres://postgres:postgres@localhost:5432/postgres',
+  );
+  if (superuser.hostname !== 'localhost' && superuser.hostname !== '127.0.0.1') {
+    throw new Error(`POS rows are only written on localhost, not on ${superuser.hostname}`);
+  }
+  superuser.pathname = new URL(TEST_DATABASE_URL).pathname;
+  superuser.searchParams.set('options', '-c role=vp_admin_app');
+  return superuser.toString();
+}
+
 export interface TestDb {
   db: Database;
+  /**
+   * Runs `work` as the POS Backend role (vp_pos_app), in the same transaction. Only on a test
+   * database opened `withPos`.
+   */
+  asPos<T>(work: () => Promise<T>): Promise<T>;
   /** Runs `work`, then undoes what it wrote: the next request sees the same rows again. */
   undone<T>(work: () => Promise<T>): Promise<T>;
   /** Rolls back everything the test wrote and closes the connection. */
@@ -61,9 +84,10 @@ export interface TestDb {
  * rows and leave the database unchanged. Requests within a test must run one after another (a
  * single connection); concurrency tests need separate connections and their own cleanup.
  */
-export async function openTestDb(): Promise<TestDb> {
+export async function openTestDb(options: { withPos?: boolean } = {}): Promise<TestDb> {
+  const withPos = options.withPos === true;
   const client = new PinnedClient({
-    connectionString: TEST_DATABASE_URL,
+    connectionString: withPos ? posCapableUrl() : TEST_DATABASE_URL,
     application_name: 'vp-admin-api-test',
     // A stalled connect (e.g. a local Docker VM's port forward) fails the test with a clear
     // error instead of hanging until the hook timeout.
@@ -86,6 +110,15 @@ export async function openTestDb(): Promise<TestDb> {
   });
   return {
     db,
+    asPos: async (work) => {
+      if (!withPos) throw new Error('open the test database with { withPos: true }');
+      await client.query('set role vp_pos_app');
+      try {
+        return await work();
+      } finally {
+        await client.query('set role vp_admin_app');
+      }
+    },
     undone: async (work) => {
       await client.query('savepoint undone');
       try {
