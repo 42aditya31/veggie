@@ -16,6 +16,8 @@
   line-height: 1.45;
   font-feature-settings: 'tnum' 1;
   overflow-wrap: anywhere;
+  /* Never inherit the host's alignment (a preview button centres its text). */
+  text-align: left;
 }
 
 .paper80 {
