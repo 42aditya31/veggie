@@ -133,6 +133,10 @@
     {
       "key": "billEtag",
       "value": ""
+    },
+    {
+      "key": "closeDate",
+      "value": "2026-12-06"
     }
   ],
   "item": [
@@ -2713,7 +2717,7 @@
     },
     {
       "name": "10 · Dashboard & day close",
-      "description": "Spec 04 §C.2 (#5) and §C.8 (#38).",
+      "description": "Spec 04 §C.2 (#5) and §C.8 (#34–#38). Set `closeDate` to a business date (today or earlier).",
       "item": [
         {
           "name": "What needs attention",
@@ -2739,6 +2743,131 @@
           ]
         },
         {
+          "name": "Payments summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/payments/summary?date={{closeDate}}",
+              "host": ["{{api}}"],
+              "path": ["payments", "summary"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{closeDate}}"
+                }
+              ]
+            },
+            "description": "#34. Cash (with udhaar received), UPI, total collected, udhaar given, UPI id. Leave out `date` for today."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UPI received",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/payments/upi-receipts?date={{closeDate}}",
+              "host": ["{{api}}"],
+              "path": ["payments", "upi-receipts"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{closeDate}}"
+                }
+              ]
+            },
+            "description": "#35. UPI sales and collections of the day, newest first; the bill number is the reference."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Day close of a date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/day-closes/{{closeDate}}",
+              "host": ["{{api}}"],
+              "path": ["day-closes", "{{closeDate}}"]
+            },
+            "description": "#36. Expected cash parts, suggested float, and the stored close (null while open). A date after today answers 400."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve day close",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "A new UUID per send. Put a fixed UUID here and send twice to see the replay."
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/day-closes",
+              "host": ["{{api}}"],
+              "path": ["day-closes"]
+            },
+            "description": "#37. The server works out expected, counted and the difference. Leave out `differenceReason` on a count that is off to see 422 DAY_CLOSE_REASON_REQUIRED; send twice (new key) to see 409 DAY_ALREADY_CLOSED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessDate\": \"{{closeDate}}\",\n  \"openingFloatPaise\": 200000,\n  \"denominations\": {\n    \"500\": 4,\n    \"200\": 0,\n    \"100\": 0,\n    \"50\": 0,\n    \"20\": 0,\n    \"10\": 0,\n    \"5\": 0,\n    \"2\": 0,\n    \"1\": 0\n  },\n  \"differenceReason\": \"other\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201, or 409 when the day is already closed', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Reopen a closed day (owner)",
           "request": {
             "method": "POST",
@@ -2753,7 +2882,7 @@
               "host": ["{{api}}"],
               "path": ["day-closes", "{{closedDate}}", "reopen"]
             },
-            "description": "#38. Set `closedDate` to a day that was closed; days are closed with the POS work.",
+            "description": "#38. Set `closedDate` to a day that was closed (for example with “Approve day close”).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"Recount the notes\"\n}",

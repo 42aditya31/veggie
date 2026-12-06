@@ -362,16 +362,31 @@ export async function createCustomer(
 /** A day-close record, as the owner approved it; closed unless said otherwise. */
 export async function createDayClose(
   db: Database,
-  input: { businessDate: string; approvedByUserId: number; status?: 'closed' | 'reopened' },
+  input: {
+    businessDate: string;
+    approvedByUserId: number;
+    status?: 'closed' | 'reopened';
+    openingFloatPaise?: number;
+  },
 ) {
   return db
     .insertInto('finance.day_closes')
     .values({
       business_date: input.businessDate,
-      opening_float_paise: 200_000,
+      opening_float_paise: input.openingFloatPaise ?? 200_000,
       expected_cash_paise: 500_000,
       counted_cash_paise: 500_000,
-      denominations: JSON.stringify({ '500': 10 }),
+      denominations: JSON.stringify({
+        '500': 10,
+        '200': 0,
+        '100': 0,
+        '50': 0,
+        '20': 0,
+        '10': 0,
+        '5': 0,
+        '2': 0,
+        '1': 0,
+      }),
       difference_paise: 0,
       upi_total_paise: 0,
       status: input.status ?? 'closed',

@@ -55,6 +55,10 @@ const ACCESS: Record<EndpointName, Access> = {
   // Customers
   receiveUdhaarPayment: 'signed in', // customers:receive_payment
   // Payments & day close
+  getPaymentsSummary: 'signed in', // day_close:approve
+  listUpiReceipts: 'signed in', // day_close:approve
+  getDayClose: 'signed in', // day_close:approve
+  approveDayClose: 'signed in', // day_close:approve
   reopenDayClose: 'owner only', // day_close:reopen
   // Employees
   listEmployees: 'signed in', // employees:view

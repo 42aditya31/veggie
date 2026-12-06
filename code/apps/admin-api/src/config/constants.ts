@@ -88,3 +88,9 @@ export const LOW_STOCK_MILLI = 3_000;
 
 /** `POST /bills/{billNo}/reprints` per user (04 §E.8). */
 export const REPRINT_RATE_LIMIT_PER_MINUTE = 30;
+
+/** "UPI received today" lists at most this many receipts (04 #35). */
+export const UPI_RECEIPTS_LIMIT = 1_000;
+
+/** The opening float offered when no earlier day was closed: ₹2,000 (04 #36). */
+export const DEFAULT_OPENING_FLOAT_PAISE = 200_000;

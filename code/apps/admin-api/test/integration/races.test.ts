@@ -362,6 +362,31 @@ describe('two people saving at the same moment (04 §F.3)', () => {
     expect(refusals(responses)).toEqual(['DUPLICATE_CASHIER_PIN']);
   });
 
+  it('a day approved twice at once is closed once (04 #37)', async () => {
+    const counts = {
+      '500': 4,
+      '200': 0,
+      '100': 0,
+      '50': 0,
+      '20': 0,
+      '10': 0,
+      '5': 0,
+      '2': 0,
+      '1': 0,
+    };
+    const responses = await atOnce(2, () =>
+      send('POST', '/day-closes', {
+        businessDate: today,
+        openingFloatPaise: 200_000,
+        denominations: counts,
+        differenceReason: 'other',
+      }),
+    );
+
+    expect(statuses(responses)).toEqual([201, 409]);
+    expect(refusals(responses)).toEqual(['DAY_ALREADY_CLOSED']);
+  });
+
   it('two counters with one name at once: one is added (04 #69)', async () => {
     const responses = await atOnce(2, () => send('POST', '/terminals', { name: 'Counter Race' }));
 

@@ -141,6 +141,9 @@ export const busyRetry = () => appError('BUSY_RETRY', 'Someone else is saving th
 
 export const dayAlreadyClosed = () => appError('DAY_ALREADY_CLOSED', 'This day is already closed.');
 
+export const dayCloseReasonRequired = () =>
+  appError('DAY_CLOSE_REASON_REQUIRED', 'Reason for the difference (required)');
+
 export const duplicateTerminalName = () =>
   appError('DUPLICATE_TERMINAL_NAME', 'A counter with this name already exists.');
 
