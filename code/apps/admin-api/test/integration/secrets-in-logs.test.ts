@@ -2,6 +2,7 @@
 // number never reaches the logs, whichever endpoint makes or takes it.
 import {
   AddEmployeeResponse,
+  CreateCashierResponse,
   CreateManagerResponse,
   PairingCodeResponse,
   ResetCashierPinResponse,
@@ -42,6 +43,7 @@ describe('secrets never reach the logs', () => {
       AddEmployeeResponse.parse(await call('addEmployee', { ...added, createPosLogin: true }))
         .posLogin?.pin,
       ResetCashierPinResponse.parse(await call('resetCashierPin')).pin,
+      CreateCashierResponse.parse(await call('createCashier')).pin,
       PairingCodeResponse.parse(await call('createPairingCode')).code,
       CreateManagerResponse.parse(await call('createManagerLogin')).pin,
       ResetManagerPinResponse.parse(await call('resetManagerPin')).pin,
@@ -57,8 +59,17 @@ describe('secrets never reach the logs', () => {
   it('what people type: PINs, mobile numbers and the session cookie', async () => {
     await endpoints.call('none', 'login');
     await endpoints.call('owner', 'changeOwnerApprovalPin');
+    await endpoints.call('owner', 'createCashier', {
+      body: { name: 'Typed PIN', pin: '5307', role: 'cashier' },
+    });
 
-    for (const secret of ['"482913"', '"8642"', endpoints.scenario.owner.mobile, 'vp_admin_sid=']) {
+    for (const secret of [
+      '"482913"',
+      '"8642"',
+      '"5307"',
+      endpoints.scenario.owner.mobile,
+      'vp_admin_sid=',
+    ]) {
       expect(logged()).not.toContain(secret);
     }
   });

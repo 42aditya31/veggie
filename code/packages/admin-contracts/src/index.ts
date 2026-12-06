@@ -32,7 +32,21 @@ import {
   payEmployee,
   setAdvanceEmi,
 } from './payroll';
-import { createPairingCode, resetCashierPin } from './pos-admin';
+import {
+  assignTerminalCashier,
+  createCashier,
+  createPairingCode,
+  createTerminal,
+  disableCashier,
+  listCashiers,
+  listTerminals,
+  lockTerminal,
+  resetCashierPin,
+  signOutTerminal,
+  unlockTerminal,
+  unpairTerminal,
+  updateTerminal,
+} from './pos-admin';
 import { listPrices, previewDailyCosts, saveDailyCosts, setAvailability } from './prices';
 import {
   archiveProduct,
@@ -134,7 +148,18 @@ export const adminContracts = {
   listActivity,
   streamEvents,
   receiveUdhaarPayment,
+  listTerminals,
+  createTerminal,
+  updateTerminal,
+  assignTerminalCashier,
+  lockTerminal,
+  unlockTerminal,
+  signOutTerminal,
   createPairingCode,
+  unpairTerminal,
+  listCashiers,
+  createCashier,
+  disableCashier,
   resetCashierPin,
   getDashboardAttention,
   reopenDayClose,

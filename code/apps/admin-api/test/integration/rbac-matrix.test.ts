@@ -86,7 +86,18 @@ const ACCESS: Record<EndpointName, Access> = {
   getExpenseBudgets: 'signed in', // expenses:view
   updateExpenseBudgets: 'owner only', // budgets:edit
   // Cashiers & POS
-  createPairingCode: 'signed in', // pos_admin:manage
+  listTerminals: 'signed in', // pos_admin:manage (Manager has every control here, C8)
+  createTerminal: 'signed in',
+  updateTerminal: 'signed in',
+  assignTerminalCashier: 'signed in',
+  lockTerminal: 'signed in',
+  unlockTerminal: 'signed in',
+  signOutTerminal: 'signed in',
+  createPairingCode: 'signed in',
+  unpairTerminal: 'signed in',
+  listCashiers: 'signed in',
+  createCashier: 'signed in',
+  disableCashier: 'signed in',
   resetCashierPin: 'signed in', // pos_admin:manage
   // Staff & roles
   getPermissionMatrix: 'owner only', // staff:manage
