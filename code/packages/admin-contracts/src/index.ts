@@ -2,6 +2,7 @@ import type { EndpointContract } from '@vp/api-core';
 
 import { listActivity, streamEvents } from './activity';
 import { login, logout, me } from './auth';
+import { getBill, listBills, reprintBill } from './bills';
 import { receiveUdhaarPayment } from './customers';
 import { getDashboardAttention } from './dashboard';
 import { reopenDayClose } from './day-close';
@@ -164,6 +165,9 @@ export const adminContracts = {
   enableCashier,
   disableCashier,
   resetCashierPin,
+  listBills,
+  getBill,
+  reprintBill,
   getDashboardAttention,
   reopenDayClose,
   getPermissionMatrix,

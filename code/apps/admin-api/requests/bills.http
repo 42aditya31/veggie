@@ -1,0 +1,12 @@
+### Invoices / Billing history (04 #31): newest first, summary over the whole filter
+GET http://localhost:4001/api/admin/v1/bills?from=2026-12-02&to=2026-12-02&status=completed&status=edited&include=edits
+
+### Search: bill number or customer name; 3+ digits also match the mobile
+GET http://localhost:4001/api/admin/v1/bills?q=98200
+
+### One bill with lines, payments, edits and credit notes (04 #32)
+GET http://localhost:4001/api/admin/v1/bills/VP-C-2627-000213
+
+### Record a reprint (04 #33): print "DUPLICATE" when reprintCount > 0
+POST http://localhost:4001/api/admin/v1/bills/VP-C-2627-000213/reprints
+X-VP-Client: admin-web@dev
