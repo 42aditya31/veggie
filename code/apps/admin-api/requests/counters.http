@@ -16,3 +16,58 @@ X-VP-Client: admin-web@dev
 ### Reset a cashier's PIN (04 #81): the new PIN is shown once
 POST http://localhost:4001/api/admin/v1/cashiers/CSH-001/pin-reset
 X-VP-Client: admin-web@dev
+
+### Counter cards and today's KPI cards (04 #68)
+GET http://localhost:4001/api/admin/v1/terminals
+
+### Add a counter (04 #69): location and device label default to "Not set" / "Not paired yet"
+POST http://localhost:4001/api/admin/v1/terminals
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{ "name": "Counter 3", "location": "Express · weekends" }
+
+### Edit a counter (04 #70): put the version from the list or the ETag in If-Match
+PATCH http://localhost:4001/api/admin/v1/terminals/POS-01
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+If-Match: "1764655200000"
+
+{ "printerWidthMm": 58 }
+
+### Assign a cashier (04 #71); { "cashierCode": null } is "— No cashier —"
+PUT http://localhost:4001/api/admin/v1/terminals/POS-01/assigned-cashier
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{ "cashierCode": "CSH-001" }
+
+### Lock, unlock, sign out, unpair (04 #72–#74, #76)
+POST http://localhost:4001/api/admin/v1/terminals/POS-01/lock
+X-VP-Client: admin-web@dev
+
+###
+POST http://localhost:4001/api/admin/v1/terminals/POS-01/unlock
+X-VP-Client: admin-web@dev
+
+###
+POST http://localhost:4001/api/admin/v1/terminals/POS-01/sign-out
+X-VP-Client: admin-web@dev
+
+###
+POST http://localhost:4001/api/admin/v1/terminals/POS-01/unpair
+X-VP-Client: admin-web@dev
+
+### Cashiers and the "Cashier accounts" card (04 #77)
+GET http://localhost:4001/api/admin/v1/cashiers
+
+### Create a cashier (04 #78): leave out "pin" and the server picks one; shown once
+POST http://localhost:4001/api/admin/v1/cashiers
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{ "name": "Ravi Kumar", "pin": "4827", "role": "cashier", "terminalCode": null }
+
+### Disable a cashier (04 #80): takes them off every counter
+POST http://localhost:4001/api/admin/v1/cashiers/CSH-001/disable
+X-VP-Client: admin-web@dev

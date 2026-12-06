@@ -144,6 +144,13 @@ export const dayAlreadyClosed = () => appError('DAY_ALREADY_CLOSED', 'This day i
 export const duplicateTerminalName = () =>
   appError('DUPLICATE_TERMINAL_NAME', 'A counter with this name already exists.');
 
+/** #78: the design lists only unlocked counters [Decision copy]. */
+export const assignTerminalLocked = () =>
+  appError('ASSIGN_TERMINAL_LOCKED', 'This counter is locked. Unlock it first.');
+
+/** #71: an unknown or disabled cashier [Decision copy]. */
+export const pickActiveCashier = () => fieldInvalid('cashierCode', 'Pick an active cashier.');
+
 /**
  * "Price goes above MRP ₹X. Lower the margin." [Confirmed]; `productId` for batch saves. Without
  * the MRP only when the database itself refuses a race (04 §B.6) [Decision copy].

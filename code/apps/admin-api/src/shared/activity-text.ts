@@ -9,6 +9,10 @@ export const activityText = {
   employeeUpdated: (name: string) => `${name} updated`,
   cashierCreated: (name: string) => `Cashier ${name} created`,
   cashierUpdated: (cashierCode: string) => `Cashier ${cashierCode} updated`,
+  terminalAdded: (name: string) => `Terminal ${name} added`,
+  terminalUpdated: (name: string) => `${name} updated`,
+  cashierSignedOut: (shortName: string, terminalName: string) =>
+    `${shortName} signed out of ${terminalName} by admin`,
   /** "Bonus …" is [Decision]: the prototype wrote "Salary" for bonuses (A19). */
   paid: (kind: 'salary' | 'advance' | 'bonus', amountPaise: number, name: string) =>
     `${PAYMENT_LABELS[kind]} ${formatInr(amountPaise)} paid · ${name}`,

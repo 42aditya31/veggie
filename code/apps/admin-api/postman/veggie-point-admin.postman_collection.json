@@ -2395,6 +2395,319 @@
               }
             }
           ]
+        },
+        {
+          "name": "Counter cards",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/terminals",
+              "host": ["{{api}}"],
+              "path": ["terminals"]
+            },
+            "description": "#68. Status, who is signed in, today's bills, and the KPI cards."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add a counter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/terminals",
+              "host": ["{{api}}"],
+              "path": ["terminals"]
+            },
+            "description": "#69. Offline until a device pairs.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Counter 3\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit a counter",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "\"<version>\""
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/terminals/POS-01",
+              "host": ["{{api}}"],
+              "path": ["terminals", "POS-01"]
+            },
+            "description": "#70. Put the counter's version in If-Match; an old one answers 412.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"printerWidthMm\": 58\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assign a cashier",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/terminals/POS-01/assigned-cashier",
+              "host": ["{{api}}"],
+              "path": ["terminals", "POS-01", "assigned-cashier"]
+            },
+            "description": "#71. null clears the counter and ends its session.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cashierCode\": \"CSH-001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lock a counter",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/terminals/POS-01/lock",
+              "host": ["{{api}}"],
+              "path": ["terminals", "POS-01", "lock"]
+            },
+            "description": "#72. The POS ends the session."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unlock a counter",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/terminals/POS-01/unlock",
+              "host": ["{{api}}"],
+              "path": ["terminals", "POS-01", "unlock"]
+            },
+            "description": "#73."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign out a counter",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/terminals/POS-01/sign-out",
+              "host": ["{{api}}"],
+              "path": ["terminals", "POS-01", "sign-out"]
+            },
+            "description": "#74. Also clears the assigned cashier."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unpair a counter",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/terminals/POS-01/unpair",
+              "host": ["{{api}}"],
+              "path": ["terminals", "POS-01", "unpair"]
+            },
+            "description": "#76. Every paired device stops working."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cashiers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/cashiers",
+              "host": ["{{api}}"],
+              "path": ["cashiers"]
+            },
+            "description": "#77. Disabled cashiers too; PINs are never sent."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create a cashier",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{api}}/cashiers",
+              "host": ["{{api}}"],
+              "path": ["cashiers"]
+            },
+            "description": "#78. Without pin the server picks one; the PIN is shown once.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ravi Kumar\",\n  \"role\": \"cashier\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Disable a cashier",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/cashiers/CSH-001/disable",
+              "host": ["{{api}}"],
+              "path": ["cashiers", "CSH-001", "disable"]
+            },
+            "description": "#80. Takes them off every counter."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
         }
       ]
     },

@@ -34,6 +34,16 @@ export function createPinRegistry(d: { repo: PinRegistryRepository; pins: PinSer
     },
 
     /**
+     * True when a PIN chosen by the user is taken at the counter: by an active cashier or by the
+     * owner approval PIN (§E.6). The answer never says which. Call it under the PIN-change lock.
+     */
+    async takenAtCounter(db: Database, pin: string): Promise<boolean> {
+      const cashiers = await d.repo.findActiveCashierPinHashes(db);
+      const approval = await d.repo.findApprovalPinHash(db);
+      return matchesAny([...cashiers.map((c) => c.pin_hash), ...(approval ? [approval] : [])], pin);
+    },
+
+    /**
      * A new 4-digit cashier PIN that no active cashier and not the owner approval PIN uses,
      * drawn again up to 20 times (§E.6). Call it under the PIN-change lock.
      */

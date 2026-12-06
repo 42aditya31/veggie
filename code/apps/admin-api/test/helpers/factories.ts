@@ -111,7 +111,7 @@ export async function createTerminal(db: Database, input: { assignedCashierId?: 
       name: `Test Counter ${String(n)}`,
       assigned_cashier_id: input.assignedCashierId ?? null,
     })
-    .returning(['id', 'code'])
+    .returning(['id', 'code', 'name', 'updated_at'])
     .executeTakeFirstOrThrow();
 }
 

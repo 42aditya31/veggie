@@ -2,7 +2,13 @@
 // the same time, on a pool, in a scratch database of their own (test/helpers/scratch-db.ts).
 import { randomUUID } from 'node:crypto';
 
-import { CountStockResponse, ReceiveUdhaarResponse, SavedExpense } from '@vp/admin-contracts';
+import {
+  CountStockResponse,
+  CreateCashierResponse,
+  ReceiveUdhaarResponse,
+  SavedExpense,
+  TerminalRow,
+} from '@vp/admin-contracts';
 import { ErrorEnvelope } from '@vp/api-core';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -345,6 +351,50 @@ describe('two people saving at the same moment (04 §F.3)', () => {
     expect(refusals(sameMobile)).toEqual(['DUPLICATE_EMPLOYEE_MOBILE']);
     expect(statuses(sameName)).toEqual([201, 409]);
     expect(refusals(sameName)).toEqual(['DUPLICATE_CASHIER_NAME']);
+  });
+
+  it('two cashiers with one PIN at once: one is made (04 #78, lock 7101)', async () => {
+    const responses = await atOnce(2, () =>
+      send('POST', '/cashiers', { name: `Cashier ${randomUUID()}`, pin: '6474', role: 'cashier' }),
+    );
+
+    expect(statuses(responses)).toEqual([201, 409]);
+    expect(refusals(responses)).toEqual(['DUPLICATE_CASHIER_PIN']);
+  });
+
+  it('two counters with one name at once: one is added (04 #69)', async () => {
+    const responses = await atOnce(2, () => send('POST', '/terminals', { name: 'Counter Race' }));
+
+    expect(statuses(responses)).toEqual([201, 409]);
+    expect(refusals(responses)).toEqual(['DUPLICATE_TERMINAL_NAME']);
+  });
+
+  it('one cashier assigned to two counters at once ends up on one (04 #71, §D.5)', async () => {
+    const made = await send('POST', '/cashiers', { name: 'Assign Race', role: 'cashier' });
+    const cashierCode = CreateCashierResponse.parse(made.json()).cashier.code;
+    const a = await send('POST', '/terminals', { name: 'Race A' });
+    const b = await send('POST', '/terminals', { name: 'Race B' });
+    const codes = [TerminalRow.parse(a.json()).code, TerminalRow.parse(b.json()).code];
+
+    const responses = await Promise.all(
+      codes.map((code) =>
+        app.inject({
+          method: 'PUT',
+          url: `${BASE}/terminals/${code}/assigned-cashier`,
+          headers: { ...CLIENT_HEADERS, cookie },
+          payload: { cashierCode },
+        }),
+      ),
+    );
+
+    expect(statuses(responses)).toEqual([200, 200]);
+    const assigned = await scratch.db
+      .selectFrom('staff.terminals as t')
+      .innerJoin('staff.cashiers as c', 'c.id', 't.assigned_cashier_id')
+      .select('t.code')
+      .where('c.code', '=', cashierCode)
+      .execute();
+    expect(assigned).toHaveLength(1);
   });
 
   it('costs and margins of the same products saved crosswise never block each other', async () => {
