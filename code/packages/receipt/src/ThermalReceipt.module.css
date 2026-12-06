@@ -1,0 +1,116 @@
+/*
+ * The receipt is the only place raw colours are allowed (05 §D.7.2): a 1-bit thermal head prints
+ * black on white whatever the theme, so the two values are declared once here as receipt constants.
+ */
+.paper80,
+.paper58 {
+  --receipt-ink: #000;
+  --receipt-paper: #fff;
+  position: relative;
+  box-sizing: border-box;
+  padding: 18px 14px 22px;
+  background: var(--receipt-paper);
+  color: var(--receipt-ink);
+  font-family: var(--font-mono);
+  font-weight: 500;
+  line-height: 1.45;
+  font-feature-settings: 'tnum' 1;
+  overflow-wrap: anywhere;
+}
+
+.paper80 {
+  width: 302px;
+  font-size: 11px;
+}
+
+.paper58 {
+  width: 219px;
+  font-size: 9.5px;
+}
+
+.watermark {
+  position: absolute;
+  top: 44%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  transform: rotate(-24deg);
+  font: 800 30px/1 var(--font-body);
+  letter-spacing: 0.12em;
+  color: color-mix(in srgb, var(--receipt-ink) 12%, transparent);
+  pointer-events: none;
+}
+
+.head {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.block {
+  display: block;
+}
+
+.title {
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  margin-top: 4px;
+}
+
+.duplicate {
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.rule,
+.ruleEnd {
+  border-top: 1px dashed var(--receipt-ink);
+}
+
+.rule {
+  margin: 8px 0;
+}
+
+.ruleEnd {
+  margin: 10px 0 8px;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bold {
+  font-weight: 700;
+}
+
+.line {
+  display: grid;
+  margin-bottom: 4px;
+}
+
+.test {
+  padding: 12px 0;
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 800;
+  font-size: 2em;
+  line-height: 1.2;
+  margin-top: 6px;
+}
+
+.paid {
+  margin-top: 6px;
+}
+
+.foot {
+  text-align: center;
+}

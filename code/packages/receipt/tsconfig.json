@@ -1,4 +1,7 @@
 {
-  "extends": "@vp/tsconfig/library.json",
-  "include": ["src", "test"]
+  "extends": "@vp/tsconfig/react.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src", "test", "vitest.config.ts"]
 }
