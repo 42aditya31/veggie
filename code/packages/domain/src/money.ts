@@ -28,3 +28,11 @@ export function formatInr(paise: number, options: { decimals?: 'auto' | 2 } = {}
   const format = options.decimals === 2 || !Number.isInteger(rupees) ? withPaise : wholeRupees;
   return `₹${format.format(rupees)}`;
 }
+
+/**
+ * A signed amount: "+" for zero and above, "−" (U+2212, no space) below, then `formatInr` of the
+ * size. The POS "Round off" line is "+₹0.40" / "−₹0.25" (pos/pages/billing.md, POS v3 L645).
+ */
+export function formatSignedInr(paise: number, options: { decimals?: 'auto' | 2 } = {}): string {
+  return `${paise < 0 ? '−' : '+'}${formatInr(Math.abs(paise), options)}`;
+}

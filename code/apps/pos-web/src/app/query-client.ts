@@ -1,9 +1,8 @@
 import { QueryClient } from '@tanstack/react-query';
 
-/**
- * Query defaults from 05 §B.6.1. The retry predicate (`isRetryableRead`, 05 §B.7.5) depends on
- * the API client and is added with it. Until then queries do not retry.
- */
+import { queryRetry, queryRetryDelay } from '@/shared/api/retry';
+
+/** Query defaults from 05 §B.6.1. Mutation retries are explicit per endpoint class (B.7.4). */
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
@@ -12,9 +11,10 @@ export function createQueryClient(): QueryClient {
         gcTime: 10 * 60_000,
         refetchOnWindowFocus: true,
         refetchOnReconnect: true,
-        retry: false,
+        retry: queryRetry,
+        retryDelay: queryRetryDelay,
       },
-      mutations: { retry: false }, // mutation retries are explicit (05 §B.7.5)
+      mutations: { retry: false },
     },
   });
 }

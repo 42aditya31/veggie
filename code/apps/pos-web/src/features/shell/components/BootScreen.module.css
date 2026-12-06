@@ -1,0 +1,14 @@
+.screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  background: var(--bg);
+}
+
+.spin {
+  height: 24px;
+  color: var(--primary);
+}

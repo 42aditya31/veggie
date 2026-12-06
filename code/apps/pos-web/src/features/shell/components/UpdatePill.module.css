@@ -1,0 +1,24 @@
+.available,
+.required {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border: none;
+  font: 600 14px/1 var(--font-body);
+  white-space: nowrap;
+}
+
+.available {
+  background: var(--leaf-100);
+  color: var(--tonal-ink);
+}
+
+.required {
+  background: var(--amber-50);
+  color: var(--amber-text);
+}
+
+.available:disabled,
+.required:disabled {
+  opacity: 0.55;
+}

@@ -18,15 +18,22 @@
   "dependencies": {
     "@sentry/react": "catalog:",
     "@tanstack/react-query": "catalog:",
+    "@vp/api-core": "workspace:*",
+    "@vp/domain": "workspace:*",
+    "@vp/pos-contracts": "workspace:*",
+    "@vp/receipt": "workspace:*",
     "@vp/ui-tokens": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "zod": "catalog:"
+    "workbox-window": "catalog:",
+    "zod": "catalog:",
+    "zustand": "catalog:"
   },
   "devDependencies": {
     "@testing-library/dom": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

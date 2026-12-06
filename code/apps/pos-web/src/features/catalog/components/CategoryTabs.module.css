@@ -1,0 +1,39 @@
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px;
+  border-bottom: 1px solid var(--hairline);
+  overflow-x: auto;
+}
+
+.on,
+.off {
+  flex: none;
+  height: var(--control-48);
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  font: 600 16px/1 var(--font-body);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.on {
+  border: 1px solid transparent;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.off {
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+}

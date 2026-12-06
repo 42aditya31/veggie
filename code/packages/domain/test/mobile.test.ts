@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { normaliseMobile } from '../src';
+import { formatMobile, normaliseMobile } from '../src';
 
 describe('normaliseMobile', () => {
   it('keeps a plain 10-digit number as it is', () => {
@@ -22,5 +22,15 @@ describe('normaliseMobile', () => {
     expect(normaliseMobile('98200 123')).toBe('98200123');
     expect(normaliseMobile('')).toBe('');
     expect(normaliseMobile('abc')).toBe('');
+  });
+});
+
+describe('formatMobile (05 §B.13.3)', () => {
+  it('writes +91 and splits the 10 digits 5 + 5', () => {
+    expect(formatMobile('9833344556')).toBe('+91 98333 44556');
+  });
+
+  it('formats from any typed form', () => {
+    expect(formatMobile('+91 98333-44556')).toBe('+91 98333 44556');
   });
 });

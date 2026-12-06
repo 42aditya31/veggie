@@ -1,0 +1,18 @@
+.sheet {
+  position: absolute;
+  top: 64px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 35;
+  width: 340px;
+  padding: 16px;
+  border: none;
+  border-radius: var(--r-lg);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-dialog);
+  overflow-y: auto;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  cursor: pointer;
+}

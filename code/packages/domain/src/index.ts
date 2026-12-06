@@ -13,10 +13,11 @@ export {
 } from './bill';
 export { formatSeriesCode, fyCode } from './codes';
 export { businessDate, formatDate, formatPayMonth } from './dates';
-export { normaliseMobile } from './mobile';
-export { formatInr, formatRupeesPlain } from './money';
+export { fullName, type Unit, unitLabel, UNITS } from './labels';
+export { formatMobile, normaliseMobile } from './mobile';
+export { formatInr, formatRupeesPlain, formatSignedInr } from './money';
 export { isBigCostChange, priceFromCost } from './pricing';
-export { costOfQtyPaise, formatQtyNumber } from './quantity';
+export { costOfQtyPaise, formatQty, formatQtyNumber } from './quantity';
 export {
   advanceInstalmentPaise,
   monthsLeft,

@@ -1,0 +1,6 @@
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--primary);
+}

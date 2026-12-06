@@ -1,0 +1,43 @@
+.box {
+  flex: 1;
+  max-width: 520px;
+  height: var(--control-44);
+  margin-left: 12px;
+  padding: 0 8px 0 18px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink-4);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icon {
+  font-size: 20px;
+  display: flex;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  outline: none;
+  font: 500 16px/1 var(--font-body);
+  color: var(--ink);
+  user-select: text;
+}
+
+.input::placeholder {
+  color: var(--ink-4);
+}
+
+.kbd {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-xs);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  font: 600 13px/28px var(--font-body);
+  color: var(--ink-3);
+}

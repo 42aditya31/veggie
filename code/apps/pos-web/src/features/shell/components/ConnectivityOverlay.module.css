@@ -1,0 +1,55 @@
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  background: var(--scrim);
+  animation: global(vpFade) 100ms linear both;
+}
+
+.card {
+  width: 480px;
+  padding: 28px;
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-dialog);
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+  animation: global(vpModal) 100ms linear both;
+}
+
+.icon {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-pill);
+  background: var(--offline-bg);
+  color: var(--offline);
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+}
+
+.title {
+  margin: 6px 0 0;
+  font: 700 22px/1.2 var(--font-display);
+}
+
+.body {
+  margin: 0;
+  font: 500 15px/1.4 var(--font-body);
+  color: var(--ink-2);
+}
+
+.status {
+  margin: 0 0 8px;
+  font: 500 13px/1 var(--font-body);
+  color: var(--ink-3);
+  font-feature-settings: 'tnum' 1;
+}
+
+.button {
+  justify-self: stretch;
+}

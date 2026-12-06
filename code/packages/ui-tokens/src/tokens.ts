@@ -48,6 +48,10 @@ export const colors = {
   logoReversedLl: '#cde8d7',
   logoMono: '#000000',
   focusRing: '#3a9468',
+  // One-off colours of the POS design, named so CSS stays tokens-only (07 §4, 05 Appendix Z-6).
+  editChanged: '#fffdf5',
+  emptyIcon: '#c2ccc6',
+  onPrimaryMuted: '#cde8d7',
 } as const;
 
 export type ColorToken = keyof typeof colors;
@@ -138,4 +142,12 @@ export const controlHeights = {
   44: '44px',
   48: '48px',
   52: '52px',
+} as const;
+
+/** POS control heights under [data-density="pos"]: 56/64/72/96 for touch flows (05 §C.0). */
+export const posControlHeights = {
+  56: '56px',
+  64: '64px',
+  72: '72px',
+  96: '96px',
 } as const;

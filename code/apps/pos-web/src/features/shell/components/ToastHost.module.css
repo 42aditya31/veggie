@@ -1,0 +1,29 @@
+.region {
+  position: absolute;
+  top: 66px;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: var(--r-md);
+  background: var(--toast);
+  color: var(--on-toast);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 15px/1 var(--font-body);
+  animation: global(vpFade) 100ms linear both;
+}
+
+.icon {
+  font-size: 16px;
+  display: flex;
+  color: var(--leaf-300);
+}

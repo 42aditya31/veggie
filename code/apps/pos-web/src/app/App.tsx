@@ -1,17 +1,22 @@
-import styles from './App.module.css';
+import { Canvas, ConnectivityOverlay, ToastHost, useGlobalKeys } from '@/features/shell';
+
+import { PrintPreview } from './PrintPreview';
+import { ScreenHost } from './ScreenHost';
+import { useUpdateWatch } from './use-update-watch';
 
 /**
- * The POS is a single screen driven by a typed state machine, not a URL router (ADR-008,
- * 05 §B.4). The ScreenHost, OverlayHost and BlockingHost replace this placeholder when the
- * shell feature lands.
+ * One fixed canvas, no URL router (ADR-008, 05 §B.4): the screen layer, the toast and the blocking
+ * connectivity layer. Overlays of the billing screen render inside it.
  */
 export function App() {
+  useGlobalKeys();
+  useUpdateWatch();
   return (
-    <main className={styles.screen}>
-      <h1 className={styles.title}>Veggie Point POS</h1>
-      <p className={styles.note}>
-        Workspace foundation is running. Screens are built from 05_POS_FRONTEND_SPEC.md.
-      </p>
-    </main>
+    <Canvas>
+      <ScreenHost />
+      <ToastHost />
+      <PrintPreview />
+      <ConnectivityOverlay />
+    </Canvas>
   );
 }

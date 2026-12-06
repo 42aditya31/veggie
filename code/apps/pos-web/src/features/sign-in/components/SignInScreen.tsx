@@ -1,0 +1,278 @@
+import type { SessionOptionsResponse } from '@vp/pos-contracts';
+import { Icon } from '@vp/ui-tokens/icons';
+import { useState } from 'react';
+
+import { useKeyAction, useRuntime, playSound, useUiStore } from '@/features/shell';
+import { isApiError, isNoAnswer } from '@/shared/api/api-error';
+import { initials } from '@/shared/lib/format';
+import { AuthBackdrop } from '@/shared/ui/AuthBackdrop';
+import { MonogramTile } from '@/shared/ui/MonogramTile';
+import { NoticePill } from '@/shared/ui/NoticePill';
+import { PillButton } from '@/shared/ui/PillButton';
+
+import { useSessionOptions } from '../api/use-session-options';
+import { useSignIn } from '../api/use-sign-in';
+import { signInError } from '../lib/sign-in-validation';
+import { useSessionStore } from '../stores/session-store';
+import styles from './SignInScreen.module.css';
+
+type Terminal = SessionOptionsResponse['terminals'][number];
+type Cashier = SessionOptionsResponse['cashiers'][number];
+
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'] as const;
+
+function statusText(t: Terminal): string {
+  if (t.status === 'locked') return 'Locked';
+  if (t.status === 'in_use')
+    return t.inUseBy === null ? 'In use' : `In use · ${t.inUseBy.shortName}`;
+  return 'Free';
+}
+
+/** "Sign in to a counter" (05 §C.2, POS v3 L176–190). */
+export function SignInScreen() {
+  const screen = useUiStore((s) => s.screen);
+  const notice = screen.kind === 'signIn' ? screen.notice : null;
+  const pairedCode = useSessionStore((s) => s.terminalCode);
+  const { connectivity } = useRuntime();
+  const options = useSessionOptions();
+  const signIn = useSignIn();
+  const [cashierCode, setCashierCode] = useState<string | null>(null);
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState('');
+  const [shake, setShake] = useState(0);
+
+  const data = options.data;
+  // The paired counter is always the selection (05 §C.2.2, 02 §6.2).
+  const terminalCode = data?.pairedTerminalCode ?? pairedCode;
+  const terminal = data?.terminals.find((t) => t.code === terminalCode) ?? null;
+  const cashier = data?.cashiers.find((c) => c.code === cashierCode) ?? null;
+
+  const fail = (message: string) => {
+    playSound('bop');
+    setError(message);
+    setPin('');
+    setShake((n) => n + 1);
+  };
+
+  const press = (key: (typeof KEYS)[number]) => {
+    if (signIn.isPending) return;
+    setError('');
+    setPin((p) => (key === '⌫' ? p.slice(0, -1) : key === 'C' ? '' : (p + key).slice(0, 4)));
+  };
+
+  const submit = () => {
+    if (signIn.isPending || data === undefined) return;
+    const clientError = signInError({ terminal, cashierCode, pinLength: pin.length });
+    if (clientError !== null || terminal === null || cashierCode === null) {
+      fail(clientError ?? 'Pick a counter');
+      return;
+    }
+    signIn.mutate(
+      { terminalCode: terminal.code, cashierCode, pin },
+      {
+        onError: (e) => {
+          if (isNoAnswer(e)) {
+            setPin('');
+            connectivity.reportFailure();
+          } else fail(isApiError(e) ? e.message : 'Something went wrong. Try again.');
+        },
+      },
+    );
+  };
+
+  useKeyAction('pinDigit', ({ digit }) => {
+    if (digit >= '0' && digit <= '9') press(digit as (typeof KEYS)[number]);
+  });
+  useKeyAction('pinBackspace', () => {
+    press('⌫');
+  });
+  useKeyAction('signIn', submit);
+
+  const takeover =
+    terminal !== null && terminal.inUseBy !== null && terminal.inUseBy.cashierCode !== cashierCode
+      ? terminal.inUseBy
+      : null;
+  const label =
+    terminal !== null && cashier !== null
+      ? `Sign in as ${cashier.shortName} on ${terminal.name}`
+      : 'Sign in';
+  const isReady = terminal !== null && cashier !== null && pin.length === 4;
+
+  return (
+    <AuthBackdrop>
+      <div className={styles.card}>
+        <div className={styles.header}>
+          <MonogramTile size={48} />
+          <span className={styles.titles}>
+            <h1 className={styles.title}>Sign in to a counter</h1>
+            <span className={styles.sub}>
+              Each cashier bills under their own ID. Bills and edits are logged to it.
+            </span>
+          </span>
+          <span className={styles.grow} />
+          {notice !== null && <NoticePill text={notice} />}
+        </div>
+
+        {options.isError ? (
+          <div className={styles.loadError} role="alert">
+            <span>Something went wrong. Try again.</span>
+            <button type="button" className={styles.retry} onClick={() => void options.refetch()}>
+              Try again
+            </button>
+            {isApiError(options.error) && options.error.requestId !== null && (
+              <span className={styles.details}>Request {options.error.requestId}</span>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className={styles.column}>
+              <span className={styles.overline}>1 · Counter</span>
+              {data === undefined
+                ? [0, 1, 2].map((i) => <span key={i} className={styles.placeholder} />)
+                : data.terminals.map((t) => (
+                    <CounterCard key={t.code} terminal={t} selected={t.code === terminalCode} />
+                  ))}
+              {takeover !== null && terminal !== null && (
+                <span className={styles.note}>
+                  <span className={styles.noteIcon}>
+                    <Icon name="alert" />
+                  </span>
+                  Signing in here ends {takeover.shortName}’s session on {terminal.name}.
+                </span>
+              )}
+            </div>
+
+            <div className={styles.column}>
+              <span className={styles.overline}>2 · Cashier</span>
+              {data?.cashiers.length === 0 ? (
+                <p className={styles.empty}>No cashiers yet. Add one in the back office.</p>
+              ) : (
+                <div className={styles.cashiers}>
+                  {data === undefined
+                    ? [0, 1, 2].map((i) => <span key={i} className={styles.placeholderSmall} />)
+                    : data.cashiers.map((c) => (
+                        <CashierCard
+                          key={c.code}
+                          cashier={c}
+                          selected={c.code === cashierCode}
+                          onPick={() => {
+                            setCashierCode(c.code);
+                            setPin('');
+                            setError('');
+                          }}
+                        />
+                      ))}
+                </div>
+              )}
+
+              <div className={styles.pinHead}>
+                <span className={styles.overline}>3 · PIN</span>
+                <span className={styles.hint}>
+                  {cashierCode === null ? 'Pick your name first' : ''}
+                </span>
+              </div>
+              <div className={styles.pinRow}>
+                <div
+                  key={shake}
+                  className={shake > 0 ? styles.dotsShake : styles.dots}
+                  role="img"
+                  aria-label={`PIN, ${String(pin.length)} of 4 digits`}
+                >
+                  {[0, 1, 2, 3].map((i) => (
+                    <span key={i} className={styles.box}>
+                      <span className={i < pin.length ? styles.dotOn : styles.dotOff} />
+                    </span>
+                  ))}
+                </div>
+                <span className={styles.error} role={error === '' ? undefined : 'alert'}>
+                  {error}
+                </span>
+              </div>
+              <div className={styles.keypad}>
+                {KEYS.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={styles.key}
+                    disabled={data === undefined || signIn.isPending}
+                    aria-label={k === 'C' ? 'Clear PIN' : k === '⌫' ? 'Delete last digit' : k}
+                    onClick={() => {
+                      press(k);
+                    }}
+                  >
+                    {k === '⌫' ? <Icon name="backspace" /> : k}
+                  </button>
+                ))}
+              </div>
+              <PillButton hint="Enter" ready={isReady} busy={signIn.isPending} onClick={submit}>
+                {label}
+              </PillButton>
+            </div>
+          </>
+        )}
+      </div>
+    </AuthBackdrop>
+  );
+}
+
+function CounterCard({ terminal, selected }: { terminal: Terminal; selected: boolean }) {
+  const dot =
+    terminal.status === 'locked'
+      ? styles.dotLocked
+      : terminal.status === 'in_use'
+        ? styles.dotInUse
+        : styles.dotFree;
+  return (
+    <button
+      type="button"
+      className={[
+        styles.counter,
+        selected ? styles.counterSelected : '',
+        terminal.status === 'locked' ? styles.counterLocked : '',
+      ].join(' ')}
+      aria-pressed={selected}
+      // Only the device's own unlocked counter can be picked; others are read-only (PB-OQ-2).
+      disabled={!terminal.selectable}
+    >
+      <span className={styles.counterName}>{terminal.name}</span>
+      <span className={styles.counterCode}>{terminal.code}</span>
+      <span className={styles.counterLocation}>{terminal.location}</span>
+      <span className={styles.counterStatus}>
+        <span className={dot} />
+        {statusText(terminal)}
+      </span>
+    </button>
+  );
+}
+
+function CashierCard({
+  cashier,
+  selected,
+  onPick,
+}: {
+  cashier: Cashier;
+  selected: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={[styles.cashier, selected ? styles.cashierSelected : ''].join(' ')}
+      aria-pressed={selected}
+      onClick={onPick}
+    >
+      <span
+        className={cashier.role === 'manager' ? styles.avatarManager : styles.avatarCashier}
+        aria-hidden
+      >
+        {initials(cashier.name)}
+      </span>
+      <span className={styles.cashierText}>
+        <span className={styles.cashierName}>{cashier.shortName}</span>
+        <span className={styles.cashierMeta}>
+          {cashier.code} · {cashier.role === 'manager' ? 'Manager' : 'Cashier'}
+        </span>
+      </span>
+    </button>
+  );
+}

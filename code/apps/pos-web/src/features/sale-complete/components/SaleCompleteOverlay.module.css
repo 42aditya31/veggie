@@ -1,0 +1,153 @@
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: var(--leaf);
+  color: var(--on-primary);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  text-align: center;
+  animation: global(vpFade) 100ms linear both;
+  /* The content lets clicks through to the catcher; only the buttons take them. */
+  pointer-events: none;
+}
+
+.catcher {
+  position: absolute;
+  inset: 0;
+  border: none;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.check {
+  width: 88px;
+  height: 88px;
+}
+
+.ring {
+  fill: none;
+  stroke: color-mix(in srgb, var(--on-primary) 35%, transparent);
+  stroke-width: 1.2;
+}
+
+.tick {
+  fill: none;
+  stroke: var(--on-primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 40;
+  animation: global(vpCheck) 200ms cubic-bezier(0.2, 0, 0, 1) 40ms both;
+}
+
+.headline {
+  font: 800 56px/1 var(--font-display);
+  letter-spacing: -0.02em;
+  font-feature-settings: 'tnum' 1;
+}
+
+.split {
+  font: 500 20px/1.4 var(--font-body);
+  opacity: 0.92;
+  font-feature-settings: 'tnum' 1;
+}
+
+.billNo {
+  font: 500 15px/1 var(--font-mono);
+  opacity: 0.8;
+}
+
+.rows {
+  display: grid;
+  gap: 8px;
+  width: 480px;
+  margin-top: 6px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--on-primary) 14%, transparent);
+  text-align: left;
+}
+
+.rowIcon {
+  font-size: 20px;
+  display: flex;
+}
+
+.rowText {
+  flex: 1;
+  font: 500 15px/1.3 var(--font-body);
+}
+
+.badgeBusy,
+.badgeOk,
+.badgeFail {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  font: 700 12px/26px var(--font-body);
+  white-space: nowrap;
+}
+
+.badgeBusy {
+  background: color-mix(in srgb, var(--on-primary) 22%, transparent);
+  color: var(--on-primary);
+}
+
+.badgeOk {
+  background: var(--surface);
+  color: var(--success);
+}
+
+.badgeFail {
+  background: var(--surface);
+  color: var(--danger);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.ghost,
+.filled {
+  position: relative;
+  pointer-events: auto;
+  height: var(--control-52);
+  padding: 0 20px;
+  border-radius: var(--r-pill);
+  font: 600 15px/1 var(--font-body);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.ghost {
+  border: 1px solid color-mix(in srgb, var(--on-primary) 60%, transparent);
+  background: transparent;
+  color: var(--on-primary);
+}
+
+.filled {
+  border: 1px solid var(--surface);
+  background: var(--surface);
+  color: var(--primary);
+}
+
+.hint {
+  font: 500 14px/1 var(--font-body);
+  opacity: 0.8;
+}
