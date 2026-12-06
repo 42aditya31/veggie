@@ -137,6 +137,14 @@
     {
       "key": "closeDate",
       "value": "2026-12-06"
+    },
+    {
+      "key": "reportFrom",
+      "value": "2026-11-30"
+    },
+    {
+      "key": "reportTo",
+      "value": "2026-12-06"
     }
   ],
   "item": [
@@ -451,6 +459,29 @@
       "name": "3 · Staff & roles (owner)",
       "description": "Spec 04 §C.14.",
       "item": [
+        {
+          "name": "Staff cards",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/staff/overview",
+              "host": ["{{api}}"],
+              "path": ["staff", "overview"]
+            },
+            "description": "#82. Back-office logins (owner first, with `lastSeenAt`) and active cashiers, with the counter they bill on."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
         {
           "name": "Permission matrix",
           "request": {
@@ -2313,6 +2344,114 @@
       "description": "Spec 04 §C.6 (#30) and §C.13 (#75, #81). These need a customer, a counter or a cashier in your database: customers and counters come with the POS work, a cashier comes from **4 · Employees → Add employee** with `createPosLogin: true`.",
       "item": [
         {
+          "name": "Customers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/customers?filter=all&sort=-lastSeenAt",
+              "host": ["{{api}}"],
+              "path": ["customers"],
+              "query": [
+                {
+                  "key": "filter",
+                  "value": "all"
+                },
+                {
+                  "key": "sort",
+                  "value": "-lastSeenAt"
+                }
+              ]
+            },
+            "description": "#26. `q` (3+ digits search the mobile), `filter` all | udhaar, `sort` -lastSeenAt | -udhaarDue | name, `limit`, `cursor`."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/customers/{{customerId}}",
+              "host": ["{{api}}"],
+              "path": ["customers", "{{customerId}}"]
+            },
+            "description": "#27. Drawer header, stats, `hasLedger`."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer ledger",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/customers/{{customerId}}/ledger",
+              "host": ["{{api}}"],
+              "path": ["customers", "{{customerId}}", "ledger"]
+            },
+            "description": "#28. Oldest first, running balance over the whole history."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer bills",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/customers/{{customerId}}/bills?limit=20",
+              "host": ["{{api}}"],
+              "path": ["customers", "{{customerId}}", "bills"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "#29. Newest first, with the modes each bill was paid in."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
           "name": "Take udhaar payment",
           "request": {
             "method": "POST",
@@ -2717,7 +2856,7 @@
     },
     {
       "name": "10 · Dashboard & day close",
-      "description": "Spec 04 §C.2 (#5) and §C.8 (#34–#38). Set `closeDate` to a business date (today or earlier).",
+      "description": "Spec 04 §C.2 (#4–#8) and §C.8 (#34–#38). Set `closeDate` to a business date (today or earlier).",
       "item": [
         {
           "name": "What needs attention",
@@ -2730,6 +2869,122 @@
               "path": ["dashboard", "attention"]
             },
             "description": "#5. Costs not entered, bills due, salary left (owner only), mismatches, low stock, day not closed."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/dashboard/summary?range=today",
+              "host": ["{{api}}"],
+              "path": ["dashboard", "summary"],
+              "query": [
+                {
+                  "key": "range",
+                  "value": "today"
+                }
+              ]
+            },
+            "description": "#4. `range` today | last_7_days | this_month. Owner-only figures are missing for the Manager."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Top products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/dashboard/top-products?date={{closeDate}}",
+              "host": ["{{api}}"],
+              "path": ["dashboard", "top-products"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{closeDate}}"
+                }
+              ]
+            },
+            "description": "#6. Top 5 of a day by amount."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sales by hour",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/dashboard/sales-by-hour?date={{closeDate}}",
+              "host": ["{{api}}"],
+              "path": ["dashboard", "sales-by-hour"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{closeDate}}"
+                }
+              ]
+            },
+            "description": "#7. 14 slots, 7 AM … 8 PM (IST)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Money flow",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/dashboard/money-flow?range=last_7_days",
+              "host": ["{{api}}"],
+              "path": ["dashboard", "money-flow"],
+              "query": [
+                {
+                  "key": "range",
+                  "value": "last_7_days"
+                }
+              ]
+            },
+            "description": "#8. At least 7 days; `inRange` marks the range's days."
           },
           "response": [],
           "event": [
@@ -2976,6 +3231,144 @@
               "script": {
                 "type": "text/javascript",
                 "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "13 · Reports",
+      "description": "Spec 04 §C.9 (#39–#41). Set `reportFrom` and `reportTo` (business dates, at most 92 days, `reportTo` not after today).",
+      "item": [
+        {
+          "name": "Daily sales",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/reports/daily-sales?from={{reportFrom}}&to={{reportTo}}",
+              "host": ["{{api}}"],
+              "path": ["reports", "daily-sales"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{reportFrom}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{reportTo}}"
+                }
+              ]
+            },
+            "description": "#39. Every day, totals, best day, the period before."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Payment modes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/reports/payment-modes?from={{reportFrom}}&to={{reportTo}}",
+              "host": ["{{api}}"],
+              "path": ["reports", "payment-modes"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{reportFrom}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{reportTo}}"
+                }
+              ]
+            },
+            "description": "#40. Cash and UPI per day, shares, split bills."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wastage",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/reports/wastage?from={{reportFrom}}&to={{reportTo}}",
+              "host": ["{{api}}"],
+              "path": ["reports", "wastage"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{reportFrom}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{reportTo}}"
+                }
+              ]
+            },
+            "description": "#41. Costs for the owner only (AB-OQ-12)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Too long a period (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{api}}/reports/daily-sales?from=2026-01-01&to={{reportTo}}",
+              "host": ["{{api}}"],
+              "path": ["reports", "daily-sales"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-01-01"
+                },
+                {
+                  "key": "to",
+                  "value": "{{reportTo}}"
+                }
+              ]
+            },
+            "description": "Over 92 days: \"Pick a shorter period.\""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('status 400', () => pm.response.to.have.status(400));"]
               }
             }
           ]

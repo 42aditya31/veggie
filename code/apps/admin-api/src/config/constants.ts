@@ -94,3 +94,6 @@ export const UPI_RECEIPTS_LIMIT = 1_000;
 
 /** The opening float offered when no earlier day was closed: ₹2,000 (04 #36). */
 export const DEFAULT_OPENING_FLOAT_PAISE = 200_000;
+
+/** A customer's udhaar ledger shows at most its newest rows (04 #28). */
+export const LEDGER_ROWS_LIMIT = 1_000;

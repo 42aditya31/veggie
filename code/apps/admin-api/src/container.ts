@@ -31,6 +31,8 @@ import { createPricesRepository } from './modules/prices/prices.repository';
 import { createPricesService } from './modules/prices/prices.service';
 import { createProductsRepository } from './modules/products/products.repository';
 import { createProductsService } from './modules/products/products.service';
+import { createReportsRepository } from './modules/reports/reports.repository';
+import { createReportsService } from './modules/reports/reports.service';
 import { createSettingsRepository } from './modules/settings/settings.repository';
 import { createSettingsService } from './modules/settings/settings.service';
 import { createStaffRepository } from './modules/staff/staff.repository';
@@ -47,6 +49,7 @@ import { createFilesRepository } from './shared/repositories/files.repository';
 import { createNumberSeriesRepository } from './shared/repositories/number-series.repository';
 import { createOutboxRepository } from './shared/repositories/outbox.repository';
 import { createPinRegistryRepository } from './shared/repositories/pin-registry.repository';
+import { createSalesFiguresRepository } from './shared/repositories/sales-figures.repository';
 
 export interface ContainerOverrides {
   db?: Database;
@@ -188,15 +191,18 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
     audit,
     clock,
   });
+  const figures = createSalesFiguresRepository();
   const dashboard = createDashboardService({
     db,
     repo: createDashboardRepository(),
+    figures,
     prices,
     expenses,
     employees,
     stock,
     clock,
   });
+  const reports = createReportsService({ db, repo: createReportsRepository(), figures, clock });
   const dayClose = createDayCloseService({
     db,
     repo: createDayCloseRepository(),
@@ -246,6 +252,7 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
     posAdmin,
     bills,
     dashboard,
+    reports,
     dayClose,
     events,
     jobs,

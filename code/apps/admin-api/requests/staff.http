@@ -1,6 +1,9 @@
 ### Staff & roles (04 §C.14), owner only. Sign in as the owner first with auth.http.
 # Mutations need X-VP-Client (04 §E.4).
 
+### The staff cards: logins and counter staff (04 #82)
+GET http://localhost:4001/api/admin/v1/staff/overview
+
 ### The enforced permission matrix (04 #83)
 GET http://localhost:4001/api/admin/v1/permissions/matrix
 

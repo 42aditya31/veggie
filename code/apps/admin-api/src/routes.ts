@@ -14,6 +14,7 @@ import { registerPayrollRoutes } from './modules/payroll/payroll.routes';
 import { registerPosAdminRoutes } from './modules/pos-admin/pos-admin.routes';
 import { registerPricesRoutes } from './modules/prices/prices.routes';
 import { registerProductsRoutes } from './modules/products/products.routes';
+import { registerReportsRoutes } from './modules/reports/reports.routes';
 import { registerSettingsRoutes } from './modules/settings/settings.routes';
 import { registerStaffRoutes } from './modules/staff/staff.routes';
 import { registerStockRoutes } from './modules/stock/stock.routes';
@@ -42,5 +43,6 @@ export function registerRoutes(api: ApiInstance, c: Container): void {
   registerBillsRoutes(api, c.bills);
   registerDashboardRoutes(api, c.dashboard);
   registerDayCloseRoutes(api, c.dayClose);
+  registerReportsRoutes(api, c.reports);
   registerEventsRoutes(api, c.events.hub, c.auth);
 }

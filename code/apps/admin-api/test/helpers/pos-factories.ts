@@ -53,7 +53,12 @@ export interface BillInput {
   mode?: 'cash' | 'upi' | 'credit';
   customerName?: string;
   customerMobile?: string | null;
+  customerId?: number;
   status?: 'completed' | 'voided';
+  /** Pays the total in two parts: this much by UPI, the rest in `mode` (cash by default). */
+  upiPartPaise?: number;
+  /** No payment row (a voided bill whose money went back). */
+  unpaid?: boolean;
 }
 
 /** A completed bill (rev 1) with its lines and one sale payment of its total. */
@@ -73,6 +78,7 @@ export function createBill(tdb: TestDb, input: BillInput) {
         status: input.status ?? 'completed',
         customer_name_snapshot: input.customerName ?? 'Walk-in',
         customer_mobile: input.customerMobile ?? null,
+        customer_id: input.customerId ?? null,
         subtotal_paise: total,
         round_off_paise: 0,
         total_paise: total,
@@ -98,18 +104,25 @@ export function createBill(tdb: TestDb, input: BillInput) {
         })),
       )
       .execute();
-    if (total > 0) {
+    const upi = input.upiPartPaise ?? 0;
+    const parts = [
+      { mode: input.mode ?? 'cash', amount: total - upi },
+      { mode: 'upi', amount: upi },
+    ].filter((part) => part.amount > 0 && input.unpaid !== true);
+    if (parts.length > 0) {
       await tdb.db
         .insertInto('sales.bill_payments')
-        .values({
-          bill_id: bill.id,
-          rev: 1,
-          direction: 'sale',
-          mode: input.mode ?? 'cash',
-          amount_paise: total,
-          business_date: input.businessDate,
-          created_at: input.createdAt,
-        })
+        .values(
+          parts.map((part) => ({
+            bill_id: bill.id,
+            rev: 1,
+            direction: 'sale',
+            mode: part.mode,
+            amount_paise: part.amount,
+            business_date: input.businessDate,
+            created_at: input.createdAt,
+          })),
+        )
         .execute();
     }
     return { ...bill, totalPaise: total };

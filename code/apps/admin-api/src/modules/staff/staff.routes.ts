@@ -2,6 +2,7 @@ import {
   createManagerLogin,
   deactivateManager,
   getPermissionMatrix,
+  getStaffOverview,
   resetManagerPin,
 } from '@vp/admin-contracts';
 
@@ -14,11 +15,17 @@ import type { StaffService } from './staff.service';
 
 const PIN_ISSUING_LIMIT = { max: PIN_ISSUING_RATE_LIMIT_PER_MINUTE, timeWindow: 60_000 };
 
-/**
- * Staff & roles endpoints #83–#86 (04 §C.14), Owner-only. #82 (staff cards) needs the POS view
- * `sales.terminal_live_status` and comes with it.
- */
+/** Staff & roles endpoints #82–#86 (04 §C.14), Owner-only. */
 export function registerStaffRoutes(app: ApiInstance, service: StaffService): void {
+  app.get(
+    routePath(getStaffOverview),
+    {
+      schema: { response: { 200: getStaffOverview.response[200] } },
+      config: { permission: getStaffOverview.auth },
+    },
+    () => service.overview(),
+  );
+
   app.get(
     routePath(getPermissionMatrix),
     {

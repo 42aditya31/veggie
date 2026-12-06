@@ -3,8 +3,20 @@ import type { EndpointContract } from '@vp/api-core';
 import { listActivity, streamEvents } from './activity';
 import { login, logout, me } from './auth';
 import { getBill, listBills, reprintBill } from './bills';
-import { receiveUdhaarPayment } from './customers';
-import { getDashboardAttention } from './dashboard';
+import {
+  getCustomer,
+  getCustomerLedger,
+  listCustomerBills,
+  listCustomers,
+  receiveUdhaarPayment,
+} from './customers';
+import {
+  getDashboardAttention,
+  getDashboardSummary,
+  getMoneyFlow,
+  getSalesByHour,
+  getTopProducts,
+} from './dashboard';
 import {
   approveDayClose,
   getDayClose,
@@ -65,11 +77,13 @@ import {
   updateMargins,
   updateProduct,
 } from './products';
+import { getDailySalesReport, getPaymentModesReport, getWastageReport } from './reports';
 import { changeOwnerApprovalPin, getSettings, updateSettings } from './settings';
 import {
   createManagerLogin,
   deactivateManager,
   getPermissionMatrix,
+  getStaffOverview,
   resetManagerPin,
 } from './staff';
 import {
@@ -157,6 +171,10 @@ export const adminContracts = {
   changeOwnerApprovalPin,
   listActivity,
   streamEvents,
+  listCustomers,
+  getCustomer,
+  getCustomerLedger,
+  listCustomerBills,
   receiveUdhaarPayment,
   listTerminals,
   createTerminal,
@@ -175,12 +193,20 @@ export const adminContracts = {
   listBills,
   getBill,
   reprintBill,
+  getDashboardSummary,
   getDashboardAttention,
+  getTopProducts,
+  getSalesByHour,
+  getMoneyFlow,
   getPaymentsSummary,
   listUpiReceipts,
   getDayClose,
   approveDayClose,
   reopenDayClose,
+  getDailySalesReport,
+  getPaymentModesReport,
+  getWastageReport,
+  getStaffOverview,
   getPermissionMatrix,
   createManagerLogin,
   resetManagerPin,

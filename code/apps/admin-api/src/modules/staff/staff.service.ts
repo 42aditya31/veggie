@@ -5,6 +5,7 @@ import {
   PERMISSIONS,
   type PermissionMatrixResponse,
   type ResetManagerPinResponse,
+  type StaffOverviewResponse,
 } from '@vp/admin-contracts';
 import type { Database } from '@vp/database';
 
@@ -26,7 +27,7 @@ import type { PinRegistry } from '@/shared/pin-registry';
 import type { AuditRepository } from '@/shared/repositories/audit.repository';
 import { inTransaction } from '@/shared/transaction';
 
-import { toAdminUserRow } from './staff.mapper';
+import { toAdminUserRow, toCounterCard } from './staff.mapper';
 import type { StaffRepository } from './staff.repository';
 
 export interface NewOwner {
@@ -55,7 +56,7 @@ export type ResetOwnerPinResult =
   { ok: true; revokedSessions: number } | { ok: false; reason: 'not_active_owner' };
 
 /**
- * Back-office users: the Owner-only Staff & roles endpoints (04 §C.14 #83–#86), and the owner
+ * Back-office users: the Owner-only Staff & roles endpoints (04 §C.14 #82–#86), and the owner
  * bootstrap and PIN reset run from the server command line (04 §D.7, 02 §6.1). The command-line
  * methods return expected refusals as results for the command to explain, not as HTTP errors.
  */
@@ -78,6 +79,19 @@ export function createStaffService(d: {
   }
 
   return {
+    /** #82: the staff cards, from the logins and the cashiers. */
+    async overview(): Promise<StaffOverviewResponse> {
+      const users = await d.repo.backOffice(d.db);
+      const cashiers = await d.repo.counter(d.db);
+      return {
+        backOffice: users.map((u) => ({
+          ...toAdminUserRow(u, u.employee_code),
+          lastSeenAt: u.last_seen_at === null ? null : u.last_seen_at.toISOString(),
+        })),
+        counter: cashiers.map(toCounterCard),
+      };
+    },
+
     /** #83: generated from ROLE_PERMISSIONS, so the owner sees the map the server enforces. */
     permissionMatrix(): PermissionMatrixResponse {
       return {

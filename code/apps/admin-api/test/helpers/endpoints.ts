@@ -216,6 +216,18 @@ export const REQUESTS: Record<EndpointName, (s: Scenario) => EndpointRequest> = 
   listMismatches: none,
   countStock: (s) => ({ body: { productId: s.tracked.id, countedMilli: 9_000 } }),
 
+  listCustomers: () => ({ query: { filter: 'all', sort: '-lastSeenAt' } }),
+  getCustomer: (s) => ({ params: { id: s.customer.id } }),
+  getCustomerLedger: (s) => ({ params: { id: s.customer.id } }),
+  listCustomerBills: (s) => ({ params: { id: s.customer.id } }),
+  getDashboardSummary: () => ({ query: { range: 'today' } }),
+  getTopProducts: (s) => ({ query: { date: s.today } }),
+  getSalesByHour: (s) => ({ query: { date: s.today } }),
+  getMoneyFlow: () => ({ query: { range: 'last_7_days' } }),
+  getDailySalesReport: (s) => ({ query: { from: s.today, to: s.today } }),
+  getPaymentModesReport: (s) => ({ query: { from: s.today, to: s.today } }),
+  getWastageReport: (s) => ({ query: { from: s.today, to: s.today } }),
+  getStaffOverview: () => ({}),
   receiveUdhaarPayment: (s) => ({ params: { id: s.customer.id }, body: { amountPaise: 50_000 } }),
 
   getPaymentsSummary: (s) => ({ query: { date: s.today } }),

@@ -31,6 +31,21 @@ const OWNER_ONLY_KEYS: Partial<Record<EndpointName, readonly string[]>> = {
   // Wastage cost too (review F-15): cost ÷ quantity would give the hidden unit cost.
   getStockOverview: ['kpis.stockValueAtCostPaise', 'kpis.wastageToday.costPaise'],
   listWastage: ['items[].costPaise', 'summary.totalCostPaise'],
+  getWastageReport: [
+    'days[].costPaise',
+    'products[].costPaise',
+    'totals.costPaise',
+    'totals.pctOfSales',
+  ],
+  getDashboardSummary: [
+    'estGrossProfit',
+    'estGrossProfit.gpPct',
+    'estGrossProfit.valuePaise',
+    'strip.salaryStillToPayPaise',
+    'strip.stockValueAtCostPaise',
+    // The same figure as the stock page's wastage cost (review F-15).
+    'strip.wastageTodayPaise',
+  ],
   recordWastage: ['costPaise'],
   listEmployees: [
     'items[].monthlySalaryPaise',
@@ -71,6 +86,7 @@ const NOT_COMPARED: ReadonlySet<EndpointName> = new Set<EndpointName>([
   'getExpensePhoto',
   'updateExpenseBudgets',
   'getPermissionMatrix',
+  'getStaffOverview',
   'createManagerLogin',
   'resetManagerPin',
   'deactivateManager',

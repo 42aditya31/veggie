@@ -1,0 +1,11 @@
+### Daily sales (04 #39): from and to are business dates, both included, at most 92 days
+GET http://localhost:4001/api/admin/v1/reports/daily-sales?from=2026-11-30&to=2026-12-06
+
+### Payment modes (04 #40)
+GET http://localhost:4001/api/admin/v1/reports/payment-modes?from=2026-11-30&to=2026-12-06
+
+### Wastage (04 #41): no costs for the Manager
+GET http://localhost:4001/api/admin/v1/reports/wastage?from=2026-11-30&to=2026-12-06
+
+### Refused: more than 92 days ("Pick a shorter period.")
+GET http://localhost:4001/api/admin/v1/reports/daily-sales?from=2026-08-01&to=2026-12-06
