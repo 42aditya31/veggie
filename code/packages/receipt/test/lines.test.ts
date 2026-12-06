@@ -34,6 +34,8 @@ describe('receipt rows (05 §D.7.2, Admin v3 L224–237)', () => {
     expect(rows.total).toBe('₹185');
     expect(rows.paid).toBe('Paid: Cash + UPI');
     expect(receiptRows({ ...sale, paidModes: ['credit'] }).paid).toBe('Paid: Udhaar');
+    // A test bill has no payment: no empty "Paid:" line (05 §C.10.3).
+    expect(receiptRows({ ...sale, paidModes: [] }).paid).toBeNull();
   });
 
   it('prints the revision line of an edited or voided bill (OD-42)', () => {

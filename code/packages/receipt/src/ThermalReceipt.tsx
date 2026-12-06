@@ -88,7 +88,7 @@ export function ThermalReceipt({ model: m, paper, mode = 'preview' }: ThermalRec
         <span>TOTAL</span>
         <span>{rows.total}</span>
       </div>
-      <div className={styles.paid}>{rows.paid}</div>
+      {rows.paid !== null && <div className={styles.paid}>{rows.paid}</div>}
       <div className={styles.ruleEnd} />
       <div className={styles.foot}>
         <span className={styles.block}>Thank you · Fresh Everyday</span>

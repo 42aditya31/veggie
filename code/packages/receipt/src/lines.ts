@@ -20,7 +20,8 @@ export interface ReceiptRows {
   delivery: string | null;
   roundOff: string;
   total: string;
-  paid: string;
+  /** Null when nothing was paid (a test bill). */
+  paid: string | null;
 }
 
 /** The receipt's text rows (05 §D.7.2), pure and tested; the component only lays them out. */
@@ -49,6 +50,9 @@ export function receiptRows(m: ReceiptModel): ReceiptRows {
     delivery: m.deliveryPaise === null ? null : formatInr(m.deliveryPaise, { decimals: 2 }),
     roundOff: formatSignedInr(m.roundOffPaise, { decimals: 2 }),
     total: formatInr(m.totalPaise),
-    paid: `Paid: ${m.paidModes.map((mode) => MODE_LABELS[mode]).join(' + ')}`,
+    paid:
+      m.paidModes.length === 0
+        ? null
+        : `Paid: ${m.paidModes.map((mode) => MODE_LABELS[mode]).join(' + ')}`,
   };
 }
