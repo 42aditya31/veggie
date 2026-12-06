@@ -4,6 +4,18 @@ For whoever builds the Admin website (and their Claude). Read this before buildi
 
 **91 of 91 endpoints** are built and tested: all of them. Status: 6 December 2026.
 
+**Readiness** (the states of the completion plan): the 60 endpoints in `main` are **READY FOR FRONTEND**. The last 31 are **INTEGRATION TESTED**: their contracts are in review in PR #14 and the code in PR #15. They become READY FOR FRONTEND when both are merged; until then build against the contracts and fixtures of PR #14.
+
+| Task                 | Endpoints (spec 04 #) | State              |
+| -------------------- | --------------------- | ------------------ |
+| Cashiers & POS       | #68–#74, #76–#80      | INTEGRATION TESTED |
+| Invoices             | #31–#33               | INTEGRATION TESTED |
+| Payments & day close | #34–#37               | INTEGRATION TESTED |
+| Customers            | #26–#29               | INTEGRATION TESTED |
+| Dashboard            | #4, #6–#8             | INTEGRATION TESTED |
+| Reports              | #39–#41               | INTEGRATION TESTED |
+| Staff cards          | #82                   | INTEGRATION TESTED |
+
 The code is the truth: `adminContracts` in [`@vp/admin-contracts`](../../packages/admin-contracts/src/index.ts) lists every built endpoint with its path, schemas, errors and permission. The rules behind each one are in [spec 04](../../../docs/SPEC_TECHNICAL/04_ADMIN_BACKEND_SPEC.md); look for "**As built**" for decisions made while building.
 
 ## Which screens can be built now
@@ -110,6 +122,12 @@ pnpm dev:admin                              # website on :5173 and backend on :4
 - **Expenses:** salary and advance rows have `version: null` and are read-only. A likely duplicate answers 409 with `details.duplicateOf`. A budget of 0 means no budget.
 - **Photos:** send the file as multipart field `photo` to `uploadExpensePhoto`, then put its `fileId` in the expense as `photoFileId`.
 - **Category icons and colours are temporary**, until the design's own values arrive. Use what the API sends (`icon` is a name, `color` a hex value) and fall back as 03 says. Nothing to change in the website later.
+
+## Known limitations
+
+- Query plans were checked only against the indexes in the migrations, not on shop-sized data. The customer list sorts without an index on `last_seen_at`; fine for one shop's customers, worth an index if the list grows to many thousands.
+- AB-OQ-12: the Manager gets no wastage cost in the wastage report or the Dashboard strip (review F-15). Spec 03 still says these are visible; if the owner decides otherwise, the fields only need to stop being left out.
+- Enabling a cashier gives a new PIN (AB-OQ-19): the old one cannot be checked against the others, as PINs are stored hashed.
 
 ## Rules for working together
 

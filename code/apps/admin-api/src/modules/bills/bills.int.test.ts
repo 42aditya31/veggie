@@ -1,4 +1,5 @@
 import { BillDetailResponse, BillsResponse, ReprintResponse } from '@vp/admin-contracts';
+import { ErrorEnvelope } from '@vp/api-core';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -310,6 +311,16 @@ describe('POST /bills/{billNo}/reprints (04 #33)', () => {
       url: `/api/admin/v1/bills/${billNo}/reprints`,
       headers: { ...CLIENT_HEADERS, cookie },
     });
+
+  it('allows 30 reprints a minute per user (04 §E.8)', async () => {
+    for (let i = 0; i < 30; i += 1) {
+      expect((await reprint(shop.upi.bill_no)).statusCode).toBe(201);
+    }
+    const refused = await reprint(shop.upi.bill_no);
+
+    expect(refused.statusCode).toBe(429);
+    expect(ErrorEnvelope.parse(refused.json()).error.code).toBe('RATE_LIMITED');
+  });
 
   it('records each reprint in the audit log and changes nothing else', async () => {
     const before = await tdb.db.selectFrom('platform.app_events').select('seq').execute();

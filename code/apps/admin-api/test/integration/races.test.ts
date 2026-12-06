@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import {
   CountStockResponse,
   CreateCashierResponse,
+  EnableCashierResponse,
   ReceiveUdhaarResponse,
   SavedExpense,
   TerminalRow,
@@ -18,6 +19,7 @@ import { buildApp } from '@/app';
 import { buildTestApp, createTestContainer } from '../helpers/build-test-app';
 import {
   createAdminUser,
+  createCashier,
   createCustomer,
   createEmployee,
   createExpense,
@@ -360,6 +362,45 @@ describe('two people saving at the same moment (04 §F.3)', () => {
 
     expect(statuses(responses)).toEqual([201, 409]);
     expect(refusals(responses)).toEqual(['DUPLICATE_CASHIER_PIN']);
+  });
+
+  it('two cashiers enabled at once get different new PINs (04 #79, lock 7101)', async () => {
+    const a = await createCashier(scratch.db, { pin: '4401', active: false });
+    const b = await createCashier(scratch.db, { pin: '4402', active: false });
+
+    const responses = await Promise.all(
+      [a, b].map((cashier) => send('POST', `/cashiers/${cashier.code}/enable`, {})),
+    );
+
+    expect(statuses(responses)).toEqual([200, 200]);
+    const pins = responses.map((r) => EnableCashierResponse.parse(r.json()).pin);
+    expect(pins.every((pin) => pin !== undefined)).toBe(true);
+    expect(new Set(pins).size).toBe(2);
+  });
+
+  it('one cashier enabled and disabled at once ends in one of the two states (04 #79, #80)', async () => {
+    const cashier = await createCashier(scratch.db, { pin: '4403', active: false });
+
+    const responses = await Promise.all([
+      send('POST', `/cashiers/${cashier.code}/enable`, {}),
+      send('POST', `/cashiers/${cashier.code}/disable`, {}),
+    ]);
+
+    expect(statuses(responses)).toEqual([200, 200]);
+    const row = await scratch.db
+      .selectFrom('staff.cashiers')
+      .select('active')
+      .where('id', '=', cashier.id)
+      .executeTakeFirstOrThrow();
+    const last = await scratch.db
+      .selectFrom('platform.app_events')
+      .select('payload')
+      .where('type', '=', 'cashier.updated')
+      .where('entity_id', '=', cashier.code)
+      .orderBy('seq', 'desc')
+      .executeTakeFirstOrThrow();
+    // The last event says what the row says: the two writes did not interleave.
+    expect(last.payload).toMatchObject({ change: row.active ? 'enabled' : 'disabled' });
   });
 
   it('a day approved twice at once is closed once (04 #37)', async () => {
