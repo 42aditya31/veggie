@@ -76,6 +76,7 @@ import {
 
 export * from './common';
 export * from './activity';
+export * from './bills';
 export * from './customers';
 export * from './pos-admin';
 export * from './dashboard';
