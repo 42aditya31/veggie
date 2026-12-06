@@ -5,6 +5,7 @@ import { CartPanel, useCartStore } from '@/features/cart';
 import { CashierMenu } from '@/features/cashier-menu';
 import { CategoryTabs, focusSearch, ProductGrid, SearchBox, useCatalog } from '@/features/catalog';
 import { CustomerMobileModal } from '@/features/customer';
+import { DeviceChips, DevicesPopover } from '@/features/devices';
 import { PaymentPanel } from '@/features/payment';
 import { SaleCompleteOverlay } from '@/features/sale-complete';
 import { TopBar, useKeyAction, useUiStore } from '@/features/shell';
@@ -29,6 +30,7 @@ export function BillingScreen() {
     prefetchPrinter();
   }, []);
   const historyOpen = useUiStore((s) => s.history.kind !== 'closed');
+  const devicesOpen = useUiStore((s) => s.popover.kind === 'devices');
   useKeyAction('historyOpen', () => {
     useUiStore.getState().openHistory();
   });
@@ -44,7 +46,7 @@ export function BillingScreen() {
   });
   return (
     <div className={styles.screen}>
-      <TopBar search={<SearchBox />} />
+      <TopBar search={<SearchBox />} devices={<DeviceChips />} />
       <main className={styles.body} aria-label="Billing">
         <section className={styles.products} aria-label="Products">
           <CategoryTabs />
@@ -60,6 +62,11 @@ export function BillingScreen() {
         </Suspense>
       )}
       <CashierMenu />
+      {devicesOpen && (
+        <Suspense fallback={null}>
+          <DevicesPopover />
+        </Suspense>
+      )}
       <WeightEntryModal />
       <CustomerMobileModal />
     </div>

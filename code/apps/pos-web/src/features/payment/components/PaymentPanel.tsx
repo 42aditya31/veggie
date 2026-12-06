@@ -9,7 +9,7 @@ import { useDeviceConfig } from '@/shared/api/queries';
 import { Spinner } from '@/shared/ui/Spinner';
 
 import { completeSale, startPayment } from '../api/complete-sale';
-import { cashOutcome, splitAmounts } from '../lib/cash';
+import { cashOutcome, splitAmounts, toPaise } from '../lib/cash';
 import { upiPayload } from '../lib/upi-payload';
 import { type PaymentMode, usePaymentStore } from '../stores/payment-store';
 import styles from './PaymentPanel.module.css';
@@ -227,7 +227,7 @@ function AmountInput({
       inputMode="numeric"
       pattern="[0-9]*"
       readOnly={hasPhysicalKeyboard()}
-      value={formatInr(value === '' ? 0 : Number(value) * 100)}
+      value={formatInr(toPaise(value))}
       onChange={(e) => {
         onDigits(e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 6));
       }}

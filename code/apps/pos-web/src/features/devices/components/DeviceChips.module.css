@@ -1,0 +1,69 @@
+.scaleOn,
+.scaleOff,
+.printer {
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--r-pill);
+  font: 600 14px/1 var(--font-body);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.scaleOn {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.scaleOff {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--danger);
+}
+
+.scaleOn .dot {
+  background: var(--leaf);
+}
+
+.icon {
+  font-size: 18px;
+  display: flex;
+}
+
+.printer {
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.printerIcon {
+  position: relative;
+  font-size: 20px;
+  display: flex;
+}
+
+/* The paper leaving the printer while a job runs (vpPrint, 400 ms). */
+.paper {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 10px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--ink-3);
+  animation: global(vpPrint) 400ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper {
+    animation: none;
+  }
+}

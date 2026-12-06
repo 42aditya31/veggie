@@ -1,9 +1,12 @@
+import { parseRupeesToPaise } from '@/shared/lib/decimal';
+
 /** Rupee entry: digits only, at most 6, leading zeros stripped ([Confirmed] L438). */
 export function appendRupeeDigit(rupees: string, d: string): string {
   return (rupees + d).replace(/^0+/, '').slice(0, 6);
 }
 
-const toPaise = (rupees: string): number => (rupees === '' ? 0 : Number(rupees) * 100);
+/** Read from the text, never `Number(x) * 100` (05 §E.9 rule 2); empty or unreadable is ₹0. */
+export const toPaise = (rupees: string): number => parseRupeesToPaise(rupees) ?? 0;
 
 export interface CashOutcome {
   tenderedPaise: number;

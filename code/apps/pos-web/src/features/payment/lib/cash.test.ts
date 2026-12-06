@@ -36,4 +36,15 @@ describe('cash amounts (05 §C.6.3, §C.6.5)', () => {
     expect(splitAmounts('300', 24_800)).toEqual({ cashPaise: 24_800, upiPaise: 0 });
     expect(splitAmounts('', 24_800)).toEqual({ cashPaise: 0, upiPaise: 24_800 });
   });
+
+  it('reads the entry as text, never as a float: empty or unreadable is ₹0', () => {
+    expect(cashOutcome('', 100).tenderedPaise).toBe(0);
+    expect(cashOutcome('x', 100)).toEqual({
+      tenderedPaise: 0,
+      short: true,
+      duePaise: 100,
+      returnPaise: 0,
+    });
+    expect(splitAmounts('x', 500)).toEqual({ cashPaise: 0, upiPaise: 500 });
+  });
 });
