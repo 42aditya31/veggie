@@ -97,6 +97,7 @@ const ACCESS: Record<EndpointName, Access> = {
   unpairTerminal: 'signed in',
   listCashiers: 'signed in',
   createCashier: 'signed in',
+  enableCashier: 'signed in',
   disableCashier: 'signed in',
   resetCashierPin: 'signed in', // pos_admin:manage
   // Staff & roles

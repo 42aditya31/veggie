@@ -67,6 +67,25 @@ export function createPosAdminRepository() {
         .forUpdate()
         .executeTakeFirst(),
 
+    /** #79: on again, with a new PIN hash; the version rises as for a PIN reset (02 §6.2). */
+    async enableCashier(db: Database, cashierId: number, pinHash: string): Promise<void> {
+      await db
+        .updateTable('staff.cashiers')
+        .set({ active: true, pin_hash: pinHash, credential_version: sql`credential_version + 1` })
+        .where('id', '=', cashierId)
+        .execute();
+    },
+
+    /** True when the employee linked to a login is active (E14). */
+    async employeeActive(db: Database, employeeId: number): Promise<boolean> {
+      const row = await db
+        .selectFrom('staff.employees')
+        .select('status')
+        .where('id', '=', employeeId)
+        .executeTakeFirst();
+      return row?.status === 'active';
+    },
+
     async disableCashier(db: Database, cashierId: number): Promise<void> {
       await db
         .updateTable('staff.cashiers')
@@ -380,7 +399,7 @@ export function createPosAdminRepository() {
     lockCashierRow: (db: Database, code: string) =>
       db
         .selectFrom('staff.cashiers')
-        .select(['id', 'code', 'name', 'active'])
+        .select(['id', 'code', 'name', 'active', 'employee_id'])
         .where('code', '=', code)
         .forUpdate()
         .executeTakeFirst(),

@@ -3,6 +3,7 @@
 import {
   AddEmployeeResponse,
   CreateCashierResponse,
+  EnableCashierResponse,
   CreateManagerResponse,
   PairingCodeResponse,
   ResetCashierPinResponse,
@@ -44,6 +45,7 @@ describe('secrets never reach the logs', () => {
         .posLogin?.pin,
       ResetCashierPinResponse.parse(await call('resetCashierPin')).pin,
       CreateCashierResponse.parse(await call('createCashier')).pin,
+      EnableCashierResponse.parse(await call('enableCashier')).pin,
       PairingCodeResponse.parse(await call('createPairingCode')).code,
       CreateManagerResponse.parse(await call('createManagerLogin')).pin,
       ResetManagerPinResponse.parse(await call('resetManagerPin')).pin,

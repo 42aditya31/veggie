@@ -5,6 +5,7 @@ import {
   type CreateCashierRequest,
   type CreateCashierResponse,
   type CreateTerminalRequest,
+  type EnableCashierResponse,
   type PairingCodeResponse,
   type ResetCashierPinResponse,
   type TerminalRow,
@@ -700,6 +701,47 @@ export function createPosAdminService(d: {
             employeeCode: employee?.code ?? null,
             terminalCode: body.terminalCode ?? null,
           },
+          requestId: actor.requestId,
+        });
+        return { cashier: await cashierRow(trx, code), pin };
+      });
+    },
+
+    /**
+     * #79: the cashier is on again with a new PIN, shown once (AB-OQ-19 as decided 2026-12-06: a
+     * stored PIN is a salted hash, so the old one cannot be checked against the PINs in use).
+     * Checks in the spec's order: the linked employee is active, the name is free among active
+     * cashiers. Already active: 200 without a PIN, nothing written.
+     */
+    enableCashier(actor: AdminActor, code: string): Promise<EnableCashierResponse> {
+      return inTransaction(d.db, async (trx): Promise<EnableCashierResponse> => {
+        await d.pinRegistry.lock(trx);
+        const cashier = await d.repo.lockCashierRow(trx, code);
+        if (!cashier) throw notFound();
+        if (cashier.active) return { cashier: await cashierRow(trx, code) };
+        if (
+          cashier.employee_id !== null &&
+          !(await d.repo.employeeActive(trx, cashier.employee_id))
+        ) {
+          throw employeeInactive();
+        }
+        if (await d.repo.activeCashierNamed(trx, cashier.name)) throw duplicateCashierName();
+        const pin = await d.pinRegistry.freeCashierPin(trx);
+        await d.repo.enableCashier(trx, cashier.id, await d.pins.hash(pin));
+        await d.outbox.insert(trx, {
+          type: 'cashier.updated',
+          entityType: 'cashier',
+          entityId: cashier.code,
+          actorId: actor.userId,
+          payload: { cashierCode: cashier.code, change: 'enabled' },
+          activity: { type: 'pos', text: activityText.cashierUpdated(cashier.code) },
+        });
+        await d.audit.insert(trx, {
+          actorType: 'admin_user',
+          actorId: actor.userId,
+          action: 'cashier.enable',
+          entityType: 'cashier',
+          entityId: cashier.code,
           requestId: actor.requestId,
         });
         return { cashier: await cashierRow(trx, code), pin };

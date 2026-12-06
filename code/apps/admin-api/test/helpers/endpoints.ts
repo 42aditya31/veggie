@@ -99,6 +99,7 @@ async function createScenario(tdb: TestDb, today: string) {
     .where('id', '=', employee.id)
     .executeTakeFirstOrThrow();
   const cashier = await createCashier(db, { pin: '7391' });
+  const disabledCashier = await createCashier(db, { pin: '7393', active: false });
   const terminal = await createTerminal(db);
   const closedDay = '2020-01-31';
   await createDayClose(db, { businessDate: closedDay, approvedByUserId: owner.id });
@@ -121,6 +122,7 @@ async function createScenario(tdb: TestDb, today: string) {
     customer,
     employee: { ...employee, version: employeeUpdatedAt.getTime() },
     cashier,
+    disabledCashier,
     terminal: { id: terminal.id, code: terminal.code, version: terminal.updated_at.getTime() },
     closedDay,
     cats,
@@ -300,6 +302,7 @@ export const REQUESTS: Record<EndpointName, (s: Scenario) => EndpointRequest> = 
   unpairTerminal: (s) => ({ params: { code: s.terminal.code } }),
   listCashiers: none,
   createCashier: () => ({ body: { name: 'Ravi Kumar', role: 'cashier' } }),
+  enableCashier: (s) => ({ params: { code: s.disabledCashier.code } }),
   disableCashier: (s) => ({ params: { code: s.cashier.code } }),
   resetCashierPin: (s) => ({ params: { code: s.cashier.code } }),
 
