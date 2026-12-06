@@ -32,6 +32,8 @@ export interface EditDraft {
   /** 0–4 digits; never persisted, never logged. */
   pin: string;
   pinMessage: { text: string; tone: 'error' | 'neutral' } | null;
+  /** Bumped to replay the PIN block shake. */
+  pinShake: number;
   approval: { reasonText: string; approverNames: readonly string[] } | null;
   idempotencyKey: string | null;
   saving: boolean;
@@ -104,6 +106,18 @@ export interface UiActions {
   /** A failed print holds the overlay so the cashier sees NOT PRINTED (05 §C.7). */
   setPrintStatus(status: PrintStatus): void;
   holdSaleComplete(): void;
+  /** Last scope and search, first bill selected by the list (05 §C.8.1); closes the weight modal (I2) and popovers (I4). */
+  openHistory(): void;
+  /** Discards any unsaved edit ([Confirmed] L469). */
+  closeHistory(): void;
+  setScope(scope: BillScope): void;
+  setQuery(q: string): void;
+  selectBill(billNo: string | null): void;
+  startEdit(bill: { billNo: string; rev: number }): void;
+  cancelEdit(): void;
+  patchDraft(patch: Partial<EditDraft>): void;
+  /** After a save or a conflict: back to viewing the same bill. */
+  finishEdit(): void;
 }
 
 export interface ModalPatch {
@@ -134,6 +148,8 @@ const INITIAL: UiState = {
 };
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
+/** Scope and search survive closing Bill history within the session (05 §C.8.1). */
+let historyMemory: { scope: BillScope; q: string } = { scope: 'mine', q: '' };
 let toastSeq = 0;
 
 export const useUiStore = create<UiState & UiActions>()(
@@ -248,6 +264,68 @@ export const useUiStore = create<UiState & UiActions>()(
       if (p.kind === 'saleComplete')
         set({ panel: { ...p, print, held: p.held || print === 'failed' } });
     },
+    openHistory: () => {
+      set({
+        history: { kind: 'view', scope: historyMemory.scope, q: historyMemory.q, selected: null },
+        popover: { kind: 'none' },
+        modal: get().modal.kind === 'weightEntry' ? { kind: 'none' } : get().modal,
+      });
+    },
+    closeHistory: () => {
+      const h = get().history;
+      if (h.kind !== 'closed') historyMemory = { scope: h.scope, q: h.q };
+      set({ history: { kind: 'closed' } });
+    },
+    // I7: while editing, scope, search and selection do not change.
+    setScope: (scope) => {
+      const h = get().history;
+      if (h.kind === 'view') set({ history: { ...h, scope, selected: null } });
+    },
+    setQuery: (q) => {
+      const h = get().history;
+      if (h.kind === 'view') set({ history: { ...h, q } });
+    },
+    selectBill: (selected) => {
+      const h = get().history;
+      if (h.kind === 'view') set({ history: { ...h, selected } });
+    },
+    startEdit: ({ billNo, rev }) => {
+      const h = get().history;
+      if (h.kind !== 'view') return;
+      set({
+        history: {
+          kind: 'edit',
+          scope: h.scope,
+          q: h.q,
+          selected: billNo,
+          draft: {
+            billNo,
+            expectRev: rev,
+            qtyByLine: {},
+            settlementMode: null,
+            reason: 'customer_changed_mind',
+            pin: '',
+            pinMessage: null,
+            pinShake: 0,
+            approval: null,
+            idempotencyKey: null,
+            saving: false,
+          },
+        },
+      });
+    },
+    cancelEdit: () => {
+      const h = get().history;
+      if (h.kind === 'edit')
+        set({ history: { kind: 'view', scope: h.scope, q: h.q, selected: h.selected } });
+    },
+    patchDraft: (patch) => {
+      const h = get().history;
+      if (h.kind === 'edit') set({ history: { ...h, draft: { ...h.draft, ...patch } } });
+    },
+    finishEdit: () => {
+      get().cancelEdit();
+    },
     holdSaleComplete: () => {
       const p = get().panel;
       if (p.kind === 'saleComplete') set({ panel: { ...p, held: true } });
@@ -258,5 +336,6 @@ export const useUiStore = create<UiState & UiActions>()(
 /** Tests only: back to the boot state. */
 export function resetUiStore(): void {
   clearTimeout(toastTimer);
+  historyMemory = { scope: 'mine', q: '' };
   useUiStore.setState(INITIAL);
 }

@@ -22,6 +22,8 @@ const snap = (over: Partial<KeySnapshot> = {}): KeySnapshot => ({
   modal: 'none',
   weightSource: null,
   panel: 'none',
+  history: 'closed',
+  pinBlock: false,
   ...over,
 });
 
@@ -150,5 +152,42 @@ describe('resolveKey — M2 rows (05 §B.11.2 priorities 2, 8, 9, 10)', () => {
     });
     expect(resolveKey(key('Enter'), billing())).toBeNull();
     expect(resolveKey(key('F12', { repeat: true }), billing())).toBeNull();
+  });
+});
+
+describe('resolveKey — Bill history rows (05 §B.11.2 priorities 5, 6, 7)', () => {
+  const b = (over: Partial<KeySnapshot> = {}) => snap({ screen: 'billing', ...over });
+
+  it('7: F6 opens Bill history from billing, over the weight modal and the payment panel', () => {
+    expect(resolveKey(key('F6'), b())).toEqual({ type: 'historyOpen' });
+    expect(resolveKey(key('F6'), b({ modal: 'weightEntry', weightSource: 'manual' }))).toEqual({
+      type: 'historyOpen',
+    });
+    expect(resolveKey(key('F6'), b({ panel: 'payment' }))).toEqual({ type: 'historyOpen' });
+  });
+
+  it('6: viewing — Esc or F6 close, E edits unless typing, other keys stay out of the panels below', () => {
+    const v = b({ history: 'view', panel: 'payment' });
+    expect(resolveKey(key('Escape'), v)).toEqual({ type: 'historyClose' });
+    expect(resolveKey(key('F6'), v)).toEqual({ type: 'historyClose' });
+    expect(resolveKey(key('e'), v)).toEqual({ type: 'historyEdit' });
+    expect(resolveKey(key('E'), { ...v, typing: true })).toBeNull();
+    expect(resolveKey(key('5'), v)).toBeNull();
+    expect(resolveKey(key('Enter'), v)).toBeNull();
+  });
+
+  it('5: editing — Esc cancels, Enter saves, digits go to the PIN only when its block shows', () => {
+    const e = b({ history: 'edit' });
+    expect(resolveKey(key('Escape'), e)).toEqual({ type: 'editCancel' });
+    expect(resolveKey(key('Enter'), e)).toEqual({ type: 'editSave' });
+    expect(resolveKey(key('4'), e)).toBeNull();
+    expect(resolveKey(key('4'), { ...e, pinBlock: true })).toEqual({
+      type: 'editPinDigit',
+      digit: '4',
+    });
+    expect(resolveKey(key('Backspace'), { ...e, pinBlock: true })).toEqual({
+      type: 'editPinBackspace',
+    });
+    expect(resolveKey(key('F6'), e)).toBeNull();
   });
 });

@@ -13,6 +13,29 @@ import { UpdatePill } from './UpdatePill';
  * search (passed in by the billing screen), the update pill and the next-bill preview; Bill history
  * and the device chips come with M4–M5.
  */
+/** "Bill history" + F6; filled while open (05 §C.3.1 #5). */
+function HistoryButton() {
+  const open = useUiStore((s) => s.history.kind !== 'closed');
+  return (
+    <button
+      type="button"
+      className={open ? styles.historyOn : styles.history}
+      aria-pressed={open}
+      aria-keyshortcuts="F6"
+      onClick={() => {
+        const ui = useUiStore.getState();
+        if (open) ui.closeHistory();
+        else ui.openHistory();
+      }}
+    >
+      <span className={styles.historyIcon}>
+        <Icon name="receipt" />
+      </span>
+      Bill history<span className={styles.historyKey}>F6</span>
+    </button>
+  );
+}
+
 export function TopBar({ search }: { search?: ReactNode }) {
   const session = useCurrentSession().data;
   const nextBill = useSessionSummary().data?.nextBillNoPreview ?? '—';
@@ -42,6 +65,7 @@ export function TopBar({ search }: { search?: ReactNode }) {
       </button>
       {search}
       <span className={styles.spacer} />
+      <HistoryButton />
       <UpdatePill />
       <span className={styles.nextBill}>{nextBill}</span>
     </header>

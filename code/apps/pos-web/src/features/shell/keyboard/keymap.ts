@@ -22,6 +22,9 @@ export interface KeySnapshot {
   modal: 'none' | 'weightEntry' | 'customerMobile';
   weightSource: 'scale' | 'manual' | null;
   panel: 'none' | 'payment' | 'saleComplete';
+  history: 'closed' | 'view' | 'edit';
+  /** The approval PIN block is showing in edit mode. */
+  pinBlock: boolean;
 }
 
 export type KeyAction =
@@ -48,6 +51,13 @@ export type KeyAction =
   | { type: 'paymentDigit'; digit: string }
   | { type: 'paymentBackspace' }
   | { type: 'newBill' }
+  | { type: 'historyOpen' }
+  | { type: 'historyClose' }
+  | { type: 'historyEdit' }
+  | { type: 'editCancel' }
+  | { type: 'editSave' }
+  | { type: 'editPinDigit'; digit: string }
+  | { type: 'editPinBackspace' }
   | { type: 'focusSearch' }
   | { type: 'openCustomer' }
   | { type: 'toast'; text: string }
@@ -96,6 +106,22 @@ export function resolveKey(e: KeyInput, s: KeySnapshot): KeyAction | null {
     return null;
   }
   if (s.screen !== 'billing') return null;
+  // 5 — Bill history, editing: digits are the approval PIN only while its block shows.
+  if (s.history === 'edit') {
+    if (e.key === 'Escape') return { type: 'editCancel' };
+    if (e.key === 'Enter') return { type: 'editSave' };
+    if (s.pinBlock && isDigit(e.key)) return { type: 'editPinDigit', digit: e.key };
+    if (s.pinBlock && e.key === 'Backspace') return { type: 'editPinBackspace' };
+    return null;
+  }
+  // 6 — Bill history, viewing; nothing falls through to the panels below it.
+  if (s.history === 'view') {
+    if (e.key === 'Escape' || e.key === 'F6') return { type: 'historyClose' };
+    if ((e.key === 'e' || e.key === 'E') && !s.typing) return { type: 'historyEdit' };
+    return null;
+  }
+  // 7 — F6 opens Bill history, closing the weight modal first (PF-OQ-11), also over payment.
+  if (e.key === 'F6') return { type: 'historyOpen' };
   // 8 — weight modal.
   if (s.modal === 'weightEntry') {
     const k = e.key;

@@ -49,3 +49,37 @@
   font: 500 14px/1 var(--font-mono);
   color: var(--ink-3);
 }
+
+.history,
+.historyOn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  font: 600 14px/1 var(--font-body);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.history {
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.historyOn {
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.historyIcon {
+  font-size: 18px;
+  display: flex;
+}
+
+.historyKey {
+  font: 500 12px/1 var(--font-body);
+  opacity: 0.65;
+}

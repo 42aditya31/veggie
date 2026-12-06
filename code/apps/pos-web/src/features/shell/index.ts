@@ -11,4 +11,10 @@ export { RuntimeContext, type Runtime, useRuntime } from './runtime';
 export { playSound } from './sounds/sound';
 export { createSseClient } from './sse/sse-client';
 export { handleEnvelope } from './sse/sse-invalidation';
-export { resetUiStore, type UiState, useUiStore } from './stores/ui-store';
+export {
+  type BillScope,
+  type EditDraft,
+  resetUiStore,
+  type UiState,
+  useUiStore,
+} from './stores/ui-store';

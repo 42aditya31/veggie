@@ -1,12 +1,13 @@
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 
+import { BillHistoryOverlay } from '@/features/bill-history';
 import { CartPanel, useCartStore } from '@/features/cart';
 import { CashierMenu } from '@/features/cashier-menu';
 import { CategoryTabs, focusSearch, ProductGrid, SearchBox, useCatalog } from '@/features/catalog';
 import { CustomerMobileModal } from '@/features/customer';
 import { PaymentPanel } from '@/features/payment';
 import { SaleCompleteOverlay } from '@/features/sale-complete';
-import { TopBar, useKeyAction } from '@/features/shell';
+import { TopBar, useKeyAction, useUiStore } from '@/features/shell';
 import { WeightEntryModal } from '@/features/weight-entry';
 import { prefetchPrinter } from '@/hardware/printer';
 
@@ -27,6 +28,10 @@ export function BillingScreen() {
   useEffect(() => {
     prefetchPrinter();
   }, []);
+  const historyOpen = useUiStore((s) => s.history.kind !== 'closed');
+  useKeyAction('historyOpen', () => {
+    useUiStore.getState().openHistory();
+  });
   useKeyAction('focusSearch', focusSearch);
   useKeyAction('openCustomer', openCustomerForBill);
   useKeyAction('pay', pay);
@@ -49,6 +54,11 @@ export function BillingScreen() {
         </section>
         <CartPanel onPay={pay} />
       </main>
+      {historyOpen && (
+        <Suspense fallback={null}>
+          <BillHistoryOverlay />
+        </Suspense>
+      )}
       <CashierMenu />
       <WeightEntryModal />
       <CustomerMobileModal />

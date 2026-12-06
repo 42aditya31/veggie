@@ -21,6 +21,8 @@ export function useGlobalKeys(): void {
         modal: ui.modal.kind,
         weightSource: ui.modal.kind === 'weightEntry' ? ui.modal.source : null,
         panel: ui.panel.kind,
+        history: ui.history.kind,
+        pinBlock: document.querySelector('[data-pin-block]') !== null,
       });
       if (action === null) return;
       if (action.type === 'swallow') {

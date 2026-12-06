@@ -144,3 +144,64 @@ describe('ui store sale complete (05 §C.7, I5)', () => {
     expect(ui().panel).toMatchObject({ held: true });
   });
 });
+
+describe('ui store bill history (05 §B.4.2, §C.8.1)', () => {
+  it('opens on My bills, closes the weight modal and popovers (I2, I4)', () => {
+    ui().toBilling();
+    ui().openWeight(1, 'manual', 'kg');
+    ui().openHistory();
+    expect(ui().history).toEqual({ kind: 'view', scope: 'mine', q: '', selected: null });
+    expect(ui().modal).toEqual({ kind: 'none' });
+  });
+
+  it('remembers scope and search for the session after closing', () => {
+    ui().toBilling();
+    ui().openHistory();
+    ui().setScope('all');
+    ui().setQuery('asha');
+    ui().selectBill('VP-C-2627-000205');
+    ui().closeHistory();
+    expect(ui().history).toEqual({ kind: 'closed' });
+    ui().openHistory();
+    expect(ui().history).toEqual({ kind: 'view', scope: 'all', q: 'asha', selected: null });
+  });
+
+  it('edits with a fresh draft; scope, search and selection are inert while editing (I7)', () => {
+    ui().toBilling();
+    ui().openHistory();
+    ui().selectBill('VP-C-2627-000205');
+    ui().startEdit({ billNo: 'VP-C-2627-000205', rev: 2 });
+    const h = ui().history;
+    expect(h).toMatchObject({
+      kind: 'edit',
+      selected: 'VP-C-2627-000205',
+      draft: {
+        billNo: 'VP-C-2627-000205',
+        expectRev: 2,
+        qtyByLine: {},
+        reason: 'customer_changed_mind',
+        settlementMode: null,
+        pin: '',
+        saving: false,
+      },
+    });
+    ui().setScope('all');
+    ui().setQuery('x');
+    ui().selectBill('VP-C-2627-000001');
+    expect(ui().history).toMatchObject({
+      kind: 'edit',
+      scope: 'mine',
+      q: '',
+      selected: 'VP-C-2627-000205',
+    });
+    ui().patchDraft({ qtyByLine: { 1: 0 }, pin: '12' });
+    expect(ui().history).toMatchObject({ draft: { qtyByLine: { 1: 0 }, pin: '12' } });
+    ui().cancelEdit();
+    expect(ui().history).toEqual({
+      kind: 'view',
+      scope: 'mine',
+      q: '',
+      selected: 'VP-C-2627-000205',
+    });
+  });
+});

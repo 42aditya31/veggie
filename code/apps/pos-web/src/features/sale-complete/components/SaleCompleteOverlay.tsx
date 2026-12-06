@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatInr } from '@vp/domain';
-import { type BillDetail, getBill, reprintBill } from '@vp/pos-contracts';
+import { getBill } from '@vp/pos-contracts';
 import { Icon } from '@vp/ui-tokens/icons';
 import { useEffect } from 'react';
 
@@ -10,7 +10,7 @@ import { GENERIC_MESSAGE, isApiError } from '@/shared/api/api-error';
 import { request } from '@/shared/api/client';
 import { ensureDeviceConfig, useDeviceConfig } from '@/shared/api/queries';
 import { billKeys } from '@/shared/api/query-keys';
-import { isRetryableCommand } from '@/shared/api/retry';
+import { reprint } from '@/shared/api/reprint';
 
 import { splitLine } from '../lib/split-line';
 import styles from './SaleCompleteOverlay.module.css';
@@ -30,20 +30,6 @@ export function SaleCompleteOverlay({ onNewBill }: { onNewBill: () => void }) {
   return (
     <Overlay billNo={panel.billNo} print={panel.print} held={panel.held} onNewBill={onNewBill} />
   );
-}
-
-async function reprint(billNo: string): Promise<BillDetail> {
-  // Idempotent command: the same key on every retry (05 §B.7.3–B.7.4).
-  const key = crypto.randomUUID();
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return (await request(reprintBill, { params: { billNo }, body: {}, idempotencyKey: key }))
-        .bill;
-    } catch (error) {
-      if (!isRetryableCommand(error) || attempt === 3) throw error;
-      await new Promise((r) => setTimeout(r, attempt * 1_000));
-    }
-  }
 }
 
 function Overlay(props: {
