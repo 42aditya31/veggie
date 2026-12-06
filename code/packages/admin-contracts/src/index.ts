@@ -72,6 +72,7 @@ export * from './expenses';
 export * from './payroll';
 export * from './products';
 export * from './prices';
+export * from './reports';
 export * from './settings';
 export * from './staff';
 export * from './stock';

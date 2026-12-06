@@ -1,4 +1,10 @@
-import type { AttentionResponse } from '../dashboard';
+import type {
+  AttentionResponse,
+  DashboardSummaryResponse,
+  MoneyFlowResponse,
+  SalesByHourResponse,
+  TopProductsResponse,
+} from '../dashboard';
 import type {
   ApproveDayCloseRequest,
   ApproveDayCloseResponse,
@@ -10,7 +16,80 @@ import type {
 } from '../day-close';
 
 /** Example data for #5 and #34–#38 (13 §9). */
+/** The owner's "Today" (#4): ₹12,400 of sales against ₹3,000 paid out. */
+const summaryOwner = {
+  range: 'today',
+  from: '2026-12-02',
+  to: '2026-12-02',
+  businessDate: '2026-12-02',
+  sales: { valuePaise: 1_240_000, bills: 62, deltaPct: 5, compare: 'yesterday' },
+  expensesPaid: {
+    valuePaise: 300_000,
+    payments: 3,
+    deltaPct: null,
+    compareFrom: '2026-12-01',
+    compareTo: '2026-12-01',
+  },
+  netCashPaise: 940_000,
+  udhaarReceivedPaise: 50_000,
+  estGrossProfit: { valuePaise: 396_800, gpPct: 32 },
+  strip: {
+    averageBillPaise: 20_000,
+    udhaarOutstandingPaise: 120_000,
+    billsToPayPaise: 980_000,
+    salaryStillToPayPaise: 400_000,
+    staffAdvancesPaise: 150_000,
+    stockValueAtCostPaise: 2_250_000,
+    wastageTodayPaise: 6_000,
+    customersWithUdhaar: 4,
+  },
+  quickActions: { costsUpdatedToday: 38, productsTotal: 42, lowStockCount: 2 },
+  paymentSplit: {
+    cashPaise: 700_000,
+    upiPaise: 540_000,
+    udhaarPaise: 0,
+    collectedPaise: 1_240_000,
+  },
+  expensesByCategory: [
+    { categoryId: 3, name: 'Tea & snacks', color: '#B45309', paidPaise: 200_000, sharePct: 67 },
+    { categoryId: 5, name: 'Transport', color: '#0369A1', paidPaise: 100_000, sharePct: 33 },
+  ],
+} satisfies DashboardSummaryResponse;
+
+const {
+  estGrossProfit: _gp,
+  strip: {
+    salaryStillToPayPaise: _salary,
+    stockValueAtCostPaise: _stock,
+    wastageTodayPaise: _waste,
+    ...strip
+  },
+  ...summaryRest
+} = summaryOwner;
+
 export const dashboardFixtures = {
+  summaryOwner,
+  /** The same day for the Manager: the ‡ fields are not there. */
+  summaryManager: { ...summaryRest, strip } satisfies DashboardSummaryResponse,
+  topProducts: {
+    items: [
+      { rank: 1, productId: 3, name: 'Tomato', unit: 'kg', qtyMilli: 32_500, amountPaise: 130_000 },
+      { rank: 2, productId: 7, name: 'Onion', unit: 'kg', qtyMilli: 30_000, amountPaise: 90_000 },
+    ],
+  } satisfies TopProductsResponse,
+  salesByHour: {
+    slots: Array.from({ length: 14 }, (_, i) => ({
+      hour: i + 7,
+      salesPaise: i === 4 ? 210_000 : 80_000,
+    })),
+  } satisfies SalesByHourResponse,
+  moneyFlow: {
+    days: [
+      { date: '2026-11-26', salesPaise: 1_100_000, expensesPaidPaise: 0, inRange: false },
+      { date: '2026-12-02', salesPaise: 1_240_000, expensesPaidPaise: 300_000, inRange: true },
+    ],
+    totals: { moneyInPaise: 2_340_000, moneyOutPaise: 300_000, leftOverPaise: 2_040_000 },
+  } satisfies MoneyFlowResponse,
   attentionResponse: {
     items: [
       { kind: 'costs_not_entered', count: 4 },
