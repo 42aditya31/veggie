@@ -1,0 +1,28 @@
+### Payments KPIs of a business date (04 #34); leave out date for today
+GET http://localhost:4001/api/admin/v1/payments/summary?date=2026-12-02
+
+### UPI received on a business date, newest first (04 #35)
+GET http://localhost:4001/api/admin/v1/payments/upi-receipts?date=2026-12-02
+
+### What to count against, and the stored close if any (04 #36)
+GET http://localhost:4001/api/admin/v1/day-closes/2026-12-02
+
+### Approve day close (04 #37): a new Idempotency-Key per click
+POST http://localhost:4001/api/admin/v1/day-closes
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+Idempotency-Key: {{$uuid}}
+
+{
+  "businessDate": "2026-12-02",
+  "openingFloatPaise": 200000,
+  "denominations": { "500": 15, "200": 10, "100": 10, "50": 7, "20": 1, "10": 2, "5": 0, "2": 0, "1": 0 },
+  "differenceReason": "wrong_change"
+}
+
+### Reopen a closed day (04 #38), owner only
+POST http://localhost:4001/api/admin/v1/day-closes/2026-12-02/reopen
+Content-Type: application/json
+X-VP-Client: admin-web@dev
+
+{ "reason": "Recount the notes" }

@@ -218,6 +218,27 @@ export const REQUESTS: Record<EndpointName, (s: Scenario) => EndpointRequest> = 
 
   receiveUdhaarPayment: (s) => ({ params: { id: s.customer.id }, body: { amountPaise: 50_000 } }),
 
+  getPaymentsSummary: (s) => ({ query: { date: s.today } }),
+  listUpiReceipts: (s) => ({ query: { date: s.today } }),
+  getDayClose: (s) => ({ params: { date: s.today } }),
+  approveDayClose: (s) => ({
+    body: {
+      businessDate: s.today,
+      openingFloatPaise: 200_000,
+      denominations: {
+        '500': 4,
+        '200': 0,
+        '100': 0,
+        '50': 1,
+        '20': 0,
+        '10': 0,
+        '5': 0,
+        '2': 0,
+        '1': 0,
+      },
+      differenceReason: 'other',
+    },
+  }),
   reopenDayClose: (s) => ({ params: { date: s.closedDay }, body: {} }),
 
   listEmployees: none,

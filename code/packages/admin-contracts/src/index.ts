@@ -5,7 +5,13 @@ import { login, logout, me } from './auth';
 import { getBill, listBills, reprintBill } from './bills';
 import { receiveUdhaarPayment } from './customers';
 import { getDashboardAttention } from './dashboard';
-import { reopenDayClose } from './day-close';
+import {
+  approveDayClose,
+  getDayClose,
+  getPaymentsSummary,
+  listUpiReceipts,
+  reopenDayClose,
+} from './day-close';
 import { addEmployee, getEmployee, listEmployees, updateEmployee } from './employees';
 import {
   createExpense,
@@ -169,6 +175,10 @@ export const adminContracts = {
   getBill,
   reprintBill,
   getDashboardAttention,
+  getPaymentsSummary,
+  listUpiReceipts,
+  getDayClose,
+  approveDayClose,
   reopenDayClose,
   getPermissionMatrix,
   createManagerLogin,
