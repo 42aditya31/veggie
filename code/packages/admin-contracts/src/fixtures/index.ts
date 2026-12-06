@@ -14,3 +14,4 @@ export { productsFixtures } from './products';
 export { settingsFixtures } from './settings';
 export { staffFixtures } from './staff';
 export { stockFixtures } from './stock';
+export { billsFixtures } from './bills';
