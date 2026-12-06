@@ -8,6 +8,8 @@ import {
   CreateCashierRequest,
   CreateCashierResponse,
   CreateTerminalRequest,
+  enableCashier,
+  EnableCashierResponse,
   lockTerminal,
   PAIRING_CODE_ALPHABET,
   PairingCodeResponse,
@@ -53,7 +55,7 @@ describe('pairing codes and PIN resets (04 #75, #81)', () => {
   });
 });
 
-describe('counters and cashiers (04 #68–#78, #80)', () => {
+describe('counters and cashiers (04 #68–#80)', () => {
   const f = posAdminFixtures;
 
   it('has example data that matches', () => {
@@ -64,6 +66,8 @@ describe('counters and cashiers (04 #68–#78, #80)', () => {
     expect(() => CashiersResponse.parse(f.cashiers)).not.toThrow();
     expect(() => CreateCashierRequest.parse(f.createCashierRequest)).not.toThrow();
     expect(() => CreateCashierResponse.parse(f.createCashierResponse)).not.toThrow();
+    expect(() => EnableCashierResponse.parse(f.enableCashierResponse)).not.toThrow();
+    expect(enableCashier.path).toBe('/api/admin/v1/cashiers/{code}/enable');
     for (const envelope of [
       f.terminalStale412,
       f.duplicateTerminalName409,

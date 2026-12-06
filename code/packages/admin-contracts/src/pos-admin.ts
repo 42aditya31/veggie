@@ -7,7 +7,8 @@ import { CashierRole } from './employees';
 /**
  * Counters and cashiers (04 §C.13): the counter list and its controls (#68–#76), the cashier list
  * and its controls (#77–#81). Admin writes only the control fields; the POS ends sessions.
- * Enabling a cashier (#79) waits for a decision: its PIN check needs the plaintext PIN.
+ * Enabling a cashier (#79) gives a new PIN: a stored PIN is a salted hash, so whether it is still
+ * unique cannot be checked (AB-OQ-19, decided 2026-12-06).
  */
 
 export const TerminalCodeParams = z.object({ code: z.string().min(1).max(20) });
@@ -300,6 +301,35 @@ export const createCashier = defineAdminEndpoint({
     'EMPLOYEE_INACTIVE',
     'EMPLOYEE_ALREADY_HAS_LOGIN',
     'ASSIGN_TERMINAL_LOCKED',
+    'RATE_LIMITED',
+  ],
+  auth: 'pos_admin:manage',
+});
+
+/**
+ * #79: enabling gives the cashier a new 4-digit PIN, shown once, that no active cashier and not
+ * the owner approval PIN uses. Already active: 200 without a PIN, nothing written.
+ */
+export const EnableCashierResponse = z.object({
+  cashier: CashierRow,
+  pin: z
+    .string()
+    .regex(/^\d{4}$/)
+    .optional(),
+});
+export type EnableCashierResponse = z.infer<typeof EnableCashierResponse>;
+
+export const enableCashier = defineAdminEndpoint({
+  method: 'POST',
+  path: `${ADMIN_API_PREFIX}/cashiers/{code}/enable`,
+  request: { params: CashierCodeParams },
+  response: { 200: EnableCashierResponse },
+  errors: [
+    'UNAUTHENTICATED',
+    'FORBIDDEN',
+    'NOT_FOUND',
+    'EMPLOYEE_INACTIVE',
+    'DUPLICATE_CASHIER_NAME',
     'RATE_LIMITED',
   ],
   auth: 'pos_admin:manage',

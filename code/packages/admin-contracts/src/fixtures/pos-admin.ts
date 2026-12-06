@@ -4,6 +4,7 @@ import type {
   CreateCashierRequest,
   CreateCashierResponse,
   CreateTerminalRequest,
+  EnableCashierResponse,
   PairingCodeResponse,
   ResetCashierPinResponse,
   TerminalRow,
@@ -132,6 +133,10 @@ export const posAdminFixtures = {
     terminalCode: null,
   } satisfies CreateCashierRequest,
   createCashierResponse: { cashier: cashierNew, pin: '4827' } satisfies CreateCashierResponse,
+  enableCashierResponse: {
+    cashier: { ...cashierNew, active: true },
+    pin: '6031',
+  } satisfies EnableCashierResponse,
   duplicateCashierPin409: {
     error: {
       code: 'DUPLICATE_CASHIER_PIN',
