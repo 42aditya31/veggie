@@ -2,6 +2,7 @@ import {
   CashierRow,
   CashiersResponse,
   CreateCashierResponse,
+  EnableCashierResponse,
   TerminalConflictDetails,
   TerminalRow,
   TerminalsResponse,
@@ -25,7 +26,7 @@ import { fixedClock } from '../../../test/helpers/fixed-clock';
 import { CLIENT_HEADERS, loginCookie } from '../../../test/helpers/login';
 import { openTestDb, type TestDb } from '../../../test/helpers/test-db';
 
-// Counters and cashiers without POS activity (04 #68–#74, #76–#78, #80). Live status, sessions
+// Counters and cashiers without POS activity (04 #68–#74, #76–#80). Live status, sessions
 // and today's bills are in test/integration/pos-live.test.ts, which can write POS rows.
 
 let tdb: TestDb;
@@ -618,5 +619,70 @@ describe('POST /cashiers/{code}/disable (04 #80) and GET /cashiers (#77)', () =>
     expect(body.summary.onDuty).toBe(0);
     expect(body.summary.nextCashierCode).toMatch(/^CSH-\d{3}$/);
     expect(res.body).not.toMatch(/pin|\$argon2/i);
+  });
+});
+
+describe('POST /cashiers/{code}/enable (04 #79, AB-OQ-19 decision: a new PIN)', () => {
+  const pins = createPinService();
+
+  it('turns the cashier on with a new PIN, shown once, unique at the counter', async () => {
+    const cashier = await createCashier(tdb.db, { pin: '9090', active: false }); // = approval PIN
+
+    const res = await send('POST', `/cashiers/${cashier.code}/enable`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const body = EnableCashierResponse.parse(res.json());
+    expect(body.cashier.active).toBe(true);
+    expect(body.pin).toMatch(/^\d{4}$/);
+    expect(body.pin).not.toBe('9090');
+    const row = await tdb.db
+      .selectFrom('staff.cashiers')
+      .select(['pin_hash', 'credential_version', 'active'])
+      .where('id', '=', cashier.id)
+      .executeTakeFirstOrThrow();
+    expect(await pins.verify(row.pin_hash, body.pin ?? '')).toBe(true);
+    expect(row).toMatchObject({ active: true, credential_version: 2 });
+    expect(await events()).toMatchObject([
+      {
+        type: 'cashier.updated',
+        text: `Cashier ${cashier.code} updated`,
+        payload: { cashierCode: cashier.code, change: 'enabled' },
+      },
+    ]);
+    expect((await audits()).map((a) => a.action)).toEqual(['cashier.enable']);
+    expect(JSON.stringify(await audits())).not.toContain(body.pin ?? '');
+  });
+
+  it('an active cashier comes back without a PIN and nothing is written', async () => {
+    const cashier = await createCashier(tdb.db, { pin: '8181' });
+
+    const body = EnableCashierResponse.parse(
+      (await send('POST', `/cashiers/${cashier.code}/enable`)).json(),
+    );
+
+    expect(body.pin).toBeUndefined();
+    expect(await events()).toEqual([]);
+  });
+
+  it('refuses when the employee left or an active cashier has the name; 404 when unknown', async () => {
+    const left = await createEmployee(tdb.db, { active: false });
+    const offEmployee = await createCashier(tdb.db, {
+      pin: '8282',
+      active: false,
+      employeeId: left.id,
+    });
+    await createCashier(tdb.db, { pin: '8383', name: 'Same Name' });
+    const sameName = await createCashier(tdb.db, { pin: '8484', name: 'Same Name', active: false });
+
+    const inactive = await send('POST', `/cashiers/${offEmployee.code}/enable`);
+    const taken = await send('POST', `/cashiers/${sameName.code}/enable`);
+
+    expect(inactive.json()).toMatchObject({
+      error: { code: 'EMPLOYEE_INACTIVE', message: 'This employee is inactive.' },
+    });
+    expect(taken.json()).toMatchObject({ error: { code: 'DUPLICATE_CASHIER_NAME' } });
+    expect((await send('POST', '/cashiers/CSH-404/enable')).statusCode).toBe(404);
+    expect(await events()).toEqual([]);
   });
 });

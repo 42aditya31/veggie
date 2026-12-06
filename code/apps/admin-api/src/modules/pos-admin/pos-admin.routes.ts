@@ -4,6 +4,7 @@ import {
   createPairingCode,
   createTerminal,
   disableCashier,
+  enableCashier,
   listCashiers,
   listTerminals,
   lockTerminal,
@@ -29,8 +30,8 @@ import { routePath } from '@/shared/route-path';
 import type { PosAdminService } from './pos-admin.service';
 
 /**
- * Counters and cashiers (04 §C.13): #68–#78, #80, #81. The pairing code (#75), a new cashier
- * (#78) and a PIN reset (#81) show a secret once, so they are rate limited (E.8).
+ * Counters and cashiers (04 §C.13): #68–#81. The pairing code (#75), a new cashier (#78), an
+ * enabled cashier (#79) and a PIN reset (#81) show a secret once, so they are rate limited (E.8).
  */
 export function registerPosAdminRoutes(app: ApiInstance, service: PosAdminService): void {
   app.get(
@@ -136,6 +137,21 @@ export function registerPosAdminRoutes(app: ApiInstance, service: PosAdminServic
     },
     async (req, reply) =>
       reply.code(201).send(await service.createCashier(requireActor(req.actor), req.body)),
+  );
+
+  app.post(
+    routePath(enableCashier),
+    {
+      schema: {
+        params: enableCashier.request.params,
+        response: { 200: enableCashier.response[200] },
+      },
+      config: {
+        permission: enableCashier.auth,
+        rateLimit: { max: PIN_ISSUING_RATE_LIMIT_PER_MINUTE, timeWindow: 60_000 },
+      },
+    },
+    (req) => service.enableCashier(requireActor(req.actor), req.params.code),
   );
 
   app.post(
