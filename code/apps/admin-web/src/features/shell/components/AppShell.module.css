@@ -20,5 +20,5 @@
 }
 
 .page {
-  animation: vpPage 200ms var(--ease-decelerate) both;
+  animation: global(vpPage) 200ms var(--ease-decelerate) both;
 }

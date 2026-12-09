@@ -2,7 +2,7 @@
   display: grid;
   gap: var(--space-4);
   padding: var(--space-6) 28px 120px;
-  animation: vpPage 200ms var(--ease-decelerate) both;
+  animation: global(vpPage) 200ms var(--ease-decelerate) both;
 }
 
 .header {

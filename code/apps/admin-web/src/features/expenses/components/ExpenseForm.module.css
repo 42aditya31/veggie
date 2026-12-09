@@ -100,7 +100,7 @@
   margin: 0;
   color: var(--danger);
   font: 500 13px/1.35 var(--font-body);
-  animation: vpFade 150ms ease both;
+  animation: global(vpFade) 150ms ease both;
 }
 
 .actions {

@@ -9,7 +9,7 @@
   border-radius: var(--r-lg);
   background: var(--surface);
   box-shadow: var(--shadow-float);
-  animation: vpPage var(--dur-base) var(--ease-decelerate) both;
+  animation: global(vpPage) var(--dur-base) var(--ease-decelerate) both;
 }
 
 .item {

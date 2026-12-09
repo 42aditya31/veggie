@@ -10,7 +10,7 @@
   position: absolute;
   inset: 0;
   background: rgba(8, 20, 16, 0.82);
-  animation: vpFade 200ms ease both;
+  animation: global(vpFade) 200ms ease both;
 }
 
 .dialog {

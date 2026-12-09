@@ -40,7 +40,7 @@
   border-radius: var(--r-lg);
   background: var(--surface);
   box-shadow: var(--shadow-float);
-  animation: vpPage 200ms var(--ease-decelerate) both;
+  animation: global(vpPage) 200ms var(--ease-decelerate) both;
 }
 
 .title {

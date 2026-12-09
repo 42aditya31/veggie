@@ -10,7 +10,7 @@
   position: absolute;
   inset: 0;
   background: var(--scrim);
-  animation: vpFade 200ms ease both;
+  animation: global(vpFade) 200ms ease both;
 }
 
 .dialog {
@@ -27,7 +27,7 @@
   background: var(--surface);
   box-shadow: var(--shadow-dialog);
   font-feature-settings: 'tnum' 1;
-  animation: vpDialog 220ms var(--ease-decelerate) both;
+  animation: global(vpDialog) 220ms var(--ease-decelerate) both;
 }
 
 .dialog:focus {

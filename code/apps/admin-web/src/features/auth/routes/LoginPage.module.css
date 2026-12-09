@@ -11,5 +11,5 @@
 }
 
 .intro {
-  animation: vpFade var(--dur-base) var(--ease-decelerate) both;
+  animation: global(vpFade) var(--dur-base) var(--ease-decelerate) both;
 }

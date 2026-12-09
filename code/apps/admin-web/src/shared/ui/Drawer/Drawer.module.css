@@ -8,7 +8,7 @@
   position: absolute;
   inset: 0;
   background: var(--scrim);
-  animation: vpFade 200ms ease both;
+  animation: global(vpFade) 200ms ease both;
 }
 
 .drawer {
@@ -22,7 +22,7 @@
   max-width: 100%;
   background: var(--bg);
   box-shadow: var(--shadow-drawer);
-  animation: vpDrawer var(--dur-medium) var(--ease-decelerate) both;
+  animation: global(vpDrawer) var(--dur-medium) var(--ease-decelerate) both;
 }
 
 .drawer:focus {
