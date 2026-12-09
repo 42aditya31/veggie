@@ -15,6 +15,8 @@ interface StackedBarChartProps {
   columns: readonly StackedColumn[];
   height: number;
   format: (value: number) => string;
+  /** The first column of the hidden data table; Expenses' months by default. */
+  rowHeader?: string;
 }
 
 const sum = (column: StackedColumn) => column.segments.reduce((total, s) => total + s.value, 0);
@@ -28,6 +30,7 @@ export function StackedBarChart({
   columns,
   height,
   format,
+  rowHeader = 'Month',
 }: StackedBarChartProps): ReactElement {
   const max = Math.max(1, ...columns.map(sum));
   const names = columns[0]?.segments.map((s) => s.name) ?? [];
@@ -68,7 +71,7 @@ export function StackedBarChart({
       <table className="vp-visually-hidden">
         <thead>
           <tr>
-            <th scope="col">Month</th>
+            <th scope="col">{rowHeader}</th>
             {names.map((name) => (
               <th key={name} scope="col">
                 {name}

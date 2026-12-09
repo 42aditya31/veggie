@@ -3,7 +3,7 @@
   gap: var(--space-4);
   align-content: start;
   padding: var(--space-6) 28px 120px;
-  animation: vpPage 200ms var(--ease-decelerate) both;
+  animation: global(vpPage) 200ms var(--ease-decelerate) both;
 }
 
 .columns {
@@ -81,7 +81,7 @@
   margin-top: 6px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  animation: vpFade 220ms ease both;
+  animation: global(vpFade) 220ms ease both;
 }
 
 .series {

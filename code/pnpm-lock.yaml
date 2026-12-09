@@ -243,6 +243,9 @@ importers:
       '@vp/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@vp/receipt':
+        specifier: workspace:*
+        version: link:../../packages/receipt
       '@vp/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens

@@ -139,3 +139,62 @@ describe('review fixes (staff review)', () => {
     expect(within(modal).queryByRole('radio', { name: 'Not on staff list' })).toBeNull();
   });
 });
+
+describe('Staff & roles — staff cards (03 C.16, #82)', () => {
+  it('shows back-office logins and counter staff with their presence', async () => {
+    me('owner');
+    backend();
+    renderApp('/staff');
+    const cards = await screen.findByRole('region', { name: 'Staff' });
+    const owner = await within(cards).findByRole('article', { name: 'Anil Shah' });
+    expect(owner).toHaveTextContent('Owner');
+    expect(owner).toHaveTextContent('+91 98200 12345');
+    expect(within(owner).queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument();
+    const manager = within(cards).getByRole('article', { name: 'Sunita Rao' });
+    expect(manager).toHaveTextContent('Manager · EMP-004');
+    expect(manager).toHaveTextContent('Never signed in');
+    expect(within(cards).getByRole('article', { name: 'Ramesh Patel' })).toHaveTextContent(
+      'Billing now',
+    );
+  });
+
+  it("resets a manager's PIN after a confirmation and shows it once", async () => {
+    me('owner');
+    backend();
+    let reset = 0;
+    server.use(
+      http.post(`${API}/admin-users/2/pin-reset`, () => {
+        reset += 1;
+        return HttpResponse.json(staffFixtures.resetManagerPinResponse);
+      }),
+    );
+    renderApp('/staff');
+    const cards = await screen.findByRole('region', { name: 'Staff' });
+    fireEvent.click(
+      await within(cards).findByRole('button', { name: 'More actions for Sunita Rao' }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Reset PIN' }));
+    const confirm = await screen.findByRole('dialog', { name: "Reset Sunita Rao's PIN?" });
+    expect(reset).toBe(0);
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Reset PIN' }));
+    const pin = await screen.findByRole('alertdialog', {
+      name: 'New back-office PIN for Sunita Rao',
+    });
+    expect(within(pin).getByText('304917')).toBeInTheDocument();
+    expect(reset).toBe(1);
+  });
+
+  it('deactivates a manager login after a confirmation', async () => {
+    me('owner');
+    backend();
+    renderApp('/staff');
+    const cards = await screen.findByRole('region', { name: 'Staff' });
+    fireEvent.click(
+      await within(cards).findByRole('button', { name: 'More actions for Sunita Rao' }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Deactivate login' }));
+    const confirm = await screen.findByRole('dialog', { name: "Deactivate Sunita Rao's login?" });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Deactivate' }));
+    expect(await screen.findByText("Sunita Rao's login deactivated")).toBeInTheDocument();
+  });
+});

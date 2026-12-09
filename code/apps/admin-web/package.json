@@ -20,6 +20,7 @@
     "@vp/admin-contracts": "workspace:*",
     "@vp/api-core": "workspace:*",
     "@vp/domain": "workspace:*",
+    "@vp/receipt": "workspace:*",
     "@vp/ui-tokens": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:",

@@ -4,5 +4,5 @@
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
-  animation: vpSpin 700ms linear infinite;
+  animation: global(vpSpin) 700ms linear infinite;
 }

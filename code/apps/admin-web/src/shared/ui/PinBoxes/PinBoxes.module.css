@@ -49,8 +49,8 @@
 }
 
 .shakeA {
-  animation: vpShakeA 300ms var(--ease-standard);
+  animation: global(vpShakeA) 300ms var(--ease-standard);
 }
 .shakeB {
-  animation: vpShakeB 300ms var(--ease-standard);
+  animation: global(vpShakeB) 300ms var(--ease-standard);
 }

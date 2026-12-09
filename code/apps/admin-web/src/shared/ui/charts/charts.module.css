@@ -32,7 +32,7 @@
   width: 56px;
   border-radius: 8px 8px 0 0;
   transform-origin: bottom;
-  animation: vpGrowY 600ms var(--ease-decelerate) both;
+  animation: global(vpGrowY) 600ms var(--ease-decelerate) both;
 }
 
 .segment {

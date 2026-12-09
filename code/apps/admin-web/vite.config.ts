@@ -31,7 +31,11 @@ export default defineConfig(({ mode }) => {
           // Vendor split for long-term caching (03 §B.2). forms/virtual groups join with their routes.
           codeSplitting: {
             groups: [
-              { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+              // react-dom/server belongs to the lazy reprint chunk (03 C.10), not this initial one.
+              {
+                name: 'react',
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/](?!server|cjs[\\/]react-dom-server)/,
+              },
               { name: 'router', test: /node_modules[\\/]react-router/ },
               { name: 'query', test: /node_modules[\\/]@tanstack[\\/]react-query/ },
               { name: 'zod', test: /node_modules[\\/]zod[\\/]/ },
