@@ -1,9 +1,9 @@
-import type {
-  DayClose,
-  DayCloseResponse,
-  Denominations,
+import {
+  type DayClose,
+  type DayCloseResponse,
+  type Denominations,
   DifferenceReason,
-  PaymentsSummaryResponse,
+  type PaymentsSummaryResponse,
 } from '@vp/admin-contracts';
 import { formatDate, formatInr } from '@vp/domain';
 
@@ -83,7 +83,7 @@ const REASONS: Record<DifferenceReason, string> = {
   other: 'Other',
 };
 
-export const REASON_OPTIONS = (Object.keys(REASONS) as DifferenceReason[]).map((value) => ({
+export const REASON_OPTIONS = DifferenceReason.options.map((value) => ({
   value,
   label: REASONS[value],
 }));

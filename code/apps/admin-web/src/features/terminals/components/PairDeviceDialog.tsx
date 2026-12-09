@@ -61,15 +61,27 @@ export function PairDeviceDialog({
     };
   }, []);
 
+  // The page re-renders while the dialog is open and passes a new onClose each time: keep the
+  // latest one in a ref so the 2 s auto-close is scheduled once and the toast shows once.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+  const toasted = useRef(false);
   const paired = terminal.paired;
   useEffect(() => {
     if (!paired || code === null) return undefined;
-    toastBus.show({ text: `${terminal.name} paired` });
-    const timer = setTimeout(onClose, 2000);
+    if (!toasted.current) {
+      toasted.current = true;
+      toastBus.show({ text: `${terminal.name} paired` });
+    }
+    const timer = setTimeout(() => {
+      closeRef.current();
+    }, 2000);
     return () => {
       clearTimeout(timer);
     };
-  }, [paired, code, terminal.name, onClose]);
+  }, [paired, code, terminal.name]);
 
   const left = code === null ? 0 : new Date(code.expiresAt).getTime() - now;
   let body: ReactElement;
