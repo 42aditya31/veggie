@@ -110,7 +110,7 @@ export function ReportLayout({
           <Icon name="arrowLeft" />
           Reports
         </Link>
-        <h1 className={styles.title}>{title}</h1>
+        <h2 className={styles.title}>{title}</h2>
         <span className={styles.spacer} />
         <ChipGroup<Range>
           label="Period"
