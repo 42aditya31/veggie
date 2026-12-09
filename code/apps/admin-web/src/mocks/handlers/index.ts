@@ -11,6 +11,7 @@ import { productsHandlers } from './products';
 import { settingsHandlers } from './settings';
 import { staffHandlers } from './staff';
 import { stockHandlers } from './stock';
+import { terminalsHandlers } from './terminals';
 
 /**
  * MSW handlers (13 §9), one file per feature in this folder, built from @vp/admin-contracts
@@ -28,4 +29,5 @@ export const handlers: RequestHandler[] = [
   ...settingsHandlers,
   ...staffHandlers,
   ...dashboardHandlers,
+  ...terminalsHandlers,
 ];
