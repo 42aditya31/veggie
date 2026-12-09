@@ -7,6 +7,7 @@ import type {
   DeactivateManagerResponse,
   PermissionMatrixResponse,
   ResetManagerPinResponse,
+  StaffOverviewResponse,
 } from '../staff';
 
 /** Example data for the Staff & roles endpoints (13 §9), with the design's Manager. */
@@ -38,6 +39,48 @@ const error = (code: string, message: string) =>
   ({ error: { code, message, requestId: REQUEST_ID } }) satisfies ErrorEnvelope;
 
 export const staffFixtures = {
+  overview: {
+    backOffice: [
+      {
+        id: 1,
+        name: 'Anil Shah',
+        role: 'owner',
+        mobile: '9820012345',
+        active: true,
+        employeeCode: null,
+        lastSeenAt: '2026-12-02T06:00:00.000Z',
+      },
+      {
+        id: 2,
+        name: 'Sunita Rao',
+        role: 'manager',
+        mobile: '9820022331',
+        active: true,
+        employeeCode: 'EMP-004',
+        lastSeenAt: null,
+      },
+    ],
+    counter: [
+      {
+        cashierCode: 'CSH-001',
+        name: 'Ramesh Patel',
+        role: 'cashier',
+        active: true,
+        billing: {
+          terminalCode: 'POS-01',
+          terminalName: 'Counter 1',
+          since: '2026-12-02T03:00:00.000Z',
+        },
+      },
+      {
+        cashierCode: 'CSH-002',
+        name: 'Pooja Sharma',
+        role: 'cashier',
+        active: true,
+        billing: null,
+      },
+    ],
+  } satisfies StaffOverviewResponse,
   permissionMatrix: {
     roles: ['owner', 'manager'],
     permissions: PERMISSIONS.map((key) => ({ key, owner: true, manager: MANAGER_KEYS.has(key) })),

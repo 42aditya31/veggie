@@ -11,6 +11,8 @@ export { payrollFixtures } from './payroll';
 export { posAdminFixtures } from './pos-admin';
 export { pricesFixtures } from './prices';
 export { productsFixtures } from './products';
+export { reportsFixtures } from './reports';
 export { settingsFixtures } from './settings';
 export { staffFixtures } from './staff';
 export { stockFixtures } from './stock';
+export { billsFixtures } from './bills';

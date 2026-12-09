@@ -55,6 +55,43 @@ export const DeactivateManagerResponse = z.object({
 });
 export type DeactivateManagerResponse = z.infer<typeof DeactivateManagerResponse>;
 
+/** #82: the staff cards. Counter staff are the active cashiers. */
+export const StaffOverviewResponse = z.object({
+  backOffice: z.array(
+    z.object({
+      id: z.number().int().positive(),
+      name: z.string(),
+      role: AdminRole,
+      mobile: MobileNumber,
+      active: z.boolean(),
+      employeeCode: z.string().nullable(),
+      /** The latest use of a session not signed out; null when never. */
+      lastSeenAt: z.iso.datetime().nullable(),
+    }),
+  ),
+  counter: z.array(
+    z.object({
+      cashierCode: z.string(),
+      name: z.string(),
+      role: z.enum(['cashier', 'manager']),
+      active: z.boolean(),
+      /** "Billing now · {Counter}" while signed in on a counter. */
+      billing: z
+        .object({ terminalCode: z.string(), terminalName: z.string(), since: z.iso.datetime() })
+        .nullable(),
+    }),
+  ),
+});
+export type StaffOverviewResponse = z.infer<typeof StaffOverviewResponse>;
+
+export const getStaffOverview = defineAdminEndpoint({
+  method: 'GET',
+  path: `${ADMIN_API_PREFIX}/staff/overview`,
+  response: { 200: StaffOverviewResponse },
+  errors: ['UNAUTHENTICATED', 'FORBIDDEN'],
+  auth: 'staff:manage',
+});
+
 export const getPermissionMatrix = defineAdminEndpoint({
   method: 'GET',
   path: `${ADMIN_API_PREFIX}/permissions/matrix`,

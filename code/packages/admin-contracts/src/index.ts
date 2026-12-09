@@ -61,6 +61,7 @@ import {
 
 export * from './common';
 export * from './activity';
+export * from './bills';
 export * from './customers';
 export * from './pos-admin';
 export * from './dashboard';
@@ -71,6 +72,7 @@ export * from './expenses';
 export * from './payroll';
 export * from './products';
 export * from './prices';
+export * from './reports';
 export * from './settings';
 export * from './staff';
 export * from './stock';
