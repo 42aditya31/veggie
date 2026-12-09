@@ -24,11 +24,13 @@ export function CashiersTable({
   busyCode,
   onResetPin,
   onToggle,
+  onHistory,
 }: {
   cashiers: readonly CashierRow[];
   busyCode: string | null;
   onResetPin: (c: CashierRow) => void;
   onToggle: (c: CashierRow, active: boolean) => void;
+  onHistory: (c: CashierRow) => void;
 }): ReactElement {
   return (
     <div className={styles.tableCard}>
@@ -50,16 +52,24 @@ export function CashiersTable({
               className={c.active ? styles.row : `${styles.row} ${styles.rowDisabled}`}
             >
               <span role="cell" className={styles.who}>
-                <span
-                  className={manager ? styles.avatarManager : styles.avatarCashier}
-                  aria-hidden="true"
+                <button
+                  type="button"
+                  className={styles.whoButton}
+                  onClick={() => {
+                    onHistory(c);
+                  }}
                 >
-                  {initials(c.name)}
-                </span>
-                <span className={styles.signedInText}>
-                  <span className={styles.personName}>{c.name}</span>
-                  <span className={styles.muted}>{c.code} · PIN ••••</span>
-                </span>
+                  <span
+                    className={manager ? styles.avatarManager : styles.avatarCashier}
+                    aria-hidden="true"
+                  >
+                    {initials(c.name)}
+                  </span>
+                  <span className={styles.signedInText}>
+                    <span className={styles.personName}>{c.name}</span>
+                    <span className={styles.muted}>{c.code} · PIN ••••</span>
+                  </span>
+                </button>
               </span>
               <span role="cell">{manager ? 'Manager' : 'Cashier'}</span>
               <span role="cell">{c.employee?.code ?? '—'}</span>

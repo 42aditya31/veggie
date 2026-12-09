@@ -16,6 +16,7 @@ import styles from './Terminals.module.css';
 
 export interface TerminalCardActions {
   onEdit: () => void;
+  onBills: () => void;
   onSignOut: () => void;
   onAssign: (cashierCode: string | null) => void;
   onLockToggle: () => void;
@@ -100,6 +101,9 @@ export function TerminalCard({
       />
       <div className={styles.footer}>
         <span className={styles.device}>{deviceLine(t, now)}</span>
+        <Button variant="ghost" size={32} onClick={actions.onBills}>
+          Bills
+        </Button>
         {t.paired ? (
           <Button variant="ghost" size={32} disabled={busy} onClick={actions.onUnpair}>
             Unpair

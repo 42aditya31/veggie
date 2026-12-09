@@ -5,7 +5,13 @@ import {
   CreateTerminalRequest,
   UpdateTerminalRequest,
 } from '@vp/admin-contracts';
-import { authFixtures, employeesFixtures, posAdminFixtures } from '@vp/admin-contracts/fixtures';
+import {
+  authFixtures,
+  billsFixtures,
+  employeesFixtures,
+  posAdminFixtures,
+} from '@vp/admin-contracts/fixtures';
+import { businessDate } from '@vp/domain';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -292,6 +298,66 @@ describe('Cashiers & POS — Cashiers (03 C.15)', () => {
       pin: '4827',
       role: 'cashier',
       terminalCode: null,
+    });
+  });
+});
+
+describe('Cashiers & POS — Billing history (03 C.15)', () => {
+  const asked: URLSearchParams[] = [];
+  beforeEach(() => {
+    asked.length = 0;
+    server.use(
+      http.get(`${API}/bills`, ({ request }) => {
+        asked.push(new URL(request.url).searchParams);
+        return HttpResponse.json(billsFixtures.listWithEdits);
+      }),
+    );
+  });
+
+  it("shows today's bills with the strip and each edit's log line", async () => {
+    const today = businessDate(new Date());
+    renderApp('/terminals?tab=history');
+    const table = await screen.findByRole('table', { name: 'Billing history' });
+    expect(within(table).getByText('VP-C-2627-000213')).toBeInTheDocument();
+    expect(
+      within(table).getByText(
+        'Rev 2 · 1:30 PM · Ravi: removed Tomato 500 g · ₹100.50 → ₹60.50 · refund ₹40 Cash · VP-R-2627-000004 · approved by Pooja (CSH-001) · Wrong quantity',
+      ),
+    ).toBeInTheDocument();
+    const strip = screen.getByRole('list', { name: 'Billing history totals' });
+    expect(strip).toHaveTextContent('Bills1');
+    expect(strip).toHaveTextContent('Edits · refunds1 · ₹40');
+    const q = asked.at(-1);
+    expect(q?.get('from')).toBe(today);
+    expect(q?.get('to')).toBe(today);
+    expect(q?.get('include')).toBe('edits');
+  });
+
+  it('filters by cashier, counter and status', async () => {
+    renderApp('/terminals?tab=history');
+    await screen.findByRole('table', { name: 'Billing history' });
+    fireEvent.click(await screen.findByRole('radio', { name: 'Pooja · CSH-001' }));
+    await waitFor(() => {
+      expect(asked.at(-1)?.get('cashier')).toBe('CSH-001');
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Counter 1' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Voided' }));
+    await waitFor(() => {
+      expect(asked.at(-1)?.get('terminal')).toBe('POS-01');
+      expect(asked.at(-1)?.getAll('status')).toEqual(['voided']);
+    });
+  });
+
+  it('a counter card\'s "Bills" opens its history, and a row opens the invoice', async () => {
+    const { router } = renderApp('/terminals');
+    fireEvent.click(within(await card('Counter 1')).getByRole('button', { name: 'Bills' }));
+    await waitFor(() => {
+      expect(asked.at(-1)?.get('terminal')).toBe('POS-01');
+    });
+    fireEvent.click(await screen.findByRole('link', { name: /VP-C-2627-000213/ }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/invoices');
+      expect(router.state.location.search).toBe('?bill=VP-C-2627-000213');
     });
   });
 });

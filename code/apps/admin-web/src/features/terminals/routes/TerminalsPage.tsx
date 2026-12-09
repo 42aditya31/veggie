@@ -3,6 +3,7 @@ import { type ReactElement, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { isApiError } from '@/shared/api';
+import { useBusinessDate } from '@/shared/lib/use-business-date';
 import { useNow } from '@/shared/lib/use-now';
 import {
   Button,
@@ -23,6 +24,7 @@ import {
   useTerminalAction,
 } from '../api/mutations';
 import { useCashiersQuery, useTerminalsQuery } from '../api/queries';
+import { BillingHistory, type HistoryFilter } from '../components/BillingHistory';
 import { CashiersTable } from '../components/CashiersTable';
 import { CreateCashierModal } from '../components/CreateCashierModal';
 import { LiveActivity } from '../components/LiveActivity';
@@ -41,7 +43,7 @@ import {
   unpairConfirm,
 } from '../model/terminal-view';
 
-type Tab = 'live' | 'cashiers';
+type Tab = 'live' | 'cashiers' | 'history';
 type Pending = Confirm & { run: () => void };
 interface PinShown {
   title: string;
@@ -66,7 +68,9 @@ function toastRefusal(error: unknown): void {
  */
 export default function TerminalsPage(): ReactElement {
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get('tab') === 'cashiers' ? 'cashiers' : 'live';
+  const rawTab = params.get('tab');
+  const tab: Tab = rawTab === 'cashiers' || rawTab === 'history' ? rawTab : 'live';
+  const today = useBusinessDate();
   const terminals = useTerminalsQuery();
   const cashiers = useCashiersQuery();
   const now = useNow();
@@ -88,6 +92,30 @@ export default function TerminalsPage(): ReactElement {
       },
       { replace: value === null },
     );
+  };
+
+  /** "Bills" on a card or a cashier's name: the Billing history for that counter or cashier. */
+  const openHistory = (patch: { terminal?: string; cashier?: string }) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('tab', 'history');
+      next.delete('terminal');
+      next.delete('cashier');
+      next.delete('status');
+      if (patch.terminal !== undefined) next.set('terminal', patch.terminal);
+      if (patch.cashier !== undefined) next.set('cashier', patch.cashier);
+      return next;
+    });
+  };
+
+  const rawStatus = params.get('status');
+  const historyFilter: HistoryFilter = {
+    cashier: params.get('cashier') ?? '',
+    terminal: params.get('terminal') ?? '',
+    status:
+      rawStatus === 'completed' || rawStatus === 'edited' || rawStatus === 'voided'
+        ? rawStatus
+        : '',
   };
 
   const runAction = (t: TerminalRow, act: TerminalAction, shortName: string | null) => {
@@ -224,6 +252,9 @@ export default function TerminalsPage(): ReactElement {
                 onEdit: () => {
                   setParam('editTerminal', t.code);
                 },
+                onBills: () => {
+                  openHistory({ terminal: t.code });
+                },
                 onSignOut: () => {
                   const short = t.signedIn?.shortName ?? '';
                   withConfirm(signOutConfirm(t, short), () => {
@@ -257,6 +288,28 @@ export default function TerminalsPage(): ReactElement {
         <LiveActivity now={now} />
       </>
     );
+  } else if (tab === 'history') {
+    content = (
+      <BillingHistory
+        today={today}
+        cashiers={cashierItems}
+        terminals={terminalItems}
+        filter={historyFilter}
+        onFilter={(patch) => {
+          setParams(
+            (prev) => {
+              const next = new URLSearchParams(prev);
+              for (const [key, value] of Object.entries(patch)) {
+                if (value === '') next.delete(key);
+                else next.set(key, value);
+              }
+              return next;
+            },
+            { replace: true },
+          );
+        }}
+      />
+    );
   } else {
     content = (
       <CashiersTable
@@ -264,6 +317,9 @@ export default function TerminalsPage(): ReactElement {
         busyCode={busy}
         onResetPin={onResetPin}
         onToggle={onToggle}
+        onHistory={(c) => {
+          openHistory({ cashier: c.code });
+        }}
       />
     );
   }
@@ -280,7 +336,7 @@ export default function TerminalsPage(): ReactElement {
       <div className={styles.toolbar}>
         <SegmentedControl<Tab>
           label="Cashiers & POS sections"
-          width={280}
+          width={420}
           value={tab}
           onChange={(value) => {
             setParam('tab', value === 'live' ? null : value);
@@ -288,6 +344,7 @@ export default function TerminalsPage(): ReactElement {
           options={[
             { value: 'live', label: 'Live terminals', controls: 'terminals-panel' },
             { value: 'cashiers', label: 'Cashiers', controls: 'terminals-panel' },
+            { value: 'history', label: 'Billing history', controls: 'terminals-panel' },
           ]}
         />
         <span className={styles.spacer} />
@@ -301,7 +358,7 @@ export default function TerminalsPage(): ReactElement {
           >
             Add terminal
           </Button>
-        ) : (
+        ) : tab === 'cashiers' ? (
           <Button
             icon="plus"
             onClick={() => {
@@ -310,7 +367,7 @@ export default function TerminalsPage(): ReactElement {
           >
             Create cashier
           </Button>
-        )}
+        ) : null}
       </div>
       <div id="terminals-panel">{content}</div>
 
