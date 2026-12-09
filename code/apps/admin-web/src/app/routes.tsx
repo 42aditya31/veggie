@@ -25,6 +25,7 @@ const PAGES: Partial<Record<string, () => Promise<{ Component: ComponentType }>>
   '/terminals': () => import('@/features/terminals/routes/TerminalsPage').then(asRoute),
   '/invoices': () => import('@/features/invoices/routes/InvoicesPage').then(asRoute),
   '/payments': () => import('@/features/payments/routes/PaymentsPage').then(asRoute),
+  '/customers': () => import('@/features/customers/routes/CustomersPage').then(asRoute),
 };
 
 /** Report sub-pages share the "Reports" title (03 B.5, 8a–8c). */
