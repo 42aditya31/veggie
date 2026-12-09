@@ -55,6 +55,11 @@ export interface ScratchDb {
   db: Database;
   /** One more connection of the same role, for the other side of a race. */
   connect(): Promise<pg.Client>;
+  /**
+   * A connection acting as the POS Backend (`vp_pos_app`), to write the `sales` rows the Admin
+   * reads (06 §E.3). Its grants apply, as they would to the POS.
+   */
+  connectAsPos(): Promise<pg.Client>;
   drop(): Promise<void>;
 }
 
@@ -91,6 +96,14 @@ export async function openScratchDb(): Promise<ScratchDb> {
     db,
     connect: async () => {
       const client = new pg.Client({ connectionString, application_name: 'vp-admin-api-other' });
+      await client.connect();
+      return client;
+    },
+    connectAsPos: async () => {
+      const client = new pg.Client({
+        connectionString: onDatabase(SUPERUSER_URL, NAME, 'vp_pos_app'),
+        application_name: 'vp-admin-api-pos-seed',
+      });
       await client.connect();
       return client;
     },

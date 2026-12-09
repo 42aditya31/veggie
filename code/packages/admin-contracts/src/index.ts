@@ -2,9 +2,28 @@ import type { EndpointContract } from '@vp/api-core';
 
 import { listActivity, streamEvents } from './activity';
 import { login, logout, me } from './auth';
-import { receiveUdhaarPayment } from './customers';
-import { getDashboardAttention } from './dashboard';
-import { reopenDayClose } from './day-close';
+import { getBill, listBills, reprintBill } from './bills';
+import {
+  getCustomer,
+  getCustomerLedger,
+  listCustomerBills,
+  listCustomers,
+  receiveUdhaarPayment,
+} from './customers';
+import {
+  getDashboardAttention,
+  getDashboardSummary,
+  getMoneyFlow,
+  getSalesByHour,
+  getTopProducts,
+} from './dashboard';
+import {
+  approveDayClose,
+  getDayClose,
+  getPaymentsSummary,
+  listUpiReceipts,
+  reopenDayClose,
+} from './day-close';
 import { addEmployee, getEmployee, listEmployees, updateEmployee } from './employees';
 import {
   createExpense,
@@ -32,7 +51,22 @@ import {
   payEmployee,
   setAdvanceEmi,
 } from './payroll';
-import { createPairingCode, resetCashierPin } from './pos-admin';
+import {
+  assignTerminalCashier,
+  createCashier,
+  createPairingCode,
+  createTerminal,
+  disableCashier,
+  enableCashier,
+  listCashiers,
+  listTerminals,
+  lockTerminal,
+  resetCashierPin,
+  signOutTerminal,
+  unlockTerminal,
+  unpairTerminal,
+  updateTerminal,
+} from './pos-admin';
 import { listPrices, previewDailyCosts, saveDailyCosts, setAvailability } from './prices';
 import {
   archiveProduct,
@@ -43,11 +77,13 @@ import {
   updateMargins,
   updateProduct,
 } from './products';
+import { getDailySalesReport, getPaymentModesReport, getWastageReport } from './reports';
 import { changeOwnerApprovalPin, getSettings, updateSettings } from './settings';
 import {
   createManagerLogin,
   deactivateManager,
   getPermissionMatrix,
+  getStaffOverview,
   resetManagerPin,
 } from './staff';
 import {
@@ -135,11 +171,42 @@ export const adminContracts = {
   changeOwnerApprovalPin,
   listActivity,
   streamEvents,
+  listCustomers,
+  getCustomer,
+  getCustomerLedger,
+  listCustomerBills,
   receiveUdhaarPayment,
+  listTerminals,
+  createTerminal,
+  updateTerminal,
+  assignTerminalCashier,
+  lockTerminal,
+  unlockTerminal,
+  signOutTerminal,
   createPairingCode,
+  unpairTerminal,
+  listCashiers,
+  createCashier,
+  enableCashier,
+  disableCashier,
   resetCashierPin,
+  listBills,
+  getBill,
+  reprintBill,
+  getDashboardSummary,
   getDashboardAttention,
+  getTopProducts,
+  getSalesByHour,
+  getMoneyFlow,
+  getPaymentsSummary,
+  listUpiReceipts,
+  getDayClose,
+  approveDayClose,
   reopenDayClose,
+  getDailySalesReport,
+  getPaymentModesReport,
+  getWastageReport,
+  getStaffOverview,
   getPermissionMatrix,
   createManagerLogin,
   resetManagerPin,

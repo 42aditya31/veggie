@@ -2,7 +2,14 @@
 // the same time, on a pool, in a scratch database of their own (test/helpers/scratch-db.ts).
 import { randomUUID } from 'node:crypto';
 
-import { CountStockResponse, ReceiveUdhaarResponse, SavedExpense } from '@vp/admin-contracts';
+import {
+  CountStockResponse,
+  CreateCashierResponse,
+  EnableCashierResponse,
+  ReceiveUdhaarResponse,
+  SavedExpense,
+  TerminalRow,
+} from '@vp/admin-contracts';
 import { ErrorEnvelope } from '@vp/api-core';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -12,6 +19,7 @@ import { buildApp } from '@/app';
 import { buildTestApp, createTestContainer } from '../helpers/build-test-app';
 import {
   createAdminUser,
+  createCashier,
   createCustomer,
   createEmployee,
   createExpense,
@@ -345,6 +353,114 @@ describe('two people saving at the same moment (04 §F.3)', () => {
     expect(refusals(sameMobile)).toEqual(['DUPLICATE_EMPLOYEE_MOBILE']);
     expect(statuses(sameName)).toEqual([201, 409]);
     expect(refusals(sameName)).toEqual(['DUPLICATE_CASHIER_NAME']);
+  });
+
+  it('two cashiers with one PIN at once: one is made (04 #78, lock 7101)', async () => {
+    const responses = await atOnce(2, () =>
+      send('POST', '/cashiers', { name: `Cashier ${randomUUID()}`, pin: '6474', role: 'cashier' }),
+    );
+
+    expect(statuses(responses)).toEqual([201, 409]);
+    expect(refusals(responses)).toEqual(['DUPLICATE_CASHIER_PIN']);
+  });
+
+  it('two cashiers enabled at once get different new PINs (04 #79, lock 7101)', async () => {
+    const a = await createCashier(scratch.db, { pin: '4401', active: false });
+    const b = await createCashier(scratch.db, { pin: '4402', active: false });
+
+    const responses = await Promise.all(
+      [a, b].map((cashier) => send('POST', `/cashiers/${cashier.code}/enable`, {})),
+    );
+
+    expect(statuses(responses)).toEqual([200, 200]);
+    const pins = responses.map((r) => EnableCashierResponse.parse(r.json()).pin);
+    expect(pins.every((pin) => pin !== undefined)).toBe(true);
+    expect(new Set(pins).size).toBe(2);
+  });
+
+  it('one cashier enabled and disabled at once ends in one of the two states (04 #79, #80)', async () => {
+    const cashier = await createCashier(scratch.db, { pin: '4403', active: false });
+
+    const responses = await Promise.all([
+      send('POST', `/cashiers/${cashier.code}/enable`, {}),
+      send('POST', `/cashiers/${cashier.code}/disable`, {}),
+    ]);
+
+    expect(statuses(responses)).toEqual([200, 200]);
+    const row = await scratch.db
+      .selectFrom('staff.cashiers')
+      .select('active')
+      .where('id', '=', cashier.id)
+      .executeTakeFirstOrThrow();
+    const last = await scratch.db
+      .selectFrom('platform.app_events')
+      .select('payload')
+      .where('type', '=', 'cashier.updated')
+      .where('entity_id', '=', cashier.code)
+      .orderBy('seq', 'desc')
+      .executeTakeFirstOrThrow();
+    // The last event says what the row says: the two writes did not interleave.
+    expect(last.payload).toMatchObject({ change: row.active ? 'enabled' : 'disabled' });
+  });
+
+  it('a day approved twice at once is closed once (04 #37)', async () => {
+    const counts = {
+      '500': 4,
+      '200': 0,
+      '100': 0,
+      '50': 0,
+      '20': 0,
+      '10': 0,
+      '5': 0,
+      '2': 0,
+      '1': 0,
+    };
+    const responses = await atOnce(2, () =>
+      send('POST', '/day-closes', {
+        businessDate: today,
+        openingFloatPaise: 200_000,
+        denominations: counts,
+        differenceReason: 'other',
+      }),
+    );
+
+    expect(statuses(responses)).toEqual([201, 409]);
+    expect(refusals(responses)).toEqual(['DAY_ALREADY_CLOSED']);
+  });
+
+  it('two counters with one name at once: one is added (04 #69)', async () => {
+    const responses = await atOnce(2, () => send('POST', '/terminals', { name: 'Counter Race' }));
+
+    expect(statuses(responses)).toEqual([201, 409]);
+    expect(refusals(responses)).toEqual(['DUPLICATE_TERMINAL_NAME']);
+  });
+
+  it('one cashier assigned to two counters at once ends up on one (04 #71, §D.5)', async () => {
+    const made = await send('POST', '/cashiers', { name: 'Assign Race', role: 'cashier' });
+    const cashierCode = CreateCashierResponse.parse(made.json()).cashier.code;
+    const a = await send('POST', '/terminals', { name: 'Race A' });
+    const b = await send('POST', '/terminals', { name: 'Race B' });
+    const codes = [TerminalRow.parse(a.json()).code, TerminalRow.parse(b.json()).code];
+
+    const responses = await Promise.all(
+      codes.map((code) =>
+        app.inject({
+          method: 'PUT',
+          url: `${BASE}/terminals/${code}/assigned-cashier`,
+          headers: { ...CLIENT_HEADERS, cookie },
+          payload: { cashierCode },
+        }),
+      ),
+    );
+
+    expect(statuses(responses)).toEqual([200, 200]);
+    const assigned = await scratch.db
+      .selectFrom('staff.terminals as t')
+      .innerJoin('staff.cashiers as c', 'c.id', 't.assigned_cashier_id')
+      .select('t.code')
+      .where('c.code', '=', cashierCode)
+      .execute();
+    expect(assigned).toHaveLength(1);
   });
 
   it('costs and margins of the same products saved crosswise never block each other', async () => {

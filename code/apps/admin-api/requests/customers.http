@@ -1,0 +1,14 @@
+### Customer directory (04 #26): q, filter=all|udhaar, sort=-lastSeenAt|-udhaarDue|name, limit, cursor
+GET http://localhost:4001/api/admin/v1/customers?filter=udhaar&sort=-udhaarDue
+
+### Search: 3 or more digits look in the mobile
+GET http://localhost:4001/api/admin/v1/customers?q=98200
+
+### A customer's drawer (04 #27)
+GET http://localhost:4001/api/admin/v1/customers/1
+
+### Udhaar ledger with running balance (04 #28)
+GET http://localhost:4001/api/admin/v1/customers/1/ledger
+
+### Bill history (04 #29)
+GET http://localhost:4001/api/admin/v1/customers/1/bills?limit=20

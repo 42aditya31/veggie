@@ -85,3 +85,15 @@ export const UDHAAR_RECEIPT_PAD = 6;
 
 /** "Running low": 3 or less on hand (04 §C.5, §C.2). */
 export const LOW_STOCK_MILLI = 3_000;
+
+/** `POST /bills/{billNo}/reprints` per user (04 §E.8). */
+export const REPRINT_RATE_LIMIT_PER_MINUTE = 30;
+
+/** "UPI received today" lists at most this many receipts (04 #35). */
+export const UPI_RECEIPTS_LIMIT = 1_000;
+
+/** The opening float offered when no earlier day was closed: ₹2,000 (04 #36). */
+export const DEFAULT_OPENING_FLOAT_PAISE = 200_000;
+
+/** A customer's udhaar ledger shows at most its newest rows (04 #28). */
+export const LEDGER_ROWS_LIMIT = 1_000;

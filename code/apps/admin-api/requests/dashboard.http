@@ -1,9 +1,14 @@
 ### What needs attention (04 #5): only the rows that apply
 GET http://localhost:4001/api/admin/v1/dashboard/attention
 
-### Reopen a closed day (04 #38), owner only
-POST http://localhost:4001/api/admin/v1/day-closes/2026-12-01/reopen
-Content-Type: application/json
-X-VP-Client: admin-web@dev
+### Stat cards, strip, payment split, expenses by category (04 #4): today | last_7_days | this_month
+GET http://localhost:4001/api/admin/v1/dashboard/summary?range=today
 
-{ "reason": "Recount the notes" }
+### Top 5 products of a day (04 #6); leave out date for today
+GET http://localhost:4001/api/admin/v1/dashboard/top-products?date=2026-12-02
+
+### Sales by hour, 7 AM … 8 PM (04 #7)
+GET http://localhost:4001/api/admin/v1/dashboard/sales-by-hour?date=2026-12-02
+
+### Money in vs money out (04 #8)
+GET http://localhost:4001/api/admin/v1/dashboard/money-flow?range=last_7_days

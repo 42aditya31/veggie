@@ -141,8 +141,18 @@ export const busyRetry = () => appError('BUSY_RETRY', 'Someone else is saving th
 
 export const dayAlreadyClosed = () => appError('DAY_ALREADY_CLOSED', 'This day is already closed.');
 
+export const dayCloseReasonRequired = () =>
+  appError('DAY_CLOSE_REASON_REQUIRED', 'Reason for the difference (required)');
+
 export const duplicateTerminalName = () =>
   appError('DUPLICATE_TERMINAL_NAME', 'A counter with this name already exists.');
+
+/** #78: the design lists only unlocked counters [Decision copy]. */
+export const assignTerminalLocked = () =>
+  appError('ASSIGN_TERMINAL_LOCKED', 'This counter is locked. Unlock it first.');
+
+/** #71: an unknown or disabled cashier [Decision copy]. */
+export const pickActiveCashier = () => fieldInvalid('cashierCode', 'Pick an active cashier.');
 
 /**
  * "Price goes above MRP ₹X. Lower the margin." [Confirmed]; `productId` for batch saves. Without

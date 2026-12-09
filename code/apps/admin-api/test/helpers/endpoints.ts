@@ -29,6 +29,7 @@ import {
 } from './factories';
 import { fixedClock } from './fixed-clock';
 import { CLIENT_HEADERS, loginCookie } from './login';
+import { createBill, signIn } from './pos-factories';
 import { openTestDb, type TestDb } from './test-db';
 
 /**
@@ -99,7 +100,19 @@ async function createScenario(tdb: TestDb, today: string) {
     .where('id', '=', employee.id)
     .executeTakeFirstOrThrow();
   const cashier = await createCashier(db, { pin: '7391' });
+  const disabledCashier = await createCashier(db, { pin: '7393', active: false });
   const terminal = await createTerminal(db);
+  const session = await signIn(tdb, terminal.id, cashier.id, new Date(`${today}T03:00:00Z`));
+  const sale = await createBill(tdb, {
+    terminalId: terminal.id,
+    cashierId: cashier.id,
+    sessionId: session.id,
+    businessDate: today,
+    createdAt: new Date(`${today}T04:00:00Z`),
+    lines: [
+      { productId: tracked.id, name: 'Tomato', unit: 'kg', pricePaise: 4_000, qtyMilli: 1_250 },
+    ],
+  });
   const closedDay = '2020-01-31';
   await createDayClose(db, { businessDate: closedDay, approvedByUserId: owner.id });
 
@@ -121,7 +134,9 @@ async function createScenario(tdb: TestDb, today: string) {
     customer,
     employee: { ...employee, version: employeeUpdatedAt.getTime() },
     cashier,
-    terminal,
+    disabledCashier,
+    sale: { billNo: sale.bill_no },
+    terminal: { id: terminal.id, code: terminal.code, version: terminal.updated_at.getTime() },
     closedDay,
     cats,
     photo,
@@ -201,8 +216,41 @@ export const REQUESTS: Record<EndpointName, (s: Scenario) => EndpointRequest> = 
   listMismatches: none,
   countStock: (s) => ({ body: { productId: s.tracked.id, countedMilli: 9_000 } }),
 
+  listCustomers: () => ({ query: { filter: 'all', sort: '-lastSeenAt' } }),
+  getCustomer: (s) => ({ params: { id: s.customer.id } }),
+  getCustomerLedger: (s) => ({ params: { id: s.customer.id } }),
+  listCustomerBills: (s) => ({ params: { id: s.customer.id } }),
+  getDashboardSummary: () => ({ query: { range: 'today' } }),
+  getTopProducts: (s) => ({ query: { date: s.today } }),
+  getSalesByHour: (s) => ({ query: { date: s.today } }),
+  getMoneyFlow: () => ({ query: { range: 'last_7_days' } }),
+  getDailySalesReport: (s) => ({ query: { from: s.today, to: s.today } }),
+  getPaymentModesReport: (s) => ({ query: { from: s.today, to: s.today } }),
+  getWastageReport: (s) => ({ query: { from: s.today, to: s.today } }),
+  getStaffOverview: () => ({}),
   receiveUdhaarPayment: (s) => ({ params: { id: s.customer.id }, body: { amountPaise: 50_000 } }),
 
+  getPaymentsSummary: (s) => ({ query: { date: s.today } }),
+  listUpiReceipts: (s) => ({ query: { date: s.today } }),
+  getDayClose: (s) => ({ params: { date: s.today } }),
+  approveDayClose: (s) => ({
+    body: {
+      businessDate: s.today,
+      openingFloatPaise: 200_000,
+      denominations: {
+        '500': 4,
+        '200': 0,
+        '100': 0,
+        '50': 1,
+        '20': 0,
+        '10': 0,
+        '5': 0,
+        '2': 0,
+        '1': 0,
+      },
+      differenceReason: 'other',
+    },
+  }),
   reopenDayClose: (s) => ({ params: { date: s.closedDay }, body: {} }),
 
   listEmployees: none,
@@ -282,7 +330,30 @@ export const REQUESTS: Record<EndpointName, (s: Scenario) => EndpointRequest> = 
     body: { items: [{ categoryId: s.cats.tea, monthlyBudgetPaise: 160_000 }] },
   }),
 
+  listBills: (s) => ({ query: { from: s.today, to: s.today, include: 'edits' } }),
+  getBill: (s) => ({ params: { billNo: s.sale.billNo } }),
+  reprintBill: (s) => ({ params: { billNo: s.sale.billNo } }),
+
+  listTerminals: none,
+  createTerminal: () => ({ body: { name: 'Counter Back' } }),
+  updateTerminal: (s) => ({
+    params: { code: s.terminal.code },
+    body: { location: 'Back door' },
+    version: s.terminal.version,
+  }),
+  assignTerminalCashier: (s) => ({
+    params: { code: s.terminal.code },
+    body: { cashierCode: s.cashier.code },
+  }),
+  lockTerminal: (s) => ({ params: { code: s.terminal.code } }),
+  unlockTerminal: (s) => ({ params: { code: s.terminal.code } }),
+  signOutTerminal: (s) => ({ params: { code: s.terminal.code } }),
   createPairingCode: (s) => ({ params: { code: s.terminal.code } }),
+  unpairTerminal: (s) => ({ params: { code: s.terminal.code } }),
+  listCashiers: none,
+  createCashier: () => ({ body: { name: 'Ravi Kumar', role: 'cashier' } }),
+  enableCashier: (s) => ({ params: { code: s.disabledCashier.code } }),
+  disableCashier: (s) => ({ params: { code: s.cashier.code } }),
   resetCashierPin: (s) => ({ params: { code: s.cashier.code } }),
 
   getPermissionMatrix: none,
@@ -321,7 +392,7 @@ export interface Endpoints {
 
 /** The app with the scenario above, a signed-in owner and a signed-in Manager. */
 export async function openEndpoints({ logger }: { logger?: Logger } = {}): Promise<Endpoints> {
-  const tdb = await openTestDb();
+  const tdb = await openTestDb({ withPos: true });
   // The first day of the month after the open pay month: that month may be opened (review F-19).
   const open = new Date(`${(await currentPayMonth(tdb.db)).month}T00:00:00Z`);
   open.setUTCMonth(open.getUTCMonth() + 1);

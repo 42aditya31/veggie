@@ -10,7 +10,7 @@ import type {
   WastageQuery,
   WastageResponse,
 } from '@vp/admin-contracts';
-import { ProductUnit, WastageReason } from '@vp/admin-contracts';
+import { ProductUnit } from '@vp/admin-contracts';
 import type { Database } from '@vp/database';
 import { businessDate, costOfQtyPaise } from '@vp/domain';
 
@@ -23,19 +23,9 @@ import { can } from '@/shared/permissions';
 import type { AuditRepository } from '@/shared/repositories/audit.repository';
 import type { OutboxRepository } from '@/shared/repositories/outbox.repository';
 import { inTransaction } from '@/shared/transaction';
+import { WASTAGE_REASON_LABELS, wastageReasonOf } from '@/shared/wastage-reasons';
 
 import type { StockRepository } from './stock.repository';
-
-const REASON_LABELS = {
-  spoiled: 'Spoiled',
-  damaged: 'Damaged',
-  free_sample: 'Free sample',
-  count_correction: 'Count correction',
-  self_use: 'Self use',
-} as const satisfies Record<WastageReason, string>;
-const REASON_BY_LABEL = new Map<string, WastageReason>(
-  Object.entries(REASON_LABELS).map(([code, label]) => [label, WastageReason.parse(code)]),
-);
 
 type LockedStock = NonNullable<Awaited<ReturnType<StockRepository['lockStock']>>>;
 
@@ -169,7 +159,7 @@ export function createStockService(d: {
         const wastage = await d.repo.insertWastage(trx, {
           product_id: stock.id,
           qty_milli: input.qtyMilli,
-          reason: REASON_LABELS[input.reason],
+          reason: WASTAGE_REASON_LABELS[input.reason],
           cost_paise: costPaise,
           movement_id: movement.id,
           business_date: today(),
@@ -180,7 +170,11 @@ export function createStockService(d: {
           actor,
           stock,
           'wastage',
-          activityText.wastageRecorded(stock.name, input.qtyMilli, REASON_LABELS[input.reason]),
+          activityText.wastageRecorded(
+            stock.name,
+            input.qtyMilli,
+            WASTAGE_REASON_LABELS[input.reason],
+          ),
           {
             action: 'stock.wastage',
             after: { qtyMilli: input.qtyMilli, reason: input.reason, costPaise, onHandMilli },
@@ -210,7 +204,7 @@ export function createStockService(d: {
           productName: row.product_name,
           unit: ProductUnit.parse(row.unit),
           qtyMilli: row.qty_milli,
-          reason: WastageReason.parse(REASON_BY_LABEL.get(row.reason)),
+          reason: wastageReasonOf(row.reason),
           ...(showCost ? { costPaise: row.cost_paise } : {}),
           createdAt: row.created_at.toISOString(),
           createdBy: { id: row.user_id, name: row.user_name },

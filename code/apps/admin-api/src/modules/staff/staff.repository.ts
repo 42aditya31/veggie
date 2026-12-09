@@ -1,10 +1,49 @@
 import type { Database } from '@vp/database';
+import { sql } from 'kysely';
 
 const USER_COLUMNS = ['id', 'name', 'mobile', 'role', 'active'] as const;
 
 /** Back-office users (`platform.admin_users`) as Staff & roles manages them (04 §C.14, §D.7). */
 export function createStaffRepository() {
   return {
+    /** Every back-office user, owner first, with their last use of a session not signed out. */
+    backOffice: (db: Database) =>
+      db
+        .selectFrom('platform.admin_users as u')
+        .leftJoin('staff.employees as e', 'e.id', 'u.employee_id')
+        .select([
+          'u.id',
+          'u.name',
+          'u.role',
+          'u.mobile',
+          'u.active',
+          'e.code as employee_code',
+          sql<Date | null>`(select max(s.last_seen_at) from platform.admin_sessions s
+            where s.user_id = u.id and s.revoked_at is null)`.as('last_seen_at'),
+        ])
+        .orderBy(sql`u.role = 'owner'`, 'desc')
+        .orderBy('u.id')
+        .execute(),
+
+    /** Active cashiers, and the counter each is signed in on now (`terminal_live_status`). */
+    counter: (db: Database) =>
+      db
+        .selectFrom('staff.cashiers as c')
+        .leftJoin('sales.terminal_live_status as l', 'l.cashier_id', 'c.id')
+        .leftJoin('staff.terminals as t', 't.id', 'l.terminal_id')
+        .select([
+          'c.code',
+          'c.name',
+          'c.role',
+          'c.active',
+          't.code as terminal_code',
+          't.name as terminal_name',
+          'l.session_started_at',
+        ])
+        .where('c.active', '=', true)
+        .orderBy('c.code')
+        .execute(),
+
     /** The one active owner, if any (partial unique index `admin_users_one_owner_uidx`). */
     findActiveOwner: (db: Database) =>
       db

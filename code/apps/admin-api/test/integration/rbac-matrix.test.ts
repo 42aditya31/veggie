@@ -31,7 +31,11 @@ const ACCESS: Record<EndpointName, Access> = {
   logout: 'anyone',
   me: 'signed in',
   // Dashboard
+  getDashboardSummary: 'signed in', // dashboard:view
   getDashboardAttention: 'signed in', // dashboard:view
+  getTopProducts: 'signed in', // dashboard:view
+  getSalesByHour: 'signed in', // dashboard:view
+  getMoneyFlow: 'signed in', // dashboard:view
   // Prices & stock
   listPrices: 'signed in', // prices:enter_daily_cost
   previewDailyCosts: 'signed in', // prices:enter_daily_cost
@@ -53,9 +57,21 @@ const ACCESS: Record<EndpointName, Access> = {
   listMismatches: 'signed in',
   countStock: 'signed in', // stock:adjust
   // Customers
+  listCustomers: 'signed in', // customers:view
+  getCustomer: 'signed in', // customers:view
+  getCustomerLedger: 'signed in', // customers:view
+  listCustomerBills: 'signed in', // customers:view
   receiveUdhaarPayment: 'signed in', // customers:receive_payment
   // Payments & day close
+  getPaymentsSummary: 'signed in', // day_close:approve
+  listUpiReceipts: 'signed in', // day_close:approve
+  getDayClose: 'signed in', // day_close:approve
+  approveDayClose: 'signed in', // day_close:approve
   reopenDayClose: 'owner only', // day_close:reopen
+  // Reports
+  getDailySalesReport: 'signed in', // reports:view
+  getPaymentModesReport: 'signed in', // reports:view
+  getWastageReport: 'signed in', // reports:view
   // Employees
   listEmployees: 'signed in', // employees:view
   getEmployee: 'signed in', // employees:view
@@ -86,9 +102,26 @@ const ACCESS: Record<EndpointName, Access> = {
   getExpenseBudgets: 'signed in', // expenses:view
   updateExpenseBudgets: 'owner only', // budgets:edit
   // Cashiers & POS
-  createPairingCode: 'signed in', // pos_admin:manage
+  listTerminals: 'signed in', // pos_admin:manage (Manager has every control here, C8)
+  createTerminal: 'signed in',
+  updateTerminal: 'signed in',
+  assignTerminalCashier: 'signed in',
+  lockTerminal: 'signed in',
+  unlockTerminal: 'signed in',
+  signOutTerminal: 'signed in',
+  createPairingCode: 'signed in',
+  unpairTerminal: 'signed in',
+  listCashiers: 'signed in',
+  createCashier: 'signed in',
+  enableCashier: 'signed in',
+  disableCashier: 'signed in',
   resetCashierPin: 'signed in', // pos_admin:manage
+  // Invoices
+  listBills: 'signed in', // invoices:view
+  getBill: 'signed in', // invoices:view
+  reprintBill: 'signed in', // invoices:reprint
   // Staff & roles
+  getStaffOverview: 'owner only', // staff:manage
   getPermissionMatrix: 'owner only', // staff:manage
   createManagerLogin: 'owner only', // staff:manage
   resetManagerPin: 'owner only', // staff:manage

@@ -17,6 +17,7 @@ export interface AdminUserInput {
   name?: string;
   /** A stored hash to use instead of hashing `pin` (e.g. one made with older Argon2 settings). */
   pinHash?: string;
+  employeeId?: number;
 }
 
 /**
@@ -42,6 +43,7 @@ export async function createAdminUser(db: Database, input: AdminUserInput = {}) 
       role,
       pin_hash: input.pinHash ?? (await pins.hash(input.pin ?? '123456')),
       active,
+      employee_id: input.employeeId ?? null,
     })
     .returning(['id', 'mobile', 'name', 'role'])
     .executeTakeFirstOrThrow();
@@ -111,7 +113,7 @@ export async function createTerminal(db: Database, input: { assignedCashierId?: 
       name: `Test Counter ${String(n)}`,
       assigned_cashier_id: input.assignedCashierId ?? null,
     })
-    .returning(['id', 'code'])
+    .returning(['id', 'code', 'name', 'updated_at'])
     .executeTakeFirstOrThrow();
 }
 
@@ -344,34 +346,60 @@ export async function createProduct(
 /** A customer, owing `udhaarDuePaise` (0 by default). */
 export async function createCustomer(
   db: Database,
-  input: { udhaarDuePaise?: number; name?: string } = {},
+  input: {
+    udhaarDuePaise?: number;
+    udhaarLimitPaise?: number;
+    name?: string;
+    mobile?: string;
+    tags?: ('Counter' | 'Udhaar' | 'Weekly' | 'Online')[];
+    visits?: number;
+    lastSeenAt?: Date;
+  } = {},
 ) {
   return db
     .insertInto('customers.customers')
     .values({
-      mobile: nextMobile(),
+      mobile: input.mobile ?? nextMobile(),
       name: input.name ?? 'Mr. Khan',
       name_is_placeholder: false,
-      last_seen_at: new Date(),
+      last_seen_at: input.lastSeenAt ?? new Date(),
       udhaar_due_paise: input.udhaarDuePaise ?? 0,
+      udhaar_limit_paise: input.udhaarLimitPaise ?? null,
+      ...(input.tags === undefined ? {} : { tags: input.tags }),
+      ...(input.visits === undefined ? {} : { visits: input.visits }),
     })
-    .returning(['id', 'udhaar_due_paise'])
+    .returning(['id', 'mobile', 'udhaar_due_paise'])
     .executeTakeFirstOrThrow();
 }
 
 /** A day-close record, as the owner approved it; closed unless said otherwise. */
 export async function createDayClose(
   db: Database,
-  input: { businessDate: string; approvedByUserId: number; status?: 'closed' | 'reopened' },
+  input: {
+    businessDate: string;
+    approvedByUserId: number;
+    status?: 'closed' | 'reopened';
+    openingFloatPaise?: number;
+  },
 ) {
   return db
     .insertInto('finance.day_closes')
     .values({
       business_date: input.businessDate,
-      opening_float_paise: 200_000,
+      opening_float_paise: input.openingFloatPaise ?? 200_000,
       expected_cash_paise: 500_000,
       counted_cash_paise: 500_000,
-      denominations: JSON.stringify({ '500': 10 }),
+      denominations: JSON.stringify({
+        '500': 10,
+        '200': 0,
+        '100': 0,
+        '50': 0,
+        '20': 0,
+        '10': 0,
+        '5': 0,
+        '2': 0,
+        '1': 0,
+      }),
       difference_paise: 0,
       upi_total_paise: 0,
       status: input.status ?? 'closed',

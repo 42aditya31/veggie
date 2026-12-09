@@ -1,6 +1,7 @@
 import type { Container } from './container';
 import { registerActivityRoutes } from './modules/activity/activity.routes';
 import { registerAuthRoutes } from './modules/auth/auth.routes';
+import { registerBillsRoutes } from './modules/bills/bills.routes';
 import { registerCustomersRoutes } from './modules/customers/customers.routes';
 import { registerDashboardRoutes } from './modules/dashboard/dashboard.routes';
 import { registerDayCloseRoutes } from './modules/day-close/day-close.routes';
@@ -13,6 +14,7 @@ import { registerPayrollRoutes } from './modules/payroll/payroll.routes';
 import { registerPosAdminRoutes } from './modules/pos-admin/pos-admin.routes';
 import { registerPricesRoutes } from './modules/prices/prices.routes';
 import { registerProductsRoutes } from './modules/products/products.routes';
+import { registerReportsRoutes } from './modules/reports/reports.routes';
 import { registerSettingsRoutes } from './modules/settings/settings.routes';
 import { registerStaffRoutes } from './modules/staff/staff.routes';
 import { registerStockRoutes } from './modules/stock/stock.routes';
@@ -38,7 +40,9 @@ export function registerRoutes(api: ApiInstance, c: Container): void {
   registerStockRoutes(api, c.stock);
   registerCustomersRoutes(api, c.customers);
   registerPosAdminRoutes(api, c.posAdmin);
+  registerBillsRoutes(api, c.bills);
   registerDashboardRoutes(api, c.dashboard);
   registerDayCloseRoutes(api, c.dayClose);
+  registerReportsRoutes(api, c.reports);
   registerEventsRoutes(api, c.events.hub, c.auth);
 }
