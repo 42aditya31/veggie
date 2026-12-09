@@ -26,10 +26,18 @@ const PAGES: Partial<Record<string, () => Promise<{ Component: ComponentType }>>
   '/invoices': () => import('@/features/invoices/routes/InvoicesPage').then(asRoute),
   '/payments': () => import('@/features/payments/routes/PaymentsPage').then(asRoute),
   '/customers': () => import('@/features/customers/routes/CustomersPage').then(asRoute),
+  '/reports': () => import('@/features/reports/routes/ReportsHub').then(asRoute),
 };
 
 /** Report sub-pages share the "Reports" title (03 B.5, 8a–8c). */
-const REPORT_PAGES = ['reports/daily-sales', 'reports/payment-modes', 'reports/wastage'];
+const REPORT_PAGES: [string, () => Promise<{ Component: ComponentType }>][] = [
+  ['reports/daily-sales', () => import('@/features/reports/routes/DailySalesPage').then(asRoute)],
+  [
+    'reports/payment-modes',
+    () => import('@/features/reports/routes/PaymentModesPage').then(asRoute),
+  ],
+  ['reports/wastage', () => import('@/features/reports/routes/WastagePage').then(asRoute)],
+];
 
 /**
  * Route table (03 B.5). Each page is a lazy placeholder until its feature lands; a feature PR
@@ -63,11 +71,11 @@ export const routes: RouteObject[] = [
             errorElement: <RouteErrorBoundary />,
             lazy: PAGES[item.path] ?? placeholder,
           })),
-          ...REPORT_PAGES.map((path) => ({
+          ...REPORT_PAGES.map(([path, lazy]) => ({
             path,
             handle: { title: 'Reports' },
             errorElement: <RouteErrorBoundary />,
-            lazy: placeholder,
+            lazy,
           })),
           { path: '*', handle: { title: 'Page not found' }, element: <NotFoundPage /> },
         ],

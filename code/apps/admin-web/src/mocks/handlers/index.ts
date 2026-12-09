@@ -11,6 +11,7 @@ import { expensesHandlers } from './expenses';
 import { paymentsHandlers } from './payments';
 import { pricesHandlers } from './prices';
 import { productsHandlers } from './products';
+import { reportsHandlers } from './reports';
 import { settingsHandlers } from './settings';
 import { staffHandlers } from './staff';
 import { stockHandlers } from './stock';
@@ -36,4 +37,5 @@ export const handlers: RequestHandler[] = [
   ...billsHandlers,
   ...paymentsHandlers,
   ...customersHandlers,
+  ...reportsHandlers,
 ];
