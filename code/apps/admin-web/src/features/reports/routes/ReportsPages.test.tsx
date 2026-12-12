@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 
 describe('Reports hub (03 C.12)', () => {
-  it('links the three v1 reports and toasts the rest as the next build', async () => {
+  it('links the three v1 reports and shows no next-build cards', async () => {
     renderApp('/reports');
     expect(await screen.findByRole('link', { name: /Daily sales/ })).toHaveAttribute(
       'href',
@@ -45,10 +45,8 @@ describe('Reports hub (03 C.12)', () => {
     );
     expect(screen.getByRole('link', { name: /Payment modes/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Wastage/ })).toBeInTheDocument();
-    const next = screen.getByRole('button', { name: /Product sales/ });
-    expect(next).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(next);
-    expect(await screen.findByText('Product sales: next build')).toBeInTheDocument();
+    expect(screen.queryByText('Product sales')).toBeNull();
+    expect(screen.queryByText('GST summary')).toBeNull();
   });
 });
 

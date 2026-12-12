@@ -2,8 +2,6 @@ import { Icon, type IconName } from '@vp/ui-tokens/icons';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
-import { toastBus } from '@/shared/ui';
-
 import styles from '../components/Reports.module.css';
 
 const LIVE: { title: string; text: string; icon: IconName; to: string }[] = [
@@ -27,16 +25,7 @@ const LIVE: { title: string; text: string; icon: IconName; to: string }[] = [
   },
 ];
 
-/** Shown disabled: "Next build" (OD-35). */
-const NEXT: { title: string; text: string; icon: IconName }[] = [
-  { title: 'Product sales', text: 'Best and slowest sellers', icon: 'trendUp' },
-  { title: 'Customers', text: 'New vs returning, top buyers', icon: 'users' },
-  { title: 'Udhaar book', text: 'Who owes what, by age', icon: 'udhaar' },
-  { title: 'GST summary', text: 'Shown when GST registered', icon: 'percent' },
-  { title: 'Stock movement', text: 'Received, sold, wasted, corrected', icon: 'packet' },
-];
-
-/** `/reports` (03 C.12): the three v1 reports and the next ones, disabled. */
+/** `/reports` (03 C.12): the three v1 reports. The "next build" cards are not shown. */
 export default function ReportsHub(): ReactElement {
   return (
     <div className={styles.page}>
@@ -49,23 +38,6 @@ export default function ReportsHub(): ReactElement {
             <span className={styles.cardTitle}>{r.title}</span>
             <span className={styles.cardText}>{r.text}</span>
           </Link>
-        ))}
-        {NEXT.map((r) => (
-          <button
-            key={r.title}
-            type="button"
-            className={styles.cardNext}
-            aria-disabled="true"
-            onClick={() => {
-              toastBus.show({ tone: 'info', text: `${r.title}: next build` });
-            }}
-          >
-            <span className={styles.cardIcon} aria-hidden="true">
-              <Icon name={r.icon} />
-            </span>
-            <span className={styles.cardTitle}>{r.title}</span>
-            <span className={styles.cardText}>{r.text}</span>
-          </button>
         ))}
       </div>
     </div>

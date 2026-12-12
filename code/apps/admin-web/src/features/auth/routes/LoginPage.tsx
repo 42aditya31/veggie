@@ -7,6 +7,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { authKeys } from '../api/keys';
 import { useMeQuery } from '../api/queries';
 import { LoginCard } from '../components/LoginCard';
+import { LoginMosaic } from '../components/LoginMosaic';
 import { loginNotice, safeReturnTo } from '../model/session';
 import styles from './LoginPage.module.css';
 
@@ -51,7 +52,18 @@ export default function LoginPage(): ReactElement {
           <Logo variant="color" mark="monogram" size={64} play />
         </div>
       ) : (
-        <LoginCard notice={notice} onSignedIn={onSignedIn} />
+        <>
+          {/* Decorative: the card carries the accessible logo. */}
+          <aside className={styles.art} aria-hidden="true">
+            <LoginMosaic />
+            <div className={styles.artLogo}>
+              <Logo variant="color" size={52} />
+            </div>
+          </aside>
+          <div className={styles.formSide}>
+            <LoginCard notice={notice} onSignedIn={onSignedIn} />
+          </div>
+        </>
       )}
     </main>
   );

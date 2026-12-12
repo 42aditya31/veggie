@@ -60,30 +60,6 @@
   font-family: var(--font-mono);
 }
 
-.receipt {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  padding: 14px;
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--r-md);
-  background: var(--bg);
-  font: 500 12px/1.4 var(--font-mono);
-  color: var(--ink-2);
-}
-
-.receiptShop {
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.receiptTitle {
-  margin-top: 6px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  animation: global(vpFade) 220ms ease both;
-}
-
 .series {
   display: grid;
 }
@@ -154,8 +130,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .page,
-  .receiptTitle {
+  .page {
     animation: none;
   }
 }

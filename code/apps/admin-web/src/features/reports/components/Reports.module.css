@@ -32,16 +32,6 @@
   transform: translateY(-2px);
 }
 
-.cardNext {
-  composes: card;
-  opacity: 0.6;
-  cursor: default;
-}
-
-.cardNext:hover {
-  transform: none;
-}
-
 .cardIcon {
   display: grid;
   place-items: center;

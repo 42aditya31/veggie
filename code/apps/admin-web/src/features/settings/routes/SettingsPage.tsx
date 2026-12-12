@@ -2,26 +2,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   SettingsConflictDetails,
   UpdateSettingsRequest,
-  type GstMode,
   type SettingsResponse,
 } from '@vp/admin-contracts';
 import { Icon } from '@vp/ui-tokens/icons';
-import {
-  type ReactElement,
-  type ReactNode,
-  type Ref,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactElement, type ReactNode, useId, useState } from 'react';
 import { useBlocker, useSearchParams } from 'react-router';
 
 import { useMeQuery } from '@/features/auth';
 import { isApiError } from '@/shared/api';
 import {
   Button,
-  ChipGroup,
   ConfirmDialog,
   ErrorState,
   Notice,
@@ -35,7 +25,6 @@ import { settingsKeys, useSettingsQuery, useUpdateSettings } from '../api/settin
 import { ApprovalPinModal } from '../components/ApprovalPinModal';
 import styles from '../components/Settings.module.css';
 import {
-  areaLine,
   formFromSettings,
   isDirty,
   rebaseForm,
@@ -70,18 +59,10 @@ export default function SettingsPage(): ReactElement | null {
   return <SettingsView settings={query.data} canEdit={me.permissions.includes('settings:edit')} />;
 }
 
-function Card({
-  title,
-  children,
-  innerRef,
-}: {
-  title: string;
-  children: ReactNode;
-  innerRef?: Ref<HTMLElement>;
-}): ReactElement {
+function Card({ title, children }: { title: string; children: ReactNode }): ReactElement {
   const id = useId();
   return (
-    <section ref={innerRef} className={styles.card} aria-labelledby={id}>
+    <section className={styles.card} aria-labelledby={id}>
       <h2 id={id} className={styles.cardTitle}>
         {title}
       </h2>
@@ -101,7 +82,7 @@ function SettingsView({
   const [params, setParams] = useSearchParams();
   const save = useUpdateSettings();
   // The snapshot the form edits against (its version is the If-Match, B.10.4). A newer version —
-  // own GST switch or save, a 412, another device — is merged in place: untouched fields take the
+  // own save, a 412, another device — is merged in place: untouched fields take the
   // new values, typed ones stay (03 C.18.1); no remount, so focus stays where it is.
   const [settings, setBase] = useState(latest);
   const [form, setForm] = useState<SettingsForm>(() => formFromSettings(latest));
@@ -111,20 +92,12 @@ function SettingsView({
   }
   const [attempted, setAttempted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [gstError, setGstError] = useState<string | null>(null);
-  const [pendingRegular, setPendingRegular] = useState(false);
-  const gstinRef = useRef<HTMLInputElement>(null);
-  const gstCardRef = useRef<HTMLElement>(null);
 
   const dirty = canEdit && isDirty(form, settings);
   const issue = settingsIssue(form, settings);
   const clientError = issue?.message ?? null;
   const shown = (attempted ? clientError : null) ?? serverError;
   const invalid = (field: keyof SettingsForm) => attempted && issue?.field === field;
-  // Another device (or a 412) already on Regular ends a pending switch.
-  const shownMode: GstMode =
-    pendingRegular && settings.gstMode !== 'regular' ? 'regular' : settings.gstMode;
-  const regular = shownMode === 'regular';
 
   // Leaving with unsaved changes asks first (03 C.17, C.18.2).
   const blocker = useBlocker(
@@ -132,15 +105,10 @@ function SettingsView({
       dirty && currentLocation.pathname !== nextLocation.pathname,
   );
 
-  useEffect(() => {
-    if (pendingRegular) gstinRef.current?.focus();
-  }, [pendingRegular]);
-
   const set = (patch: Partial<SettingsForm>) => {
     if (!canEdit) return;
     setForm((current) => ({ ...current, ...patch }));
     setServerError(null);
-    setGstError(null);
   };
 
   const onError = (error: unknown) => {
@@ -151,8 +119,7 @@ function SettingsView({
       else void client.invalidateQueries({ queryKey: settingsKeys.all });
       toastBus.show({ tone: 'info', text: 'Updated elsewhere. Showing the latest.' });
     } else if (error.status < 500 && !['NETWORK', 'FORBIDDEN'].includes(error.code)) {
-      if (pendingRegular) setGstError(error.message);
-      else setServerError(error.message);
+      setServerError(error.message);
     }
   };
 
@@ -165,50 +132,6 @@ function SettingsView({
       setAttempted(false);
       toastBus.show({ text: 'Settings saved' });
     }, onError);
-  };
-
-  const switchGst = (mode: GstMode, gstin?: string) => {
-    void save
-      .mutateAsync({
-        version: settings.version,
-        body: { gstMode: mode, ...(gstin === undefined ? {} : { gstin }) },
-      })
-      .then(() => {
-        setPendingRegular(false);
-        toastBus.show({
-          text:
-            mode === 'regular' ? 'Bills now print as “Tax Invoice”' : 'Bills now print as “Bill”',
-        });
-      }, onError);
-  };
-
-  const onGst = (mode: GstMode) => {
-    if (!canEdit || save.isPending) return;
-    setServerError(null);
-    setGstError(null);
-    if (mode === 'none') {
-      setPendingRegular(false);
-      if (settings.gstMode !== 'none') switchGst('none');
-      return;
-    }
-    if (settings.gstMode === 'regular') return;
-    // Regular with a stored GSTIN switches at once; without one the GSTIN is asked first.
-    if (settings.gstin !== null) switchGst('regular');
-    else setPendingRegular(true);
-  };
-
-  const onSwitchRegular = () => {
-    const gstin = form.gstin.trim().toUpperCase();
-    const body = UpdateSettingsRequest.safeParse({ gstMode: 'regular', gstin });
-    if (gstin === '') {
-      setGstError('Enter the GSTIN.');
-      return;
-    }
-    if (!body.success) {
-      setGstError(body.error.issues[0]?.message ?? '');
-      return;
-    }
-    switchGst('regular', gstin);
   };
 
   return (
@@ -251,73 +174,6 @@ function SettingsView({
                 }}
               />
             </div>
-          </Card>
-          <Card title="GST" innerRef={gstCardRef}>
-            <ChipGroup<GstMode>
-              label="GST"
-              value={shownMode}
-              disabled={!canEdit}
-              onChange={onGst}
-              options={[
-                { value: 'none', label: 'Not registered' },
-                { value: 'regular', label: 'Regular GST' },
-              ]}
-            />
-            <p className={styles.note}>
-              {regular
-                ? 'Regular GST: bills print as “Tax Invoice” with your GSTIN.'
-                : 'Not registered: bills print as “Bill” with no tax lines. Switch any time when you register.'}
-            </p>
-            {regular || settings.gstin !== null ? (
-              <TextField
-                ref={gstinRef}
-                className={styles.mono}
-                label="GSTIN"
-                readOnly={!canEdit || !regular}
-                error={gstError !== null || invalid('gstin')}
-                maxLength={15}
-                autoComplete="off"
-                value={form.gstin}
-                onChange={(event) => {
-                  set({ gstin: event.target.value.toUpperCase() });
-                }}
-              />
-            ) : null}
-            {gstError === null ? null : (
-              <p className={styles.errorLine} role="alert">
-                <Icon name="xCircle" />
-                {gstError}
-              </p>
-            )}
-            {pendingRegular ? (
-              <div className={styles.actions}>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setPendingRegular(false);
-                    setGstError(null);
-                    // The Cancel button leaves with the pending switch: focus goes back to the choice.
-                    gstCardRef.current?.querySelector<HTMLElement>('[role="radio"]')?.focus();
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button loading={save.isPending} onClick={onSwitchRegular}>
-                  Switch to Regular GST
-                </Button>
-              </div>
-            ) : null}
-            <div className={styles.receipt} aria-label="Receipt preview">
-              <span className={styles.receiptShop}>{settings.shopName.toUpperCase()}</span>
-              <span>{areaLine(settings.shopAddress)}</span>
-              {settings.gstMode === 'regular' && settings.gstin !== null ? (
-                <span>GSTIN {settings.gstin}</span>
-              ) : null}
-              <span key={settings.gstMode} className={styles.receiptTitle}>
-                {settings.gstMode === 'regular' ? 'TAX INVOICE' : 'BILL'}
-              </span>
-            </div>
-            <p className={styles.note}>Bill title changes on every new receipt and invoice.</p>
           </Card>
           <Card title="Invoice series">
             <div className={styles.series}>

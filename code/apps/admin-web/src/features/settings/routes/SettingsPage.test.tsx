@@ -55,21 +55,8 @@ describe('Settings — Owner (03 C.17)', () => {
     expect(screen.getByRole('textbox', { name: 'Address on bills' })).toHaveValue(
       settings.shopAddress,
     );
-    const gst = card('GST');
-    expect(within(gst).getByRole('radio', { name: 'Not registered' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    expect(
-      within(gst).getByText(
-        'Not registered: bills print as “Bill” with no tax lines. Switch any time when you register.',
-      ),
-    ).toBeInTheDocument();
-    expect(within(gst).getByText('VEGGIE POINT')).toBeInTheDocument();
-    expect(within(gst).getByText('BILL')).toBeInTheDocument();
-    expect(
-      within(gst).getByText('Bill title changes on every new receipt and invoice.'),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'GST' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Regular GST' })).toBeNull();
     const series = card('Invoice series');
     expect(series).toHaveTextContent('Counter bills');
     expect(series).toHaveTextContent('VP-C-2627-000213');
@@ -124,33 +111,6 @@ describe('Settings — Owner (03 C.17)', () => {
     expect(screen.getByRole('textbox', { name: 'UPI ID shown on QR' })).toHaveValue(
       'veggiepoint@okaxis',
     );
-  });
-
-  it('switches to Regular GST with a GSTIN, then back to Not registered', async () => {
-    me('owner');
-    const patches = backend();
-    await openSettings();
-    const gst = card('GST');
-    fireEvent.click(within(gst).getByRole('radio', { name: 'Regular GST' }));
-    const gstin = within(gst).getByRole('textbox', { name: 'GSTIN' });
-    expect(gstin).toHaveFocus();
-    expect(patches).toHaveLength(0);
-    fireEvent.click(within(gst).getByRole('button', { name: 'Cancel' }));
-    expect(within(gst).getByRole('radio', { name: 'Not registered' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    fireEvent.click(within(gst).getByRole('radio', { name: 'Regular GST' }));
-    fireEvent.change(within(gst).getByRole('textbox', { name: 'GSTIN' }), {
-      target: { value: '27aaapl1234c1z5' },
-    });
-    fireEvent.click(within(gst).getByRole('button', { name: 'Switch to Regular GST' }));
-    expect(await screen.findByText('Bills now print as “Tax Invoice”')).toBeInTheDocument();
-    expect(patches[0]?.body).toEqual({ gstMode: 'regular', gstin: '27AAAPL1234C1Z5' });
-    expect(await within(gst).findByText('TAX INVOICE')).toBeInTheDocument();
-    fireEvent.click(within(gst).getByRole('radio', { name: 'Not registered' }));
-    expect(await screen.findByText('Bills now print as “Bill”')).toBeInTheDocument();
-    expect(patches[1]?.body).toEqual({ gstMode: 'none' });
   });
 
   it('changes the owner approval PIN in a modal', async () => {
@@ -227,7 +187,6 @@ describe('Settings — Manager (read-only)', () => {
     await openSettings();
     expect(screen.getByText('Only the owner can change settings.')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Shop name' })).toHaveAttribute('readonly');
-    expect(within(card('GST')).getByRole('radio', { name: 'Regular GST' })).toBeDisabled();
     expect(within(card('Counter rules')).queryByRole('button', { name: 'Change PIN' })).toBeNull();
     fireEvent.change(screen.getByRole('textbox', { name: 'Shop name' }), {
       target: { value: 'x' },
@@ -237,28 +196,6 @@ describe('Settings — Manager (read-only)', () => {
 });
 
 describe('review fixes (milestone 8 review)', () => {
-  it('keeps typed edits when the GST switch saves a new version', async () => {
-    me('owner');
-    const patches = backend(settingsFixtures.regularGst);
-    await openSettings();
-    fireEvent.change(screen.getByRole('textbox', { name: 'Shop name' }), {
-      target: { value: 'Veggie Point Andheri' },
-    });
-    fireEvent.click(within(card('GST')).getByRole('radio', { name: 'Not registered' }));
-    expect(await screen.findByText('Bills now print as “Bill”')).toBeInTheDocument();
-    expect(patches[0]?.body).toEqual({ gstMode: 'none' });
-    expect(screen.getByRole('textbox', { name: 'Shop name' })).toHaveValue('Veggie Point Andheri');
-    const bar = screen.getByRole('region', { name: 'Unsaved changes' });
-    fireEvent.click(within(bar).getByRole('button', { name: 'Save settings' }));
-    await waitFor(() => {
-      expect(patches).toHaveLength(2);
-    });
-    expect(patches[1]).toEqual({
-      body: { shopName: 'Veggie Point Andheri' },
-      ifMatch: `"${String(settingsFixtures.regularGst.version + 1)}"`,
-    });
-  });
-
   it('keeps typed edits when another device saves, taking its other changes', async () => {
     me('owner');
     let state: SettingsResponse = settings;
@@ -275,29 +212,6 @@ describe('review fixes (milestone 8 review)', () => {
       );
     });
     expect(screen.getByRole('textbox', { name: 'Phone' })).toHaveValue('+91 98200 99999');
-  });
-
-  it('does not let a stored GSTIN be edited while Not registered', async () => {
-    me('owner');
-    backend({ ...settings, gstin: '27ABCDE1234F1Z5' });
-    await openSettings();
-    expect(within(card('GST')).getByRole('textbox', { name: 'GSTIN' })).toHaveAttribute('readonly');
-  });
-
-  it('shows the GSTIN error in the GST card on the field; Cancel returns focus', async () => {
-    me('owner');
-    backend();
-    await openSettings();
-    const gst = card('GST');
-    fireEvent.click(within(gst).getByRole('radio', { name: 'Regular GST' }));
-    fireEvent.click(within(gst).getByRole('button', { name: 'Switch to Regular GST' }));
-    expect(within(gst).getByText('Enter the GSTIN.')).toBeInTheDocument();
-    expect(within(gst).getByRole('textbox', { name: 'GSTIN' })).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
-    fireEvent.click(within(gst).getByRole('button', { name: 'Cancel' }));
-    expect(within(gst).getByRole('radio', { name: 'Not registered' })).toHaveFocus();
   });
 
   it('focuses the PIN again after a wrong PIN and says when a locked PIN can retry', async () => {
