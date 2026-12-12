@@ -1,12 +1,11 @@
 import type { SessionOptionsResponse } from '@vp/pos-contracts';
 import { Icon } from '@vp/ui-tokens/icons';
+import { Logo } from '@vp/ui-tokens/logo';
 import { useState } from 'react';
 
 import { useKeyAction, useRuntime, playSound, useUiStore } from '@/features/shell';
 import { isApiError, isNoAnswer } from '@/shared/api/api-error';
 import { initials } from '@/shared/lib/format';
-import { AuthBackdrop } from '@/shared/ui/AuthBackdrop';
-import { MonogramTile } from '@/shared/ui/MonogramTile';
 import { NoticePill } from '@/shared/ui/NoticePill';
 import { PillButton } from '@/shared/ui/PillButton';
 
@@ -14,6 +13,7 @@ import { useSessionOptions } from '../api/use-session-options';
 import { useSignIn } from '../api/use-sign-in';
 import { signInError } from '../lib/sign-in-validation';
 import { useSessionStore } from '../stores/session-store';
+import { SignInMosaic } from './SignInMosaic';
 import styles from './SignInScreen.module.css';
 
 type Terminal = SessionOptionsResponse['terminals'][number];
@@ -98,122 +98,146 @@ export function SignInScreen() {
       : 'Sign in';
   const isReady = terminal !== null && cashier !== null && pin.length === 4;
 
+  const loadError = options.isError ? (
+    <div className={styles.loadError} role="alert">
+      <span>Something went wrong. Try again.</span>
+      <button type="button" className={styles.retry} onClick={() => void options.refetch()}>
+        Try again
+      </button>
+      {isApiError(options.error) && options.error.requestId !== null && (
+        <span className={styles.details}>Request {options.error.requestId}</span>
+      )}
+    </div>
+  ) : null;
+
   return (
-    <AuthBackdrop>
-      <div className={styles.card}>
+    <div className={styles.screen}>
+      <aside className={styles.panel}>
+        <SignInMosaic />
+        <div className={styles.logo}>
+          <Logo variant="color" size={34} />
+        </div>
+        {!options.isError && (
+          <div className={styles.counters}>
+            {data === undefined
+              ? [0, 1, 2].map((i) => <span key={i} className={styles.placeholder} />)
+              : data.terminals.map((t) => (
+                  <CounterCard key={t.code} terminal={t} selected={t.code === terminalCode} />
+                ))}
+            {takeover !== null && terminal !== null && (
+              <span className={styles.note}>
+                <span className={styles.noteIcon}>
+                  <Icon name="alert" />
+                </span>
+                Signing in here ends {takeover.shortName}’s session on {terminal.name}.
+              </span>
+            )}
+          </div>
+        )}
+      </aside>
+
+      <section className={styles.main}>
         <div className={styles.header}>
-          <MonogramTile size={48} />
           <span className={styles.titles}>
             <h1 className={styles.title}>Sign in to a counter</h1>
             <span className={styles.sub}>
               Each cashier bills under their own ID. Bills and edits are logged to it.
             </span>
           </span>
-          <span className={styles.grow} />
           {notice !== null && <NoticePill text={notice} />}
         </div>
 
-        {options.isError ? (
-          <div className={styles.loadError} role="alert">
-            <span>Something went wrong. Try again.</span>
-            <button type="button" className={styles.retry} onClick={() => void options.refetch()}>
-              Try again
-            </button>
-            {isApiError(options.error) && options.error.requestId !== null && (
-              <span className={styles.details}>Request {options.error.requestId}</span>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className={styles.column}>
-              <span className={styles.overline}>1 · Counter</span>
+        {loadError ??
+          (data?.cashiers.length === 0 ? (
+            <p className={styles.empty}>No cashiers yet. Add one in the back office.</p>
+          ) : (
+            <div className={styles.cashiers}>
               {data === undefined
-                ? [0, 1, 2].map((i) => <span key={i} className={styles.placeholder} />)
-                : data.terminals.map((t) => (
-                    <CounterCard key={t.code} terminal={t} selected={t.code === terminalCode} />
+                ? [0, 1, 2, 3].map((i) => <span key={i} className={styles.placeholderTile} />)
+                : data.cashiers.map((c, i) => (
+                    <CashierCard
+                      key={c.code}
+                      cashier={c}
+                      mark={MARKS[i % MARKS.length] ?? 'markCircle'}
+                      selected={c.code === cashierCode}
+                      onPick={() => {
+                        setCashierCode(c.code);
+                        setPin('');
+                        setError('');
+                      }}
+                    />
                   ))}
-              {takeover !== null && terminal !== null && (
-                <span className={styles.note}>
-                  <span className={styles.noteIcon}>
-                    <Icon name="alert" />
-                  </span>
-                  Signing in here ends {takeover.shortName}’s session on {terminal.name}.
-                </span>
-              )}
             </div>
+          ))}
+      </section>
 
-            <div className={styles.column}>
-              <span className={styles.overline}>2 · Cashier</span>
-              {data?.cashiers.length === 0 ? (
-                <p className={styles.empty}>No cashiers yet. Add one in the back office.</p>
-              ) : (
-                <div className={styles.cashiers}>
-                  {data === undefined
-                    ? [0, 1, 2].map((i) => <span key={i} className={styles.placeholderSmall} />)
-                    : data.cashiers.map((c) => (
-                        <CashierCard
-                          key={c.code}
-                          cashier={c}
-                          selected={c.code === cashierCode}
-                          onPick={() => {
-                            setCashierCode(c.code);
-                            setPin('');
-                            setError('');
-                          }}
-                        />
-                      ))}
-                </div>
-              )}
+      {!options.isError && (
+        <section className={styles.sheet} aria-label="PIN">
+          <div className={styles.who}>
+            <span className={styles.whoAvatar} aria-hidden>
+              {cashier === null ? '' : initials(cashier.name)}
+            </span>
+            <span className={styles.whoText}>
+              <span className={styles.whoName}>
+                {cashier === null ? 'Pick your name first' : cashier.shortName}
+              </span>
+              <span className={styles.whoMeta}>
+                {cashier === null ? '' : `${cashier.code} · Enter your 4-digit PIN`}
+              </span>
+            </span>
+          </div>
 
-              <div className={styles.pinHead}>
-                <span className={styles.overline}>3 · PIN</span>
-                <span className={styles.hint}>
-                  {cashierCode === null ? 'Pick your name first' : ''}
-                </span>
-              </div>
-              <div className={styles.pinRow}>
-                <div
-                  key={shake}
-                  className={shake > 0 ? styles.dotsShake : styles.dots}
-                  role="img"
-                  aria-label={`PIN, ${String(pin.length)} of 4 digits`}
-                >
-                  {[0, 1, 2, 3].map((i) => (
-                    <span key={i} className={styles.box}>
-                      <span className={i < pin.length ? styles.dotOn : styles.dotOff} />
-                    </span>
-                  ))}
-                </div>
-                <span className={styles.error} role={error === '' ? undefined : 'alert'}>
-                  {error}
-                </span>
-              </div>
-              <div className={styles.keypad}>
-                {KEYS.map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    className={styles.key}
-                    disabled={data === undefined || signIn.isPending}
-                    aria-label={k === 'C' ? 'Clear PIN' : k === '⌫' ? 'Delete last digit' : k}
-                    onClick={() => {
-                      press(k);
-                    }}
-                  >
-                    {k === '⌫' ? <Icon name="backspace" /> : k}
-                  </button>
-                ))}
-              </div>
-              <PillButton hint="Enter" ready={isReady} busy={signIn.isPending} onClick={submit}>
-                {label}
-              </PillButton>
-            </div>
-          </>
-        )}
-      </div>
-    </AuthBackdrop>
+          <div
+            key={shake}
+            className={shake > 0 ? styles.dotsShake : styles.dots}
+            role="img"
+            aria-label={`PIN, ${String(pin.length)} of 4 digits`}
+          >
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className={i < pin.length ? styles.dotOn : styles.dotOff} />
+            ))}
+          </div>
+          <span className={styles.error} role={error === '' ? undefined : 'alert'}>
+            {error}
+          </span>
+
+          <div className={styles.keypad}>
+            {KEYS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                className={k === 'C' || k === '⌫' ? styles.keyEdit : styles.key}
+                disabled={data === undefined || signIn.isPending}
+                aria-label={k === 'C' ? 'Clear PIN' : k === '⌫' ? 'Delete last digit' : k}
+                onClick={() => {
+                  press(k);
+                }}
+              >
+                {k === '⌫' ? <Icon name="backspace" /> : k}
+              </button>
+            ))}
+          </div>
+          <div className={styles.submit}>
+            <PillButton hint="Enter" ready={isReady} busy={signIn.isPending} onClick={submit}>
+              {label}
+            </PillButton>
+          </div>
+        </section>
+      )}
+    </div>
   );
 }
+
+/** Corner shape on each cashier tile, cycled in list order. */
+const MARKS = [
+  'markCircle',
+  'markLeaf',
+  'markArch',
+  'markLeafAlt',
+  'markCircle',
+  'markQuarter',
+] as const;
+type Mark = (typeof MARKS)[number];
 
 function CounterCard({ terminal, selected }: { terminal: Terminal; selected: boolean }) {
   const dot =
@@ -247,10 +271,12 @@ function CounterCard({ terminal, selected }: { terminal: Terminal; selected: boo
 
 function CashierCard({
   cashier,
+  mark,
   selected,
   onPick,
 }: {
   cashier: Cashier;
+  mark: Mark;
   selected: boolean;
   onPick: () => void;
 }) {
@@ -261,6 +287,7 @@ function CashierCard({
       aria-pressed={selected}
       onClick={onPick}
     >
+      <span className={[styles.mark, styles[mark]].join(' ')} aria-hidden />
       <span
         className={cashier.role === 'manager' ? styles.avatarManager : styles.avatarCashier}
         aria-hidden

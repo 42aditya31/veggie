@@ -1,0 +1,73 @@
+.mosaic {
+  display: grid;
+  grid-template-columns: repeat(3, 128px);
+  grid-template-rows: repeat(6, 128px);
+}
+
+.tile {
+  position: relative;
+  overflow: hidden;
+}
+
+.shape {
+  position: absolute;
+  inset: 0;
+}
+
+.seed {
+  position: absolute;
+  inset: 34%;
+  border-radius: 50%;
+}
+
+.archDown {
+  border-radius: 0 0 50% 50%;
+}
+
+.archUp {
+  border-radius: 50% 50% 0 0;
+}
+
+.archRight {
+  border-radius: 0 50% 50% 0;
+}
+
+.circle {
+  border-radius: 50%;
+}
+
+.quarterBl {
+  border-radius: 0 0 0 100%;
+}
+
+.leafShape {
+  border-radius: 100% 0;
+}
+
+.primary {
+  background: var(--primary);
+}
+
+.leaf {
+  background: var(--leaf);
+}
+
+.leaf500 {
+  background: var(--leaf-500);
+}
+
+.leaf300 {
+  background: var(--leaf-300);
+}
+
+.leaf100 {
+  background: var(--leaf-100);
+}
+
+.accent {
+  background: var(--accent);
+}
+
+.amber100 {
+  background: var(--amber-100);
+}
