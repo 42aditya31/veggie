@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The reversed monogram on the forest tile, as pos-web MonogramTile draws it at 64 px
+       (radius 14, logo size 34). "V" is Plus Jakarta Sans 800 traced to a path, the leaves are
+       Logo.tsx DARK_LEAF and LIGHT_LEAF, colours are the tokens.css primary and logo-reversed
+       values: a favicon cannot load the web font or CSS variables. -->
+  <rect width="64" height="64" rx="14" fill="#0f3d30"/>
+  <g transform="translate(19.896 8.88) scale(34)">
+    <path transform="translate(0 1.2422) scale(.001 -.001)" fill="#ffffff" d="M266 0 11 745H181L373 147H339L531 745H701L446 0Z"/>
+    <g transform="translate(-.02 .1) scale(.01)" stroke-width="1.5" stroke-linejoin="round">
+      <path fill="#8cc9a6" stroke="#8cc9a6" d="M27 43 C11 41 1 27 2 5 C20 8 31 22 27 43 Z"/>
+      <path fill="#cde8d7" stroke="#cde8d7" d="M29 42 C31 23 42 10 59 4 C59 23 47 38 29 42 Z"/>
+    </g>
+  </g>
+</svg>
