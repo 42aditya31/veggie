@@ -237,7 +237,9 @@ function DayCloseView({
                     min={0}
                     className={styles.stepInput}
                     aria-label={`₹${String(d.rupees)} count`}
-                    value={n}
+                    // A string, so React rewrites "0120" to "120": with a number it treats
+                    // "0120" as equal to 120 and leaves the leading 0 on screen.
+                    value={String(n)}
                     disabled={disabled}
                     onChange={(event) => {
                       setCounts((c) => ({ ...c, [d.key]: parseCount(event.target.value) }));
