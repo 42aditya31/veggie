@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { hashKey, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   createExpense,
   deleteExpense,
@@ -89,11 +89,18 @@ export function useMarkExpensePaid() {
 
 /** #63 two-tap "Delete" (Owner): If-Match. */
 export function useDeleteExpense() {
-  const invalidate = useInvalidateExpenses();
+  const client = useQueryClient();
   return useMutation({
     mutationFn: ({ code, version }: { code: string; version: number }) =>
       apiRequest(deleteExpense, { params: { code }, ifMatch: version }),
     meta: { handledCodes: ['NOT_FOUND', 'PRECONDITION_FAILED', 'PAYROLL_ENTRY_READ_ONLY'] },
-    onSettled: invalidate,
+    // Like useInvalidateExpenses, but a deleted expense's own query is left alone: its form is
+    // still open while this runs, and asking for it again only answers 404 (BUG-003).
+    onSettled: (_data, error, { code }) => {
+      const gone = error === null ? hashKey(expenseKeys.detail(code)) : null;
+      for (const queryKey of [expenseKeys.all, ['dashboard']]) {
+        void client.invalidateQueries({ queryKey, predicate: (q) => q.queryHash !== gone });
+      }
+    },
   });
 }
