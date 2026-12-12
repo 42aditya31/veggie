@@ -198,3 +198,16 @@ describe('Staff & roles — staff cards (03 C.16, #82)', () => {
     expect(await screen.findByText("Sunita Rao's login deactivated")).toBeInTheDocument();
   });
 });
+
+describe('mobile box takes no more than 10 digits (BUG-001 follow-up)', () => {
+  it('Add manager login', async () => {
+    me('owner');
+    backend();
+    renderApp('/staff');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add staff' }));
+    const modal = await screen.findByRole('dialog', { name: 'Add manager login' });
+    const box = within(modal).getByRole('textbox', { name: 'Mobile' });
+    fireEvent.change(box, { target: { value: '9909779160000' } });
+    expect(box).toHaveValue('9909779160');
+  });
+});

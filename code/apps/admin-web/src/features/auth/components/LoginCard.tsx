@@ -7,6 +7,7 @@ import { isApiError } from '@/shared/api';
 import { Button, Notice, PinBoxes, TextField } from '@/shared/ui';
 
 import { useLoginMutation } from '../api/mutations';
+import { limitMobileDigits } from '../model/mobile-input';
 import { lockedUntilLabel } from '../model/session';
 import styles from './LoginCard.module.css';
 
@@ -153,7 +154,7 @@ export function LoginCard({
         value={mobile}
         error={error?.field === 'mobile'}
         onChange={(e) => {
-          setMobile(e.target.value);
+          setMobile(limitMobileDigits(e.target.value));
         }}
       />
       <div className={styles.pinField}>
