@@ -74,3 +74,34 @@
   font: 500 12px/1.4 var(--font-body);
   color: var(--ink-3);
 }
+
+/* Beside the produce panel (layout A) the form sits on the page, not in a card, and the panel
+   shows the logo. Below 960px the panel is hidden and the card returns. */
+@media (min-width: 961px) {
+  .card {
+    width: 400px;
+    gap: 20px;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+  }
+
+  .logo {
+    display: none;
+  }
+
+  .heading {
+    gap: 10px;
+  }
+
+  .title {
+    font-size: 36px;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+
+  .sub {
+    font-size: 15px;
+  }
+}

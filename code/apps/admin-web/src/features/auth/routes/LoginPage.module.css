@@ -3,13 +3,52 @@
   inset: 0;
   z-index: var(--z-login);
   display: flex;
+  background: var(--bg);
+}
+
+/* Left half: produce-shape panel with the logo in its open area (sign-in layout A). */
+.art {
+  --tile: min(12.5vw, 20vh);
+
+  position: relative;
+  flex: none;
+  width: calc(var(--tile) * 4);
+  height: 100%;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.artLogo {
+  position: absolute;
+  left: 0;
+  top: var(--tile);
+  width: calc(var(--tile) * 3);
+  height: calc(var(--tile) * 2);
+  display: grid;
+  place-items: center;
+}
+
+.formSide {
+  flex: 1;
+  min-width: 0;
+  display: flex;
   align-items: center;
   justify-content: center;
   overflow-y: auto;
   padding: var(--space-6);
-  background: radial-gradient(120% 70% at 50% 0%, var(--leaf-100) 0%, var(--bg) 55%);
 }
 
 .intro {
+  margin: auto;
   animation: global(vpFade) var(--dur-base) var(--ease-decelerate) both;
+}
+
+@media (max-width: 960px) {
+  .art {
+    display: none;
+  }
+
+  .backdrop {
+    background: radial-gradient(120% 70% at 50% 0%, var(--leaf-100) 0%, var(--bg) 55%);
+  }
 }

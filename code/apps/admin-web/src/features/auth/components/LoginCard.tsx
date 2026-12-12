@@ -135,7 +135,7 @@ export function LoginCard({
 
   return (
     <form className={styles.card} onSubmit={onSubmit} noValidate>
-      <div>
+      <div className={styles.logo}>
         <Logo variant="color" size={36} />
       </div>
       <div className={styles.heading}>

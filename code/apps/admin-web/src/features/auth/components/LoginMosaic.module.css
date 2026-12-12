@@ -1,0 +1,84 @@
+/* Square tiles sized to fit the viewport: 4 across half the width, 5 down the full height. */
+.mosaic {
+  --tile: min(12.5vw, 20vh);
+
+  display: grid;
+  grid-template-columns: repeat(4, var(--tile));
+  grid-template-rows: repeat(5, var(--tile));
+}
+
+.tile {
+  position: relative;
+  overflow: hidden;
+}
+
+.shape {
+  position: absolute;
+  inset: 0;
+}
+
+.seed {
+  position: absolute;
+  inset: 34%;
+  border-radius: 50%;
+}
+
+.archDown {
+  border-radius: 0 0 50% 50%;
+}
+
+.archUp {
+  border-radius: 50% 50% 0 0;
+}
+
+.archRight {
+  border-radius: 0 50% 50% 0;
+}
+
+.circle {
+  border-radius: 50%;
+}
+
+.quarterTl {
+  border-radius: 100% 0 0;
+}
+
+.quarterBl {
+  border-radius: 0 0 0 100%;
+}
+
+.leafShape {
+  border-radius: 100% 0;
+}
+
+.primary {
+  background: var(--primary);
+}
+
+.leaf {
+  background: var(--leaf);
+}
+
+.leaf500 {
+  background: var(--leaf-500);
+}
+
+.leaf300 {
+  background: var(--leaf-300);
+}
+
+.leaf100 {
+  background: var(--leaf-100);
+}
+
+.accent {
+  background: var(--accent);
+}
+
+.amber100 {
+  background: var(--amber-100);
+}
+
+.surface {
+  background: var(--surface);
+}
