@@ -73,6 +73,20 @@ describe('/login (03 C.4.1)', () => {
     },
   );
 
+  it('takes no more than 10 digits, so it never sends a different number', async () => {
+    server.use(
+      recordLogin(() => HttpResponse.json(authFixtures.invalidCredentials, { status: 401 })),
+    );
+    renderApp('/login');
+    await screen.findByLabelText('Mobile number');
+    fill('9909779160000', '123456');
+    expect(screen.getByLabelText('Mobile number')).toHaveValue('9909779160');
+    submit();
+    await waitFor(() => {
+      expect(bodies).toEqual([{ mobile: '9909779160', pin: '123456' }]);
+    });
+  });
+
   it('on a wrong PIN shows the server message, clears the PIN, keeps the mobile', async () => {
     server.use(
       recordLogin(() => HttpResponse.json(authFixtures.invalidCredentials, { status: 401 })),

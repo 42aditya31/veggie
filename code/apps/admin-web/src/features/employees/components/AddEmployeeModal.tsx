@@ -2,6 +2,7 @@ import type { AddEmployeeResponse } from '@vp/admin-contracts';
 import { Icon } from '@vp/ui-tokens/icons';
 import { type ReactElement, useState } from 'react';
 
+import { limitMobileDigits } from '@/features/auth';
 import { isApiError } from '@/shared/api';
 import { Button, ChipGroup, DateField, Modal, TextField, Toggle } from '@/shared/ui';
 
@@ -90,7 +91,7 @@ export function AddEmployeeModal({
             maxLength={20}
             value={form.mobile}
             onChange={(event) => {
-              set({ mobile: event.target.value });
+              set({ mobile: limitMobileDigits(event.target.value) });
             }}
           />
           <DateField

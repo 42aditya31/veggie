@@ -8,6 +8,7 @@ import { formatInr } from '@vp/domain';
 import { Icon } from '@vp/ui-tokens/icons';
 import { type ReactElement, useEffect, useId, useState } from 'react';
 
+import { limitMobileDigits } from '@/features/auth';
 import { isApiError } from '@/shared/api';
 import { Button, ConfirmDialog, TextField, Toggle, toastBus } from '@/shared/ui';
 
@@ -176,7 +177,8 @@ export function EditDetailsForm({
             inputMode={f.key === 'mobile' ? 'tel' : undefined}
             value={form[f.key]}
             onChange={(event) => {
-              setText(f.key, event.target.value);
+              const typed = event.target.value;
+              setText(f.key, f.key === 'mobile' ? limitMobileDigits(typed) : typed);
             }}
           />
         ))}

@@ -619,3 +619,31 @@ describe('review fixes (milestone 6 review)', () => {
     expect(within(modal).queryByRole('combobox', { name: 'Employee' })).toBeNull();
   }, 10_000);
 });
+
+// A longer number would be cut to its last 10 digits before saving, so a different number would be
+// saved with no error (BUG-001 follow-up in BUGS.md).
+describe('mobile boxes take no more than 10 digits (BUG-001 follow-up)', () => {
+  it('Add employee', async () => {
+    me('owner');
+    employees();
+    await openEmployees();
+    fireEvent.click(screen.getByRole('button', { name: 'Add employee' }));
+    const modal = await screen.findByRole('dialog', { name: 'Add employee' });
+    const box = within(modal).getByRole('textbox', { name: 'Mobile' });
+    fireEvent.change(box, { target: { value: '9909779160000' } });
+    expect(box).toHaveValue('9909779160');
+    fireEvent.change(box, { target: { value: '+91 98200 44555 6' } });
+    expect(box).toHaveValue('+91 98200 44555 ');
+  });
+
+  it('Edit details', async () => {
+    me('owner');
+    employees();
+    const d = await openDrawer();
+    fireEvent.click(within(d).getByRole('button', { name: 'Edit' }));
+    const card = within(d).getByRole('form', { name: 'Edit details' });
+    const box = within(card).getByRole('textbox', { name: 'Mobile' });
+    fireEvent.change(box, { target: { value: '9909779160000' } });
+    expect(box).toHaveValue('9909779160');
+  });
+});

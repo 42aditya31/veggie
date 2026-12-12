@@ -6,6 +6,7 @@ import {
 import { Icon } from '@vp/ui-tokens/icons';
 import { type ReactElement, useState } from 'react';
 
+import { limitMobileDigits } from '@/features/auth';
 import { useEmployeesQuery } from '@/features/employees';
 import { isApiError } from '@/shared/api';
 import { Button, ChipGroup, ErrorState, Modal, Skeleton, TextField } from '@/shared/ui';
@@ -123,7 +124,7 @@ export function AddManagerModal({
           maxLength={20}
           value={mobile}
           onChange={(event) => {
-            setMobile(event.target.value);
+            setMobile(limitMobileDigits(event.target.value));
             setServerError(null);
           }}
         />

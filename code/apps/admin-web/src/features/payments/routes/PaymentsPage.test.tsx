@@ -32,6 +32,18 @@ beforeEach(() => {
 });
 
 describe('Payments & day close — open day (03 C.11)', () => {
+  it('a typed count drops the leading 0 (0 then 120 shows 120, not 0120)', async () => {
+    renderApp('/payments');
+    const count = within(await drawer()).getByRole('spinbutton', { name: '₹100 count' });
+    expect(count).toHaveDisplayValue('0');
+    fireEvent.change(count, { target: { value: '0120' } });
+    expect(count).toHaveDisplayValue('120');
+    fireEvent.change(count, { target: { value: '' } });
+    expect(count).toHaveDisplayValue('0');
+    fireEvent.change(count, { target: { value: '04' } });
+    expect(count).toHaveDisplayValue('4');
+  });
+
   it('shows the KPIs and counts the drawer', async () => {
     renderApp('/payments');
     expect(await screen.findByText('₹12,030')).toBeInTheDocument();

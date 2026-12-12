@@ -316,6 +316,36 @@ describe('Expense form (03 C.14)', () => {
     expect(deleted).toEqual([`"${String(bill.version)}"`]);
   });
 
+  it('after a delete it does not ask for the deleted expense again (BUG-003)', async () => {
+    me('owner');
+    expenses();
+    let deleted = false;
+    const askedAfter: string[] = [];
+    const onRequest = ({ request }: { request: Request }) => {
+      if (deleted && request.method === 'GET') askedAfter.push(new URL(request.url).pathname);
+    };
+    server.events.on('request:start', onRequest);
+    server.use(
+      http.delete(`${API}/expenses/:code`, () => {
+        deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    try {
+      await openPage('/expenses?expense=EXP-0039');
+      const modal = await screen.findByRole('dialog', { name: 'Expense EXP-0039' });
+      fireEvent.click(await within(modal).findByRole('button', { name: 'Delete' }));
+      fireEvent.click(within(modal).getByRole('button', { name: 'Tap again to delete' }));
+      expect(await screen.findByText('Expense EXP-0039 deleted')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(askedAfter).toContain('/api/admin/v1/expenses/overview');
+      });
+      expect(askedAfter).not.toContain('/api/admin/v1/expenses/EXP-0039');
+    } finally {
+      server.events.removeListener('request:start', onRequest);
+    }
+  });
+
   it('attaches a bill photo, refuses a non-image and sends the file id', async () => {
     me('owner');
     expenses();
