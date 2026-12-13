@@ -27,6 +27,38 @@ const postgresUrl = z.url({
   error: 'must be a postgres:// connection URL',
 });
 
+/** Shortest key accepted: 32 characters (`openssl rand -base64 32` gives 44). */
+export const PLATFORM_KEY_MIN_LENGTH = 32;
+
+/** Two keys at most: the current one and, while you change it, the next one (spec 17 §3.4). */
+export const PLATFORM_KEY_MAX_COUNT = 2;
+
+/**
+ * `PLATFORM_KEYS`: comma-separated keys, empty or missing = the check is off (local
+ * development and tests). Production must set at least one (requirePlatformKeys, platform-key.ts).
+ */
+export const platformKeysEnv = z
+  .string()
+  .default('')
+  .transform((value) =>
+    value
+      .split(',')
+      .map((key) => key.trim())
+      .filter((key) => key !== ''),
+  )
+  .pipe(
+    z
+      .array(
+        z
+          .string()
+          .min(
+            PLATFORM_KEY_MIN_LENGTH,
+            `each key must be at least ${PLATFORM_KEY_MIN_LENGTH} characters`,
+          ),
+      )
+      .max(PLATFORM_KEY_MAX_COUNT, `at most ${PLATFORM_KEY_MAX_COUNT} keys (current and next)`),
+  );
+
 /**
  * Variables both backends need (07 §10.1). Each app extends this with its own (port default,
  * release name, FILES_DIR / MIN_CLIENT_VERSION).
@@ -50,6 +82,8 @@ export const serverEnvSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   /** The browser origin allowed to call this API, e.g. https://admin.<domain>. */
   PUBLIC_ORIGIN: z.url(),
+  /** Keys nginx adds as X-VP-Platform-Key (spec 17 §3). Empty = check off; production needs one. */
+  PLATFORM_KEYS: platformKeysEnv,
 });
 
 export type ServerEnv = z.output<typeof serverEnvSchema>;

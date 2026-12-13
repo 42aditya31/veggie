@@ -1,4 +1,13 @@
-export { EnvValidationError, loadEnv, serverEnvSchema, type ServerEnv } from './env';
+export {
+  EnvValidationError,
+  loadEnv,
+  PLATFORM_KEY_MAX_COUNT,
+  PLATFORM_KEY_MIN_LENGTH,
+  platformKeysEnv,
+  serverEnvSchema,
+  type ServerEnv,
+} from './env';
+export { PLATFORM_KEY_HEADER, registerPlatformKey, requirePlatformKeys } from './platform-key';
 export { createLogger, redaction, type CreateLoggerOptions, type Logger } from './logger';
 export { AppError, appError, type AppErrorOptions } from './errors';
 export { registerErrorHandling, type ErrorHandlingOptions } from './error-handler';

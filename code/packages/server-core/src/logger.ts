@@ -14,14 +14,15 @@ const HIDDEN_FIELDS = [
 ];
 
 /**
- * What a log hides: PINs, their hashes, pairing codes, tokens, mobile numbers, cookies and the
- * Authorization header. With `mobileEnd` a mobile number keeps its last 5 digits (Admin, 04 §B.10);
- * the POS hides all of it (06 §F.4).
+ * What a log hides: PINs, their hashes, pairing codes, tokens, mobile numbers, cookies, the
+ * Authorization header and the platform key header. With `mobileEnd` a mobile number keeps its
+ * last 5 digits (Admin, 04 §B.10); the POS hides all of it (06 §F.4).
  */
 export const redaction = ({ mobileEnd = false }: { mobileEnd?: boolean } = {}) => ({
   paths: [
     'req.headers.authorization',
     'req.headers.cookie',
+    'req.headers["x-vp-platform-key"]',
     'res.headers["set-cookie"]',
     ...HIDDEN_FIELDS.flatMap((field) => [field, `*.${field}`]),
   ],
