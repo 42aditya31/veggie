@@ -8,7 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFileStore } from '@/shared/file-store';
 
 import { testEnvSource } from '../../test/helpers/build-test-app';
-import { createAdminUser, createExpense, expenseCategories } from '../../test/helpers/factories';
+import {
+  createAdminUser,
+  createExpense,
+  createProduct,
+  expenseCategories,
+  productCategories,
+} from '../../test/helpers/factories';
 import { fixedClock } from '../../test/helpers/fixed-clock';
 import { captureLogs } from '../../test/helpers/log-capture';
 import { openTestDb, TEST_DATABASE_URL, type TestDb } from '../../test/helpers/test-db';
@@ -292,6 +298,52 @@ describe('orphan-files', () => {
     expect(await onDisk(orphan.full)).toBe(false);
     expect(await onDisk(onDeletedExpense.full)).toBe(true);
     expect(await onDisk(fresh.full)).toBe(true);
+  });
+
+  it('keeps old product photos a product uses, and removes unused ones (spec 16 §3.4)', async () => {
+    const owner = await createAdminUser(tdb.db, { role: 'owner' });
+    const product = await createProduct(tdb.db, {
+      categoryId: (await productCategories(tdb.db)).vegetables,
+    });
+    const upload = async () => {
+      const storageKey = `product-photos/test/${randomUUID()}.jpg`;
+      const full = path.join(filesDir, storageKey);
+      await mkdir(path.dirname(full), { recursive: true });
+      await writeFile(full, Buffer.from([0xff, 0xd8, 0xff]));
+      written.push(full);
+      const row = await tdb.db
+        .insertInto('platform.files')
+        .values({
+          storage_key: storageKey,
+          mime_type: 'image/jpeg',
+          size_bytes: 3,
+          sha256: randomBytes(32),
+          created_by_user_id: owner.id,
+          created_at: ago(25 * HOUR),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return { id: row.id, full };
+    };
+    const photo = await upload();
+    const thumb = await upload();
+    const unused = await upload();
+    await tdb.db
+      .insertInto('catalog.product_photos')
+      .values({
+        product_id: product.id,
+        position: 0,
+        file_id: photo.id,
+        thumb_file_id: thumb.id,
+        created_by_user_id: owner.id,
+      })
+      .execute();
+
+    await run(orphanFilesJob({ clock, files: createFileStore(testEnvSource.FILES_DIR), logger }));
+
+    expect(await onDisk(photo.full)).toBe(true);
+    expect(await onDisk(thumb.full)).toBe(true);
+    expect(await onDisk(unused.full)).toBe(false);
   });
 
   it('goes on past a file it cannot remove, with a warning', async () => {

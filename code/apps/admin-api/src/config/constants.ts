@@ -44,6 +44,9 @@ export const EXPENSES_EXPORT_PAGE_SIZE = 1_000;
 /** Bill photos (04 §B.11): up to 5 MB, 30 uploads a minute per user (04 §E.8). */
 export const EXPENSE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const EXPENSE_PHOTO_UPLOAD_RATE_LIMIT_PER_MINUTE = 30;
+/** Product photos (spec 16 §3.2): each of the two files at most 5 MB, the `platform.files` cap. */
+export const PRODUCT_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+export const PRODUCT_PHOTO_UPLOAD_RATE_LIMIT_PER_MINUTE = 30;
 
 /** Event stream (04 §B.9, 13 §7): ping every 15 s, session check every 60 s, 5 streams per user. */
 export const SSE_HEARTBEAT_MS = 15_000;

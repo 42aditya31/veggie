@@ -84,6 +84,7 @@ const NOT_COMPARED: ReadonlySet<EndpointName> = new Set<EndpointName>([
   'exportExpensesCsv',
   'deleteExpense',
   'getExpensePhoto',
+  'getProductPhoto',
   'updateExpenseBudgets',
   'getPermissionMatrix',
   'getStaffOverview',

@@ -1,7 +1,13 @@
+import { randomUUID } from 'node:crypto';
+import type { ReadStream } from 'node:fs';
+import type { Readable } from 'node:stream';
+
 import type {
   CategoriesResponse,
   CreateProductRequest,
   ProductDto,
+  ProductPhoto,
+  ProductPhotoUploadResponse,
   ProductsQuery,
   ProductsResponse,
   UpdateMarginsRequest,
@@ -17,6 +23,8 @@ import type { AdminActor } from '@/shared/actor';
 import type { Clock } from '@/shared/clock';
 import {
   fieldInvalid,
+  fileTooLarge,
+  fileTypeNotAllowed,
   forbidden,
   mrpBelowPrice,
   notFound,
@@ -25,9 +33,12 @@ import {
   productArchived,
   productHasStock,
   productNotTracked,
+  photoMissing,
 } from '@/shared/errors';
+import { type FileStore, NotAnImageError, type ReceivedImage } from '@/shared/file-store';
 import { can } from '@/shared/permissions';
 import type { AuditRepository } from '@/shared/repositories/audit.repository';
+import type { FilesRepository } from '@/shared/repositories/files.repository';
 import type { OutboxRepository } from '@/shared/repositories/outbox.repository';
 import { inTransaction } from '@/shared/transaction';
 import { versionOf } from '@/shared/version';
@@ -86,21 +97,103 @@ function diff(before: ProductValues, after: ProductValues) {
   };
 }
 
-/** Categories and the product catalogue (04 §C.4). */
+/** Product photo files live under this folder of `FILES_DIR` (spec 16 §3.2). */
+const PHOTO_FOLDER = 'product-photos/';
+const PHOTOS_MESSAGE = 'Add the photos again.';
+
+const sameList = (a: readonly ProductPhoto[], b: readonly ProductPhoto[]): boolean =>
+  a.length === b.length &&
+  a.every((p, i) => p.fileId === b[i]?.fileId && p.thumbFileId === b[i].thumbFileId);
+
+/** An upload part: a file field of the multipart form. */
+export interface PhotoPart {
+  fieldname: string;
+  file: Readable & { truncated: boolean };
+}
+
+/** Categories and the product catalogue (04 §C.4), with product photos (spec 16). */
 export function createProductsService(d: {
   db: Database;
   repo: ProductsRepository;
   outbox: OutboxRepository;
   audit: AuditRepository;
   clock: Clock;
+  files: FileStore;
+  fileRecords: FilesRepository;
 }) {
   const today = (): string => businessDate(d.clock.now());
+
+  /** Each product's photos, main first. */
+  async function photosByProduct(
+    db: Database,
+    ids: readonly number[],
+  ): Promise<Map<number, ProductPhoto[]>> {
+    const byProduct = new Map<number, ProductPhoto[]>();
+    for (const row of await d.repo.photos(db, ids)) {
+      const list = byProduct.get(row.product_id) ?? [];
+      list.push({ fileId: row.file_id, thumbFileId: row.thumb_file_id });
+      byProduct.set(row.product_id, list);
+    }
+    return byProduct;
+  }
+
+  async function photosOf(db: Database, id: number): Promise<ProductPhoto[]> {
+    return (await photosByProduct(db, [id])).get(id) ?? [];
+  }
 
   async function dtoOf(db: Database, actor: AdminActor, id: number): Promise<ProductDto> {
     const row = await d.repo.find(db, id);
     // Unknown or archived: both are gone for the caller.
     if (row?.archived_at !== null) throw notFound();
-    return toProductDto(row, can(actor, 'finance:view_cost_profit'));
+    return toProductDto(row, can(actor, 'finance:view_cost_profit'), await photosOf(db, id));
+  }
+
+  /**
+   * Every file of the list is a stored product photo that the actor uploaded and no other
+   * product uses, or one this product already has (spec 16 §3.3).
+   */
+  async function checkPhotos(
+    db: Database,
+    actor: AdminActor,
+    productId: number | null,
+    photos: readonly ProductPhoto[],
+  ): Promise<void> {
+    for (const fileId of photos.flatMap((p) => [p.fileId, p.thumbFileId])) {
+      const file = await d.fileRecords.find(db, fileId);
+      const usedBy = file ? await d.repo.productWithPhotoFile(db, fileId) : undefined;
+      const ok =
+        file?.storage_key.startsWith(PHOTO_FOLDER) === true &&
+        (usedBy === undefined
+          ? file.created_by_user_id === actor.userId
+          : usedBy.product_id === productId);
+      if (!ok) throw fieldInvalid('photos', PHOTOS_MESSAGE);
+    }
+  }
+
+  /** Moves a received upload into place and records it; the file goes again if that fails. */
+  async function keepPhotoFile(
+    db: Database,
+    actor: AdminActor,
+    image: ReceivedImage,
+  ): Promise<string> {
+    const fileId = randomUUID();
+    const month = today().slice(0, 7).replace('-', '/');
+    const storageKey = `${PHOTO_FOLDER}${month}/${fileId}.${image.extension}`;
+    await d.files.keep(image, storageKey);
+    try {
+      await d.fileRecords.insert(db, {
+        id: fileId,
+        storageKey,
+        mimeType: image.mimeType,
+        sizeBytes: image.sizeBytes,
+        sha256: image.sha256,
+        createdByUserId: actor.userId,
+      });
+    } catch (error) {
+      await d.files.remove(storageKey);
+      throw error;
+    }
+    return fileId;
   }
 
   async function checkCategory(db: Database, categoryId: number): Promise<void> {
@@ -123,6 +216,10 @@ export function createProductsService(d: {
       const rows = await d.repo.listed(d.db);
       const q = query.q?.toLowerCase();
       const showCost = can(actor, 'finance:view_cost_profit');
+      const photos = await photosByProduct(
+        d.db,
+        rows.map((row) => row.id),
+      );
       const items = rows
         .filter((row) =>
           query.filter === 'out_of_stock'
@@ -133,7 +230,7 @@ export function createProductsService(d: {
         )
         .filter((row) => !q || `${row.name} ${row.name_hi}`.toLowerCase().includes(q));
       return {
-        items: items.map((row) => toProductDto(row, showCost)),
+        items: items.map((row) => toProductDto(row, showCost, photos.get(row.id) ?? [])),
         counts: {
           all: rows.length,
           outOfStock: rows.filter(isOutOfStock).length,
@@ -163,14 +260,17 @@ export function createProductsService(d: {
         throw priceAboveMrp(values.mrp_paise);
       }
       const opening = values.track_stock ? (input.onHandMilli ?? 0) : 0;
+      const photos = input.photos ?? [];
       return inTransaction(d.db, async (trx): Promise<ProductDto> => {
         await checkCategory(trx, values.category_id);
+        await checkPhotos(trx, actor, null, photos);
         const { id } = await d.repo.insert(trx, {
           ...values,
           price_changed_at: d.clock.now(),
           created_by_user_id: actor.userId,
         });
         const entity = { entityType: 'product', entityId: String(id), actorId: actor.userId };
+        if (photos.length > 0) await d.repo.replacePhotos(trx, id, photos, actor.userId);
         if (opening > 0) {
           await d.repo.moveStock(trx, {
             productId: id,
@@ -211,7 +311,11 @@ export function createProductsService(d: {
           action: 'product.create',
           entityType: 'product',
           entityId: String(id),
-          after: { ...values, opening_stock_milli: opening },
+          after: {
+            ...values,
+            opening_stock_milli: opening,
+            ...(photos.length > 0 ? { photos } : {}),
+          },
           requestId: actor.requestId,
         });
         return dtoOf(trx, actor, id);
@@ -271,7 +375,15 @@ export function createProductsService(d: {
           stockDelta = input.onHandMilli - level.on_hand_milli;
         }
 
+        const currentPhotos = await photosOf(trx, id);
+        const photosChanged = input.photos !== undefined && !sameList(currentPhotos, input.photos);
+        if (input.photos !== undefined && photosChanged) {
+          await checkPhotos(trx, actor, id, input.photos);
+        }
+
         const fields = changedFields(current, next);
+        // Photos are part of the product's details for the counter's event (04 §C.16.3).
+        if (photosChanged && !fields.includes('details')) fields.push('details');
         if (fields.length === 0 && stockDelta === 0) return dtoOf(trx, actor, id);
         const entity = { entityType: 'product', entityId: String(id), actorId: actor.userId };
         if (fields.length > 0) {
@@ -282,6 +394,9 @@ export function createProductsService(d: {
               ? {}
               : { price_changed_at: d.clock.now() }),
           });
+          if (input.photos !== undefined && photosChanged) {
+            await d.repo.replacePhotos(trx, id, input.photos, actor.userId);
+          }
           if (fields.some((f) => f === 'cost' || f === 'margin' || f === 'price')) {
             await d.repo.addPriceHistory(trx, [
               {
@@ -324,13 +439,70 @@ export function createProductsService(d: {
           action: 'product.update',
           entityType: 'product',
           entityId: String(id),
-          before: changes.before,
-          after:
-            stockDelta === 0 ? changes.after : { ...changes.after, stock_delta_milli: stockDelta },
+          before: photosChanged ? { ...changes.before, photos: currentPhotos } : changes.before,
+          after: {
+            ...changes.after,
+            ...(stockDelta === 0 ? {} : { stock_delta_milli: stockDelta }),
+            ...(photosChanged ? { photos: input.photos } : {}),
+          },
           requestId: actor.requestId,
         });
         return dtoOf(trx, actor, id);
       });
+    },
+
+    /**
+     * #98: stores a product photo's two files (spec 16 §3.2): each streamed to `tmp/`, checked
+     * by its first bytes, moved to `product-photos/YYYY/MM/<id>.<ext>` and recorded. They join
+     * a product when it is saved with them; unused ones go after 24 h (orphan-files job).
+     */
+    async uploadPhoto(
+      actor: AdminActor,
+      parts: AsyncIterable<PhotoPart>,
+    ): Promise<ProductPhotoUploadResponse> {
+      const received = new Map<'photo' | 'thumb', ReceivedImage>();
+      try {
+        for await (const part of parts) {
+          const field = part.fieldname;
+          if ((field !== 'photo' && field !== 'thumb') || received.has(field)) {
+            part.file.resume();
+            throw photoMissing();
+          }
+          const image = await d.files.receiveImage(part.file).catch((error: unknown) => {
+            throw error instanceof NotAnImageError ? fileTypeNotAllowed() : error;
+          });
+          received.set(field, image);
+          if (part.file.truncated) throw fileTooLarge();
+        }
+        const photo = received.get('photo');
+        const thumb = received.get('thumb');
+        if (!photo || !thumb) throw photoMissing();
+        const fileId = await keepPhotoFile(d.db, actor, photo);
+        received.delete('photo');
+        const thumbFileId = await keepPhotoFile(d.db, actor, thumb);
+        received.delete('thumb');
+        return { fileId, thumbFileId };
+      } finally {
+        for (const image of received.values()) await d.files.discard(image);
+      }
+    },
+
+    /**
+     * #99: a product photo or thumbnail, for any signed-in user when a product (even an archived
+     * one) uses it, else only for the user who uploaded it; bill photos are never served here.
+     */
+    async photo(
+      actor: AdminActor,
+      fileId: string,
+    ): Promise<{ stream: ReadStream; mimeType: string; etag: string }> {
+      const file = await d.fileRecords.find(d.db, fileId);
+      if (!file?.storage_key.startsWith(PHOTO_FOLDER)) throw notFound();
+      if (file.created_by_user_id !== actor.userId) {
+        if (!(await d.repo.productWithPhotoFile(d.db, fileId))) throw notFound();
+      }
+      const stream = await d.files.read(file.storage_key);
+      if (!stream) throw notFound();
+      return { stream, mimeType: file.mime_type, etag: file.sha256.toString('hex') };
     },
 
     /** #18: the owner removes a product from every list; bills keep their copies (02 F5). */

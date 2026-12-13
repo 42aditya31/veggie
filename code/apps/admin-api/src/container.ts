@@ -168,6 +168,8 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
     outbox,
     audit,
     clock,
+    files,
+    fileRecords: createFilesRepository(),
   });
   const prices = createPricesService({
     db,

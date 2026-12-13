@@ -7,9 +7,10 @@ import type { FileStore } from '@/shared/file-store';
 import type { Job } from './scheduler';
 
 /**
- * Removes uploads that no expense uses, deleted ones included, 24 h after upload (04 §B.8). The
- * row goes first, and only while still unused, so a photo attached at that moment is kept; then
- * the file. A file that cannot be removed stays on disk with a warning; the others go on.
+ * Removes uploads that no expense (deleted ones included) and no product photo uses, 24 h after
+ * upload (04 §B.8, spec 16 §3.4). The row goes first, and only while still unused, so a photo
+ * attached at that moment is kept; then the file. A file that cannot be removed stays on disk
+ * with a warning; the others go on.
  */
 export function orphanFilesJob(d: { clock: Clock; files: FileStore; logger: Logger }): Job {
   return {
@@ -18,8 +19,13 @@ export function orphanFilesJob(d: { clock: Clock; files: FileStore; logger: Logg
     lockKey: JOB_LOCK_KEYS.orphanFiles,
     async run(db) {
       const cutoff = new Date(d.clock.now().getTime() - ORPHAN_FILE_HOURS * HOUR_MS);
-      const usedBy = (fileId: string) =>
+      const usedByExpense = (fileId: string) =>
         db.selectFrom('finance.expenses').select('id').where('photo_file_id', '=', fileId);
+      const usedByProduct = (fileId: string) =>
+        db
+          .selectFrom('catalog.product_photos')
+          .select('product_id')
+          .where((eb) => eb.or([eb('file_id', '=', fileId), eb('thumb_file_id', '=', fileId)]));
       const candidates = await db
         .selectFrom('platform.files as f')
         .select(['f.id', 'f.storage_key'])
@@ -34,13 +40,29 @@ export function orphanFilesJob(d: { clock: Clock; files: FileStore; logger: Logg
             ),
           ),
         )
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('catalog.product_photos as pp')
+                .select('pp.product_id')
+                .where((inner) =>
+                  inner.or([
+                    inner('pp.file_id', '=', inner.ref('f.id')),
+                    inner('pp.thumb_file_id', '=', inner.ref('f.id')),
+                  ]),
+                ),
+            ),
+          ),
+        )
         .execute();
       let removed = 0;
       for (const file of candidates) {
         const result = await db
           .deleteFrom('platform.files')
           .where('id', '=', file.id)
-          .where((eb) => eb.not(eb.exists(usedBy(file.id))))
+          .where((eb) => eb.not(eb.exists(usedByExpense(file.id))))
+          .where((eb) => eb.not(eb.exists(usedByProduct(file.id))))
           .executeTakeFirst();
         if (Number(result.numDeletedRows) === 0) continue;
         try {

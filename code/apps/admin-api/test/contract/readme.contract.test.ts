@@ -13,6 +13,6 @@ describe('README.md', () => {
   });
 
   it('says how many there are', () => {
-    expect(readme).toContain(`**${String(ENDPOINT_NAMES.length)} of 91 endpoints**`);
+    expect(readme).toContain(`**${String(ENDPOINT_NAMES.length)} of 93 endpoints**`);
   });
 });

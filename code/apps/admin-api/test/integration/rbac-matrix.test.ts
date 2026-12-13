@@ -47,6 +47,8 @@ const ACCESS: Record<EndpointName, Access> = {
   getProduct: 'signed in',
   createProduct: 'owner only', // products:edit_pricing
   updateProduct: 'signed in', // products:edit_details
+  uploadProductPhoto: 'signed in', // products:edit_details (spec 16)
+  getProductPhoto: 'signed in', // a product uses it (spec 16)
   archiveProduct: 'owner only', // products:edit_pricing
   updateMargins: 'owner only', // products:edit_pricing
   // Stock & wastage

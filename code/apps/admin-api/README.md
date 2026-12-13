@@ -2,7 +2,7 @@
 
 For whoever builds the Admin website (and their Claude). Read this before building a screen.
 
-**91 of 91 endpoints** are built and tested: all of them. Status: 6 December 2026.
+**93 of 93 endpoints** are built and tested: all of them. Status: 13 December 2026 (product photos `uploadProductPhoto` and `getProductPhoto` added on a local branch, spec 16).
 
 **Readiness** (the states of the completion plan): the 60 endpoints in `main` are **READY FOR FRONTEND**. The last 31 are **INTEGRATION TESTED**: their contracts are in review in PR #14 and the code in PR #15. They become READY FOR FRONTEND when both are merged; until then build against the contracts and fixtures of PR #14.
 
@@ -26,7 +26,7 @@ The code is the truth: `adminContracts` in [`@vp/admin-contracts`](../../package
 | Bell, live updates   | `listActivity` `streamEvents`                                                                                                                                                                                                                                                                                                                           |
 | Dashboard            | `getDashboardSummary` `getDashboardAttention` `getTopProducts` `getSalesByHour` `getMoneyFlow`                                                                                                                                                                                                                                                          |
 | Prices & stock       | `listPrices` `previewDailyCosts` `saveDailyCosts` `setAvailability`                                                                                                                                                                                                                                                                                     |
-| Products             | `listCategories` `listProducts` `getProduct` `createProduct` `updateProduct` `archiveProduct` `updateMargins`                                                                                                                                                                                                                                           |
+| Products             | `listCategories` `listProducts` `getProduct` `createProduct` `updateProduct` `archiveProduct` `updateMargins` `uploadProductPhoto` `getProductPhoto`                                                                                                                                                                                                    |
 | Stock & wastage      | `getStockOverview` `receiveStock` `recordWastage` `listWastage` `listMismatches` `countStock`                                                                                                                                                                                                                                                           |
 | Customers            | `listCustomers` `getCustomer` `getCustomerLedger` `listCustomerBills` `receiveUdhaarPayment`                                                                                                                                                                                                                                                            |
 | Invoices             | `listBills` `getBill` `reprintBill`                                                                                                                                                                                                                                                                                                                     |
@@ -121,6 +121,7 @@ pnpm dev:admin                              # website on :5173 and backend on :4
 - **Prices:** the server computes every price. In a batch, `PRICE_ABOVE_MRP` names the product in `details.productId` and nothing is saved.
 - **Expenses:** salary and advance rows have `version: null` and are read-only. A likely duplicate answers 409 with `details.duplicateOf`. A budget of 0 means no budget.
 - **Photos:** send the file as multipart field `photo` to `uploadExpensePhoto`, then put its `fileId` in the expense as `photoFileId`.
+- **Product photos (spec 16):** crop in the browser, then send two JPEGs to `uploadProductPhoto`: field `photo` (1 024 px square) and `thumb` (256 px). Put the returned `{ fileId, thumbFileId }` in the product's `photos` list (main first, at most 3) on `createProduct` / `updateProduct`; the list replaces the old one. Show them with `getProductPhoto` (any signed-in user; cached for a year, since a file never changes).
 - **Category icons and colours are temporary**, until the design's own values arrive. Use what the API sends (`icon` is a name, `color` a hex value) and fall back as 03 says. Nothing to change in the website later.
 
 ## Known limitations
