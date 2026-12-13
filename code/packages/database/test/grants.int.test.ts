@@ -61,6 +61,7 @@ const MATRIX: Record<string, Expected> = {
   'catalog.categories': { admin: [S, I, U], pos: [S], readonly: true },
   'catalog.products': { admin: [S, I, U], pos: [S], readonly: true },
   'catalog.price_history': { admin: [S, I, U], pos: [S], readonly: true },
+  'catalog.product_photos': { admin: [S, I, D], pos: [], readonly: true },
 
   'inventory.stock_levels': {
     admin: [S, I, U],

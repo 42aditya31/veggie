@@ -44,6 +44,15 @@ export interface CatalogPriceHistory {
   source: string;
 }
 
+export interface CatalogProductPhotos {
+  created_at: Generated<Timestamp>;
+  created_by_user_id: number;
+  file_id: string;
+  position: number;
+  product_id: number;
+  thumb_file_id: string;
+}
+
 export interface CatalogProducts {
   archived_at: Timestamp | null;
   available: Generated<boolean>;
@@ -633,6 +642,7 @@ export interface StaffTerminals {
 export interface DB {
   "catalog.categories": CatalogCategories;
   "catalog.price_history": CatalogPriceHistory;
+  "catalog.product_photos": CatalogProductPhotos;
   "catalog.products": CatalogProducts;
   "customers.customers": CustomersCustomers;
   "customers.udhaar_ledger": CustomersUdhaarLedger;
