@@ -38,6 +38,7 @@ This folder is the **single source of truth for how Veggie Point is built**: arc
 | 12 | [Development workflow](12_DEVELOPMENT_WORKFLOW.md) | Setup, daily loop, per-app commands, DB workflow, debugging, release/deploy, counter PC setup, runbook | Tech lead |
 | 13 | [API contract strategy](13_API_CONTRACT_STRATEGY.md) | Contract-first process, packages, HTTP/list/error conventions, idempotency, SSE, views as contracts, mocks, change process, contract tests | Tech lead + BE owners |
 | 14 | [Database architecture](14_DATABASE_ARCHITECTURE.md) | Schemas, roles & grants, every table, triggers/views/RLS, transactions & locking, migrations, seeding, performance & backups | Tech lead (DB owner) |
+| 17 | [Owner setup key and platform key](17_SETUP_KEY_AND_PLATFORM_KEY.md) | Owner PIN reset with a one-time setup key; nginx-only access to the APIs (origin lock); setup and key changes | Tech lead |
 | — | [decisions/](decisions/README.md) | ADR-001 … ADR-014 and the ADR template | Tech lead |
 
 ---
