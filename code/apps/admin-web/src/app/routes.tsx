@@ -54,6 +54,11 @@ export const routes: RouteObject[] = [
         lazy: () => import('@/features/auth/routes/LoginPage').then(asRoute),
       },
       {
+        path: '/reset-pin',
+        errorElement: <RouteErrorBoundary />,
+        lazy: () => import('@/features/auth/routes/ResetPinPage').then(asRoute),
+      },
+      {
         path: '/',
         element: (
           <RequireAuth>

@@ -9,7 +9,16 @@ export default defineConfig(({ mode }) => {
   if (mode === 'production' && env.VITE_API_MOCKS === 'true') {
     throw new Error('VITE_API_MOCKS=true is not allowed in a production build');
   }
-  const apiProxy = { '/api/admin': { target: 'http://localhost:4001', changeOrigin: false } };
+  // Stands in for nginx when the local API runs with PLATFORM_KEYS (spec 17 §3.5). Not a VITE_
+  // variable, so it is never put in the browser bundle.
+  const platformKey = loadEnv(mode, process.cwd(), 'VP_PLATFORM_KEY').VP_PLATFORM_KEY;
+  const apiProxy = {
+    '/api/admin': {
+      target: 'http://localhost:4001',
+      changeOrigin: false,
+      ...(platformKey ? { headers: { 'x-vp-platform-key': platformKey } } : {}),
+    },
+  };
   return {
     plugins: [react()],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },

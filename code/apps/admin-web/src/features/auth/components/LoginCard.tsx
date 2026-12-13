@@ -2,6 +2,7 @@ import { LockedDetails, LoginRequest, type MeResponse } from '@vp/admin-contract
 import { Icon } from '@vp/ui-tokens/icons';
 import { Logo } from '@vp/ui-tokens/logo';
 import { type ReactElement, type SubmitEvent, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 
 import { isApiError } from '@/shared/api';
 import { Button, Notice, PinBoxes, TextField } from '@/shared/ui';
@@ -195,7 +196,13 @@ export function LoginCard({
       >
         Sign in
       </Button>
-      <p className={styles.footer}>Forgot PIN? Ask the owner to reset it.</p>
+      <p className={styles.footer}>
+        <span>Forgot PIN? Ask the owner to reset it.</span>{' '}
+        {/* The owner has no one to ask: the setup key from the server resets it (spec 17 §2). */}
+        <Link to="/reset-pin" className={styles.footerLink}>
+          Owner? Use the setup key
+        </Link>
+      </p>
     </form>
   );
 }
