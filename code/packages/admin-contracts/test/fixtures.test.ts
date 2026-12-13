@@ -9,6 +9,8 @@ import {
   LockedDetails,
   LoginRequest,
   MeResponse,
+  OwnerRecoveryRefusal,
+  OwnerRecoveryRequest,
   PERMISSIONS,
   PermissionMatrixResponse,
   ResetManagerPinResponse,
@@ -27,6 +29,27 @@ describe('auth fixtures', () => {
     });
   });
 
+  it('owner recovery request parses; the two PINs must match (spec 17 §2)', () => {
+    expect(OwnerRecoveryRequest.parse(authFixtures.ownerRecoveryRequest).newPin).toBe('482913');
+    const mismatch = OwnerRecoveryRequest.safeParse({
+      ...authFixtures.ownerRecoveryRequest,
+      confirmPin: '000000',
+    });
+    expect(mismatch.success).toBe(false);
+    expect(mismatch.error?.issues[0]).toMatchObject({
+      path: ['confirmPin'],
+      message: "The PINs don't match.",
+    });
+    const blankKey = OwnerRecoveryRequest.safeParse({
+      ...authFixtures.ownerRecoveryRequest,
+      setupKey: '   ',
+    });
+    expect(blankKey.error?.issues[0]?.message).toBe('Enter the setup key.');
+    expect(OwnerRecoveryRefusal.parse(authFixtures.ownerRecoveryKeyUsed.error.details).reason).toBe(
+      'key_used',
+    );
+  });
+
   it('owner and manager /auth/me responses parse', () => {
     expect(MeResponse.parse(authFixtures.ownerMe).permissions).toEqual([...PERMISSIONS]);
     const manager = MeResponse.parse(authFixtures.managerMe);
@@ -38,6 +61,8 @@ describe('auth fixtures', () => {
       authFixtures.validationFailed,
       authFixtures.invalidCredentials,
       authFixtures.locked,
+      authFixtures.ownerRecoveryWrongKey,
+      authFixtures.ownerRecoveryKeyUsed,
     ]) {
       expect(ErrorEnvelope.parse(body)).toEqual(body);
     }

@@ -84,3 +84,50 @@ export const me = defineAdminEndpoint({
   errors: ['UNAUTHENTICATED'],
   auth: 'authenticated',
 });
+
+const NEW_PIN_MESSAGE = 'Enter a 6-digit PIN.';
+const SETUP_KEY_MESSAGE = 'Enter the setup key.';
+
+/**
+ * Owner PIN reset with the setup key (spec 17 §2). There is one owner, so no mobile number: the
+ * key alone says who may reset, and it can only reset the owner's PIN. Fields are in the form's
+ * order; the two PINs must match.
+ */
+export const OwnerRecoveryRequest = z
+  .object({
+    newPin: z.string({ error: NEW_PIN_MESSAGE }).regex(/^\d{6}$/, NEW_PIN_MESSAGE),
+    confirmPin: z.string({ error: NEW_PIN_MESSAGE }).regex(/^\d{6}$/, NEW_PIN_MESSAGE),
+    setupKey: z
+      .string({ error: SETUP_KEY_MESSAGE })
+      .trim()
+      .min(1, SETUP_KEY_MESSAGE)
+      .max(200, 'This is not a setup key.'),
+  })
+  .refine((body) => body.newPin === body.confirmPin, {
+    path: ['confirmPin'],
+    error: "The PINs don't match.",
+  });
+export type OwnerRecoveryRequest = z.infer<typeof OwnerRecoveryRequest>;
+
+/**
+ * `details.reason` of a `403` from the reset: the feature is off on this server, the key was
+ * used already, the key was switched off after too many wrong tries, or no owner exists yet.
+ * A wrong key is a `400` on the `setupKey` field instead.
+ */
+export const OwnerRecoveryRefusal = z.object({
+  reason: z.enum(['recovery_off', 'key_used', 'key_switched_off', 'no_owner']),
+});
+export type OwnerRecoveryRefusal = z.infer<typeof OwnerRecoveryRefusal>;
+
+/**
+ * Sets a new owner PIN with the setup key from the server (spec 17 §2): clears the sign-in
+ * lock, ends every owner session, and uses the key up. 3 tries an hour per address.
+ */
+export const recoverOwnerPin = defineAdminEndpoint({
+  method: 'POST',
+  path: `${ADMIN_API_PREFIX}/auth/owner-recovery`,
+  request: { body: OwnerRecoveryRequest },
+  response: { 204: z.undefined() },
+  errors: ['VALIDATION_FAILED', 'FORBIDDEN', 'RATE_LIMITED'],
+  auth: 'public',
+});

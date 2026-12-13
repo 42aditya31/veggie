@@ -1,7 +1,7 @@
 import type { EndpointContract } from '@vp/api-core';
 
 import { listActivity, streamEvents } from './activity';
-import { login, logout, me } from './auth';
+import { login, logout, me, recoverOwnerPin } from './auth';
 import { getBill, listBills, reprintBill } from './bills';
 import {
   getCustomer,
@@ -125,6 +125,7 @@ export const adminContracts = {
   login,
   logout,
   me,
+  recoverOwnerPin,
   getStockOverview,
   receiveStock,
   recordWastage,
