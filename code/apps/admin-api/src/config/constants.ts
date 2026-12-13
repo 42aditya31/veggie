@@ -37,6 +37,14 @@ export const ADMIN_PIN_DIGITS = 6;
 /** Advisory lock taken by every PIN change, so two can never pick the same PIN (04 §D.5). */
 export const PIN_CHANGE_LOCK_KEY = 7101;
 
+/**
+ * Owner PIN reset with the setup key (spec 17 §2): 3 tries an hour per address; 10 wrong keys
+ * switch the key off; resets take advisory lock 7102 so a key can never be used twice.
+ */
+export const OWNER_RECOVERY_RATE_LIMIT_PER_HOUR = 3;
+export const OWNER_RECOVERY_MAX_FAILURES = 10;
+export const OWNER_RECOVERY_LOCK_KEY = 7102;
+
 /** `GET /expenses/export.csv`: 10 a minute per user (04 §E.8), read 1 000 rows at a time (§F.5). */
 export const EXPENSES_EXPORT_RATE_LIMIT_PER_MINUTE = 10;
 export const EXPENSES_EXPORT_PAGE_SIZE = 1_000;

@@ -17,6 +17,7 @@ import { registerProductPhotoRoutes } from './modules/products/product-photos.ro
 import { registerProductsRoutes } from './modules/products/products.routes';
 import { registerReportsRoutes } from './modules/reports/reports.routes';
 import { registerSettingsRoutes } from './modules/settings/settings.routes';
+import { registerOwnerRecoveryRoutes } from './modules/staff/owner-recovery.routes';
 import { registerStaffRoutes } from './modules/staff/staff.routes';
 import { registerStockRoutes } from './modules/stock/stock.routes';
 import type { ApiInstance } from './shared/api-instance';
@@ -28,6 +29,7 @@ import type { ApiInstance } from './shared/api-instance';
  */
 export function registerRoutes(api: ApiInstance, c: Container): void {
   registerAuthRoutes(api, c.auth);
+  registerOwnerRecoveryRoutes(api, c.ownerRecovery);
   registerEmployeesRoutes(api, c.employees);
   registerPayrollRoutes(api, c.payroll);
   registerExpensesRoutes(api, c.expenses);

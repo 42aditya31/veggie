@@ -30,6 +30,7 @@ const ACCESS: Record<EndpointName, Access> = {
   login: 'anyone',
   logout: 'anyone',
   me: 'signed in',
+  recoverOwnerPin: 'anyone', // the setup key is the check (spec 17 §2)
   // Dashboard
   getDashboardSummary: 'signed in', // dashboard:view
   getDashboardAttention: 'signed in', // dashboard:view

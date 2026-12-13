@@ -72,6 +72,7 @@ const NOT_COMPARED: ReadonlySet<EndpointName> = new Set<EndpointName>([
   'login',
   'logout',
   'me',
+  'recoverOwnerPin',
   'getDashboardAttention', // a whole row is left out: checked below
   'createProduct',
   'archiveProduct',

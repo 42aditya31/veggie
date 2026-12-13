@@ -4,14 +4,17 @@ import type { StaffService } from '@/modules/staff/staff.service';
 
 import { createOwnerCommand } from './create-owner';
 import { type CliIo, type CommandUi, createPrompter } from './prompt';
+import { recoveryKeyCommand } from './recovery-key';
 import { resetOwnerPinCommand } from './reset-owner-pin';
 
 export const USAGE = `Usage:
   cli create-owner --name "<full name>" --mobile <mobile number>
   cli reset-owner-pin [--mobile <mobile number>]
+  cli recovery-key
 
 PINs are asked for on the terminal and not shown; each one is asked twice.
 With piped input, give one PIN per line.
+recovery-key prints a new owner setup key once, and the line to put in the environment file.
 `;
 
 export interface CliServices {
@@ -53,6 +56,15 @@ export async function runCli(argv: readonly string[], deps: CliDeps): Promise<nu
   if (values.help === true) {
     io.output.write(USAGE);
     return 0;
+  }
+  // No database and no prompts: the key is printed once and the hash goes in the env file.
+  if (
+    command === 'recovery-key' &&
+    extra.length === 0 &&
+    values.name === undefined &&
+    values.mobile === undefined
+  ) {
+    return recoveryKeyCommand((line) => io.output.write(`${line}\n`));
   }
   const known =
     (command === 'create-owner' && extra.length === 0) ||

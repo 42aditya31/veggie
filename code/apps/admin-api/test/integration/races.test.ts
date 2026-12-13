@@ -15,6 +15,7 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { buildApp } from '@/app';
+import { generateSetupKey } from '@/shared/setup-key';
 
 import { buildTestApp, createTestContainer } from '../helpers/build-test-app';
 import {
@@ -499,5 +500,32 @@ describe('two people saving at the same moment (04 §F.3)', () => {
       expect([50, 55, 60]).toContain(row.margin_pct);
     }
     expect(new Set(rows.map((r) => JSON.stringify(r))).size).toBe(1);
+  });
+});
+
+describe('owner PIN reset with the setup key at the same moment (spec 17 §2.4)', () => {
+  // Last in the file on purpose: a reset ends every owner session, the cookie above included.
+  it('one key sent three times at once resets the PIN once (lock 7102)', async () => {
+    const { key, hash } = generateSetupKey();
+    const recovery = createTestContainer({
+      db: scratch.db,
+      env: { OWNER_RECOVERY_KEY_HASH: hash },
+    }).ownerRecovery;
+
+    const results = await Promise.allSettled(
+      ['111111', '222222', '333333'].map((pin, i) =>
+        recovery.recover(
+          { newPin: pin, confirmPin: pin, setupKey: key },
+          { requestId: randomUUID(), ip: `10.0.0.${String(i + 1)}` },
+        ),
+      ),
+    );
+
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const refused = results.flatMap((r) => (r.status === 'rejected' ? [r.reason as unknown] : []));
+    expect(refused).toHaveLength(2);
+    for (const error of refused) {
+      expect(error).toMatchObject({ code: 'FORBIDDEN', details: { reason: 'key_used' } });
+    }
   });
 });

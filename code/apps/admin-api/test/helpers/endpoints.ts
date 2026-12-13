@@ -9,6 +9,7 @@ import type { LightMyRequestResponse } from 'fastify';
 import { expect, vi } from 'vitest';
 
 import { buildApp } from '@/app';
+import { generateSetupKey } from '@/shared/setup-key';
 
 import { createTestContainer, testEnvSource } from './build-test-app';
 import {
@@ -206,11 +207,18 @@ function productPhotoForm(): EndpointRequest {
 
 const none = (): EndpointRequest => ({});
 
+/** The owner setup key of the endpoints app (spec 17 §2); each call is undone, so it stays unused. */
+const RECOVERY = generateSetupKey();
+
 /** One valid request per endpoint (`payEmployee`: the kind the Manager may pay too). */
 export const REQUESTS: Record<EndpointName, (s: Scenario) => EndpointRequest> = {
   login: (s) => ({ body: { mobile: s.owner.mobile, pin: OWNER_PIN } }),
   logout: none,
   me: none,
+  // The new PIN is the owner's PIN, so the scenario's owner keeps signing in.
+  recoverOwnerPin: () => ({
+    body: { newPin: OWNER_PIN, confirmPin: OWNER_PIN, setupKey: RECOVERY.key },
+  }),
 
   getDashboardAttention: none,
 
@@ -435,6 +443,7 @@ export async function openEndpoints({ logger }: { logger?: Logger } = {}): Promi
   const container = createTestContainer({
     db: tdb.db,
     clock: fixedClock(`${today}T06:00:00.000Z`),
+    env: { OWNER_RECOVERY_KEY_HASH: RECOVERY.hash },
     ...(logger ? { logger } : {}),
   });
   const hub = container.events.hub;
