@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AdvanceEmployeeOptionsResponse,
   ArchiveProductResponse,
+  ProductPhotoUploadResponse,
   DailyCostsPreviewResponse,
   ExpenseDuplicatesResponse,
   ExpensePhotoResponse,
@@ -43,6 +44,9 @@ describe('success examples for every built endpoint', () => {
     expect(() => ExpenseDuplicatesResponse.parse(expensesFixtures.duplicateNone)).not.toThrow();
     expect(() => ExpensePhotoResponse.parse(expensesFixtures.photoUploadResponse)).not.toThrow();
     expect(() => ArchiveProductResponse.parse(productsFixtures.archiveResponse)).not.toThrow();
+    expect(() =>
+      ProductPhotoUploadResponse.parse(productsFixtures.photoUploadResponse),
+    ).not.toThrow();
   });
 });
 

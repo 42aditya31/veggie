@@ -72,10 +72,12 @@ import {
   archiveProduct,
   createProduct,
   getProduct,
+  getProductPhoto,
   listCategories,
   listProducts,
   updateMargins,
   updateProduct,
+  uploadProductPhoto,
 } from './products';
 import { getDailySalesReport, getPaymentModesReport, getWastageReport } from './reports';
 import { changeOwnerApprovalPin, getSettings, updateSettings } from './settings';
@@ -140,6 +142,8 @@ export const adminContracts = {
   updateProduct,
   archiveProduct,
   updateMargins,
+  uploadProductPhoto,
+  getProductPhoto,
   listEmployees,
   getEmployee,
   addEmployee,
