@@ -1,6 +1,6 @@
 import type { CategoriesResponse, ProductUnit } from '@vp/admin-contracts';
 import { formatInr } from '@vp/domain';
-import { Icon, type IconName } from '@vp/ui-tokens/icons';
+import { Icon } from '@vp/ui-tokens/icons';
 import { type ReactElement, type ReactNode } from 'react';
 
 import { parseInrInput, unitLabel } from '@/shared/lib/format';
@@ -98,29 +98,6 @@ export function BasicInfoCard({
 }
 
 /** Photos are a v3 placeholder (03 C.7, F17): shown disabled, nothing focusable. */
-export function PhotosCard({ icon }: { icon: IconName }): ReactElement {
-  return (
-    <section className={styles.card}>
-      <h3 className={styles.cardTitle}>Photos</h3>
-      <div className={styles.photos} aria-hidden="true">
-        <div className={styles.drop}>
-          <Icon name={icon} />
-          <span className={styles.dropText}>
-            Drop photo · 1:1 crop
-            <br />
-            off-white background
-          </span>
-        </div>
-        <div className={styles.slots}>
-          <span className={styles.slot} />
-          <span className={styles.slot} />
-        </div>
-      </div>
-      <span className={styles.cardSub}>Photos come in a later version.</span>
-    </section>
-  );
-}
-
 export function PricingCard({
   form,
   canPrice,

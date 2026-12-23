@@ -186,7 +186,11 @@ describe('Products — Owner (03 C.7)', () => {
     expect(field(d, 'Margin')).toHaveValue('40');
     expect(within(d).getByTestId('selling-price')).toHaveTextContent('₹39');
     expect(within(d).getByText('You earn ₹11.00 per kg.')).toBeInTheDocument();
-    expect(within(d).getByText('Photos come in a later version.')).toBeInTheDocument();
+    expect(within(d).getByRole('img', { name: 'Main photo' })).toHaveAttribute(
+      'src',
+      expect.stringContaining(`/product-photos/${tomato.photos[0]?.fileId ?? ''}`),
+    );
+    expect(within(d).getByText('Photos save with the product.')).toBeInTheDocument();
     expect(within(d).getByRole('switch', { name: 'Show in POS favourites' })).toHaveAttribute(
       'aria-checked',
       'true',

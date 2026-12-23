@@ -1,10 +1,10 @@
-import { exportExpensesCsv, uploadExpensePhoto } from '@vp/admin-contracts';
+import { exportExpensesCsv, uploadExpensePhoto, uploadProductPhoto } from '@vp/admin-contracts';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 import { isApiError } from './api-error';
-import { apiDownload, apiUpload } from './files';
+import { apiDownload, apiUpload, apiUploadFiles } from './files';
 
 const API = '*/api/admin/v1';
 
@@ -107,5 +107,54 @@ describe('apiUpload (03 C.14 bill photo)', () => {
       () => undefined,
     ).catch((e: unknown) => e);
     expect(isApiError(error) && error.code === 'FILE_TOO_LARGE').toBe(true);
+  });
+});
+
+describe('apiUploadFiles (spec 16 product photo)', () => {
+  it('posts both files in one form and parses the response', async () => {
+    let raw = '';
+    server.use(
+      http.post(`${API}/product-photos`, async ({ request }) => {
+        raw = await request.text();
+        return HttpResponse.json(
+          {
+            fileId: '3f1c2a4e-5b6d-4e7f-8a9b-0c1d2e3f4a5b',
+            thumbFileId: '4a2d3b5f-6c7e-4f80-9b1c-2d3e4f5a6b7c',
+          },
+          { status: 201 },
+        );
+      }),
+    );
+    const saved = await apiUploadFiles(
+      uploadProductPhoto,
+      [
+        {
+          field: 'photo',
+          file: new File(['a'], 'p.jpg', { type: 'image/jpeg' }),
+          filename: 'p.jpg',
+        },
+        {
+          field: 'thumb',
+          file: new File(['b'], 't.jpg', { type: 'image/jpeg' }),
+          filename: 't.jpg',
+        },
+      ],
+      () => undefined,
+    );
+    expect(saved.thumbFileId).toBe('4a2d3b5f-6c7e-4f80-9b1c-2d3e4f5a6b7c');
+    expect(raw).toContain('name="photo"');
+    expect(raw).toContain('name="thumb"');
+  });
+
+  it('rejects with AbortError when cancelled before it starts', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const error: unknown = await apiUploadFiles(
+      uploadProductPhoto,
+      [],
+      () => undefined,
+      controller.signal,
+    ).catch((e: unknown) => e);
+    expect(error instanceof DOMException && error.name === 'AbortError').toBe(true);
   });
 });

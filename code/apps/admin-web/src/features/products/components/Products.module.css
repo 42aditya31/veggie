@@ -78,6 +78,7 @@
   place-items: center;
   width: 40px;
   height: 40px;
+  overflow: hidden;
   border-radius: var(--r-sm);
   background: var(--surface-2);
   color: var(--leaf-300);
@@ -292,30 +293,11 @@
   gap: 12px;
 }
 
+/* ---------- Photos card (spec 16 §4.5, mockup 16-product-photo-popup.html) ---------- */
 .photos {
   display: grid;
   grid-template-columns: 2fr 1fr;
   gap: 8px;
-  opacity: 0.5;
-}
-
-.drop {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 8px;
-  aspect-ratio: 1;
-  border: 1.5px dashed var(--line-strong);
-  border-radius: var(--r-md);
-  background: var(--bg);
-  color: var(--leaf-300);
-  font-size: 40px;
-  text-align: center;
-}
-
-.dropText {
-  font: 500 12px/1.4 var(--font-body);
-  color: var(--ink-3);
 }
 
 .slots {
@@ -324,8 +306,172 @@
 }
 
 .slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  padding: 0;
   border: 1.5px dashed var(--line-strong);
-  border-radius: 12px;
+  border-radius: var(--r-md);
+  background: var(--bg);
+  color: var(--leaf-300);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard);
+}
+
+.slot:hover,
+.slotOver {
+  border-color: var(--leaf-300);
+  background: var(--leaf-50);
+}
+
+.slot:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.mainSlot {
+  font-size: 40px;
+}
+
+.smallSlot {
+  font-size: 18px;
+  color: var(--ink-4);
+}
+
+.slotText {
+  font: 500 12px/1.4 var(--font-body);
+  color: var(--ink-3);
+}
+
+.filled {
+  border: 0;
+  background: var(--surface-2);
+  cursor: default;
+}
+
+.filled:hover {
+  background: var(--surface-2);
+}
+
+.filled.slotOver {
+  outline: 2px solid var(--leaf);
+  outline-offset: -2px;
+}
+
+.slotImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.slotChip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 4px 8px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  font: 600 11px/1 var(--font-body);
+  color: var(--ink);
+}
+
+.newChip {
+  right: 8px;
+  left: auto;
+  background: var(--leaf-100);
+  color: var(--primary);
+}
+
+.slotActions {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity var(--dur-fast) var(--ease-standard),
+    transform var(--dur-fast) var(--ease-standard);
+}
+
+.filled:hover .slotActions,
+.filled:focus-within .slotActions {
+  opacity: 1;
+  transform: none;
+}
+
+.pill {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  box-shadow: 0 1px 4px rgba(15, 61, 48, 0.16); /* the mockup's pill shadow */
+  font: 600 12px/1 var(--font-body);
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pill:hover {
+  background: var(--surface);
+}
+
+.pill:focus-visible,
+.removeDot:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.pillDanger {
+  color: var(--danger);
+}
+
+/* Small photos: "Make main" at the foot, remove in the corner. */
+.removeDot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  box-shadow: 0 1px 4px rgba(15, 61, 48, 0.16); /* the mockup's pill shadow */
+  color: var(--danger);
+  font-size: 13px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+.filled:hover .removeDot,
+.filled:focus-within .removeDot {
+  opacity: 1;
+}
+
+/* Products table: the main photo's thumbnail replaces the icon. */
+.tileImage {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
 }
 
 .removed {

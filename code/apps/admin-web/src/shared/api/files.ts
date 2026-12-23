@@ -71,12 +71,46 @@ export function apiUpload<D extends EndpointContract>(
   /** A resized photo is a nameless Blob; the server reads its type, the name is for logs. */
   filename = 'photo.jpg',
 ): Promise<ResponseOf<D>> {
+  return apiUploadFiles(descriptor, [{ field, file, filename }], onProgress);
+}
+
+/** One file of a multipart form. */
+export interface UploadPart {
+  field: string;
+  file: Blob;
+  filename: string;
+}
+
+/**
+ * Several files in one multipart request (spec 16 product photo: `photo` + `thumb`), with
+ * progress; `signal` aborts it, which rejects with an `AbortError` DOMException.
+ */
+export function apiUploadFiles<D extends EndpointContract>(
+  descriptor: D,
+  parts: readonly UploadPart[],
+  onProgress: (percent: number) => void,
+  signal?: AbortSignal,
+): Promise<ResponseOf<D>> {
   const url = buildUrl(descriptor.path, undefined, undefined);
   const requestId = crypto.randomUUID();
   const form = new FormData();
-  form.append(field, file, filename);
+  for (const part of parts) form.append(part.field, part.file, part.filename);
   return new Promise((resolve, reject) => {
+    if (signal?.aborted === true) {
+      reject(new DOMException('The upload was cancelled.', 'AbortError'));
+      return;
+    }
     const xhr = new XMLHttpRequest();
+    signal?.addEventListener(
+      'abort',
+      () => {
+        xhr.abort();
+      },
+      { once: true },
+    );
+    xhr.onabort = () => {
+      reject(new DOMException('The upload was cancelled.', 'AbortError'));
+    };
     xhr.open('POST', url.toString());
     xhr.withCredentials = true;
     xhr.setRequestHeader('X-Request-Id', requestId);

@@ -29,8 +29,9 @@ import {
   toUpdateRequest,
   validateProduct,
 } from '../model/product-form';
+import { PhotosCard } from './PhotosCard';
 import { productIcon } from './product-icon';
-import { BasicInfoCard, PhotosCard, PricingCard, TrackStockCard } from './ProductCards';
+import { BasicInfoCard, PricingCard, TrackStockCard } from './ProductCards';
 import styles from './Products.module.css';
 
 type Category = CategoriesResponse['items'][number];
@@ -269,7 +270,15 @@ export function ProductDrawer({
       <div className={styles.formGrid}>
         <div className={styles.column}>
           <BasicInfoCard form={form} categories={categories} onChange={change} />
-          <PhotosCard icon={productIcon(base?.icon ?? 'leaf')} />
+          <PhotosCard
+            productName={form.name}
+            icon={productIcon(base?.icon ?? 'leaf')}
+            photos={form.photos}
+            savedIds={new Set(base?.photos.map((p) => p.fileId) ?? [])}
+            onChange={(photos) => {
+              change({ photos });
+            }}
+          />
         </div>
         <div className={styles.column}>
           <PricingCard
