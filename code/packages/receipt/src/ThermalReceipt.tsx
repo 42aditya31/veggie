@@ -30,12 +30,13 @@ export function ThermalReceipt({ model: m, paper, mode = 'preview' }: ThermalRec
       <div className={styles.head}>
         <Logo size={20} variant="mono" tagline={false} label={m.shop.name} />
         <span>
+          <span className={styles.block}>{rows.branch}</span>
           {m.shop.addressLines.map((line) => (
             <span key={line} className={styles.block}>
               {line}
             </span>
           ))}
-          {m.shop.phone !== null && <span className={styles.block}>{m.shop.phone}</span>}
+          <span className={styles.block}>{rows.contact}</span>
         </span>
         {m.gstMode === 'regular' && m.shop.gstin !== null && <span>GSTIN {m.shop.gstin}</span>}
         <span className={styles.title}>{title}</span>
@@ -80,20 +81,19 @@ export function ThermalReceipt({ model: m, paper, mode = 'preview' }: ThermalRec
           <span>{rows.delivery}</span>
         </div>
       )}
-      <div className={styles.row}>
-        <span>Round off</span>
-        <span>{rows.roundOff}</span>
-      </div>
+      {rows.totalQty !== null && (
+        <div className={styles.row}>
+          <span>Total Quantity</span>
+          <span>{rows.totalQty}</span>
+        </div>
+      )}
       <div className={styles.total}>
         <span>TOTAL</span>
         <span>{rows.total}</span>
       </div>
       {rows.paid !== null && <div className={styles.paid}>{rows.paid}</div>}
       <div className={styles.ruleEnd} />
-      <div className={styles.foot}>
-        <span className={styles.block}>Thank you · Fresh Everyday</span>
-        {m.shop.upiId !== null && <span className={styles.block}>{m.shop.upiId}</span>}
-      </div>
+      {m.shop.upiId !== null && <div className={styles.foot}>{m.shop.upiId}</div>}
     </div>
   );
 }
