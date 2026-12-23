@@ -1,0 +1,26 @@
+/* The bill as the serial printer prints it: the shared receipt with the brand logo as a watermark.
+   The receipt prints 1-bit: the watermark's grey becomes a light dot pattern (receipt-image.tsx). */
+.sheet {
+  position: relative;
+  width: max-content;
+}
+
+.watermark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0.11;
+  mix-blend-mode: multiply;
+}
+
+.mark {
+  transform: rotate(-24deg);
+}
+
+/* On paper the header logo prints larger than the on-screen preview's 20 px (the receipt sets
+   the size inline, hence !important). */
+.receipt :global(.vp-logo) {
+  font-size: 30px !important;
+}

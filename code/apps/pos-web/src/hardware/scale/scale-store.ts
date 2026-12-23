@@ -55,6 +55,9 @@ export const useScaleStore = create<ScaleState & ScaleActions>()(
       set({ tareMilli: 0 });
     },
     setReading: (r) => {
+      // Scales repeat the same line 30+ times a second: an unchanged reading re-renders nothing.
+      const { reading } = get();
+      if (reading?.grossMilli === r.grossMilli && reading.stable === r.stable) return;
       set({ reading: { ...r, at: performance.now() } });
     },
     markUnstable: () => {
