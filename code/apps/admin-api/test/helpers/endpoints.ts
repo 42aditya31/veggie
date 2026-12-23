@@ -9,6 +9,7 @@ import type { LightMyRequestResponse } from 'fastify';
 import { expect, vi } from 'vitest';
 
 import { buildApp } from '@/app';
+import { generateSetupKey } from '@/shared/setup-key';
 
 import { createTestContainer, testEnvSource } from './build-test-app';
 import {
@@ -47,8 +48,8 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const filesDir = path.resolve(testEnvSource.FILES_DIR);
 
 /** A bill photo as an upload stores it: the bytes under FILES_DIR and their files row. */
-async function storePhoto(tdb: TestDb, createdByUserId: number) {
-  const storageKey = `expense-photos/test/${randomUUID()}.jpg`;
+async function storePhoto(tdb: TestDb, createdByUserId: number, folder = 'expense-photos') {
+  const storageKey = `${folder}/test/${randomUUID()}.jpg`;
   const full = path.join(filesDir, storageKey);
   await mkdir(path.dirname(full), { recursive: true });
   await writeFile(full, JPEG);
@@ -121,6 +122,19 @@ async function createScenario(tdb: TestDb, today: string) {
   const expense = { enteredByUserId: owner.id, date: today };
   const paid = await createExpense(db, { ...expense, categoryId: cats.tea, photoFileId: photo.id });
   const bill = await createExpense(db, { ...expense, categoryId: cats.rent, status: 'unpaid' });
+  // A product photo of the tracked product (spec 16): picture and thumbnail.
+  const productPhoto = await storePhoto(tdb, owner.id, 'product-photos');
+  const productThumb = await storePhoto(tdb, owner.id, 'product-photos');
+  await db
+    .insertInto('catalog.product_photos')
+    .values({
+      product_id: tracked.id,
+      position: 0,
+      file_id: productPhoto.id,
+      thumb_file_id: productThumb.id,
+      created_by_user_id: owner.id,
+    })
+    .execute();
 
   return {
     today,
@@ -140,6 +154,8 @@ async function createScenario(tdb: TestDb, today: string) {
     closedDay,
     cats,
     photo,
+    productPhoto,
+    productThumb,
     paid: { code: paid.code, version: paid.updated_at.getTime() },
     bill: { code: bill.code, version: bill.updated_at.getTime() },
   };
@@ -171,13 +187,38 @@ function photoForm(): EndpointRequest {
   };
 }
 
+/** A product photo upload (#98): the square picture and its thumbnail. */
+function productPhotoForm(): EndpointRequest {
+  const boundary = 'vp-endpoints';
+  const part = (name: string) =>
+    Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="${name}"; filename="${name}.jpg"\r\n` +
+          'Content-Type: image/jpeg\r\n\r\n',
+      ),
+      JPEG,
+      Buffer.from('\r\n'),
+    ]);
+  return {
+    headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+    body: Buffer.concat([part('photo'), part('thumb'), Buffer.from(`--${boundary}--\r\n`)]),
+  };
+}
+
 const none = (): EndpointRequest => ({});
+
+/** The owner setup key of the endpoints app (spec 17 §2); each call is undone, so it stays unused. */
+const RECOVERY = generateSetupKey();
 
 /** One valid request per endpoint (`payEmployee`: the kind the Manager may pay too). */
 export const REQUESTS: Record<EndpointName, (s: Scenario) => EndpointRequest> = {
   login: (s) => ({ body: { mobile: s.owner.mobile, pin: OWNER_PIN } }),
   logout: none,
   me: none,
+  // The new PIN is the owner's PIN, so the scenario's owner keeps signing in.
+  recoverOwnerPin: () => ({
+    body: { newPin: OWNER_PIN, confirmPin: OWNER_PIN, setupKey: RECOVERY.key },
+  }),
 
   getDashboardAttention: none,
 
@@ -324,6 +365,8 @@ export const REQUESTS: Record<EndpointName, (s: Scenario) => EndpointRequest> = 
   }),
   deleteExpense: (s) => ({ params: { code: s.paid.code }, version: s.paid.version }),
   uploadExpensePhoto: photoForm,
+  uploadProductPhoto: productPhotoForm,
+  getProductPhoto: (s) => ({ params: { fileId: s.productPhoto.id } }),
   getExpensePhoto: (s) => ({ params: { fileId: s.photo.id } }),
   getExpenseBudgets: none,
   updateExpenseBudgets: (s) => ({
@@ -400,6 +443,7 @@ export async function openEndpoints({ logger }: { logger?: Logger } = {}): Promi
   const container = createTestContainer({
     db: tdb.db,
     clock: fixedClock(`${today}T06:00:00.000Z`),
+    env: { OWNER_RECOVERY_KEY_HASH: RECOVERY.hash },
     ...(logger ? { logger } : {}),
   });
   const hub = container.events.hub;
@@ -456,7 +500,11 @@ export async function openEndpoints({ logger }: { logger?: Logger } = {}): Promi
       .selectFrom('platform.files')
       .select('storage_key')
       .where('created_by_user_id', 'in', [scenario.owner.id, scenario.manager.id])
-      .where('id', '!=', scenario.photo.id)
+      .where('id', 'not in', [
+        scenario.photo.id,
+        scenario.productPhoto.id,
+        scenario.productThumb.id,
+      ])
       .execute();
     await Promise.all(uploads.map((f) => rm(path.join(filesDir, f.storage_key), { force: true })));
   }

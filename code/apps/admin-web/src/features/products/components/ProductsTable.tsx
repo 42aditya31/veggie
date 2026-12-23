@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import { formatQty, unitLabel } from '@/shared/lib/format';
 import { LockedValue } from '@/shared/ui';
 
+import { productPhotoUrl } from '../api/photos';
 import { productIcon } from './product-icon';
 import styles from './Products.module.css';
 
@@ -39,7 +40,17 @@ export function ProductRow({
     <div role="row" className={styles.row}>
       <span role="cell" className={styles.product}>
         <span className={styles.tile} aria-hidden="true">
-          <Icon name={productIcon(product.icon)} />
+          {/* The main photo replaces the icon (spec 16 §4.5). */}
+          {product.photos[0] === undefined ? (
+            <Icon name={productIcon(product.icon)} />
+          ) : (
+            <img
+              className={styles.tileImage}
+              src={productPhotoUrl(product.photos[0].thumbFileId)}
+              alt=""
+              loading="lazy"
+            />
+          )}
         </span>
         <span className={styles.names}>
           <Link to={href} className={styles.nameLink}>

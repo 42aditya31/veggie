@@ -1,7 +1,7 @@
 import type { ErrorEnvelope } from '@vp/api-core';
 import type { z } from 'zod';
 
-import type { LoginRequest, MeResponse } from '../auth';
+import type { LoginRequest, MeResponse, OwnerRecoveryRefusal, OwnerRecoveryRequest } from '../auth';
 import { type Permission, PERMISSIONS } from '../common';
 
 /** Example data for the auth endpoints (13 §9): one example per status, owner and manager. */
@@ -75,6 +75,33 @@ export const authFixtures = {
       message: 'Too many tries. Wait 15 minutes and try again.',
       requestId: REQUEST_ID,
       details: { until: '2026-11-30T08:15:00.000Z' },
+    },
+  } satisfies ErrorEnvelope,
+
+  /** Owner PIN reset with the setup key (spec 17 §2). The key here is a made-up example. */
+  ownerRecoveryRequest: {
+    newPin: '482913',
+    confirmPin: '482913',
+    setupKey: 'vpsk_EXAMPLE0000000000000000000000000000000000',
+  } satisfies z.input<typeof OwnerRecoveryRequest>,
+
+  /** 400: a wrong key is reported on its field, like any other wrong value. */
+  ownerRecoveryWrongKey: {
+    error: {
+      code: 'VALIDATION_FAILED',
+      message: 'Wrong setup key. Check it and try again.',
+      requestId: REQUEST_ID,
+      details: { fieldErrors: { setupKey: 'Wrong setup key. Check it and try again.' } },
+    },
+  } satisfies ErrorEnvelope,
+
+  /** 403: each key works once; the next reset needs a new key from the server. */
+  ownerRecoveryKeyUsed: {
+    error: {
+      code: 'FORBIDDEN',
+      message: 'This setup key was already used. Make a new one on the server.',
+      requestId: REQUEST_ID,
+      details: { reason: 'key_used' } satisfies OwnerRecoveryRefusal,
     },
   } satisfies ErrorEnvelope,
 };

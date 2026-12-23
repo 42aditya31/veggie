@@ -1,0 +1,78 @@
+# Veggie Point: nginx in front of the two APIs (02 §12, 04 §G, 06 §G, spec 17 §3).
+# Example only: copy to the server and change <domain>. TLS lines (certbot) are left out.
+#
+# The platform key never lives in this file or in Git. It sits in a root-only file on the server:
+#   /etc/veggiepoint/nginx-platform-key.conf   (chmod 600, owner root)
+# holding exactly one line, the same value as one of the APIs' PLATFORM_KEYS:
+#   proxy_set_header X-VP-Platform-Key "<key>";
+#
+# nginx rule to remember: a location that sets any proxy_set_header loses every proxy_set_header
+# of the server block. So each API location below sets all of its headers itself, key included.
+
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name admin.<domain>;
+  root /srv/veggiepoint/admin-web;
+  client_max_body_size 6m; # photo uploads (04 §G)
+
+  location /api/admin/v1/events/stream {
+    proxy_pass http://admin-api:4001;
+    proxy_http_version 1.1;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    include /etc/veggiepoint/nginx-platform-key.conf;
+  }
+
+  location /api/admin/ {
+    proxy_pass http://admin-api:4001;
+    proxy_set_header Host $host;
+    # The client's own X-Forwarded-For is replaced, never appended (04 §G, review F-08).
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    # Overwrites any X-VP-Platform-Key the browser sent: only nginx can add the real one.
+    include /etc/veggiepoint/nginx-platform-key.conf;
+  }
+
+  location / {
+    try_files $uri /index.html;
+  }
+}
+
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name pos.<domain>;
+  root /srv/veggiepoint/pos-web;
+
+  location /api/pos/v1/events/stream {
+    proxy_pass http://pos-api:4002;
+    proxy_http_version 1.1;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    include /etc/veggiepoint/nginx-platform-key.conf;
+  }
+
+  location /api/pos/ {
+    proxy_pass http://pos-api:4002;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    include /etc/veggiepoint/nginx-platform-key.conf;
+  }
+
+  location / {
+    try_files $uri /index.html;
+  }
+}
+
+# /healthz and /readyz are not proxied: Docker checks them on the container directly, and the
+# APIs let them through without a key.

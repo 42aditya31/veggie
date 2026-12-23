@@ -23,6 +23,8 @@ export interface TestAppOptions {
   clock?: Clock;
   /** Defaults to a silent logger. */
   logger?: Logger;
+  /** Variables added to or changed in testEnvSource, e.g. OWNER_RECOVERY_KEY_HASH. */
+  env?: Record<string, string>;
 }
 
 /** The services wired exactly as in production (createContainer), with test overrides. */
@@ -30,8 +32,9 @@ export function createTestContainer({
   db = createDummyDb(),
   clock,
   logger = createLogger({ name: 'admin-api', level: 'silent' }),
+  env: extraEnv = {},
 }: TestAppOptions = {}) {
-  const env = loadEnv(EnvSchema, testEnvSource);
+  const env = loadEnv(EnvSchema, { ...testEnvSource, ...extraEnv });
   return createContainer(env, { db, logger, listen: false, ...(clock ? { clock } : {}) });
 }
 

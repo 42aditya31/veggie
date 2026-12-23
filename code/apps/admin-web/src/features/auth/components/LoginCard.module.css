@@ -75,6 +75,22 @@
   color: var(--ink-3);
 }
 
+.footerLink {
+  font-weight: 600;
+  color: var(--link);
+  text-decoration: none;
+}
+
+.footerLink:hover {
+  text-decoration: underline;
+}
+
+.footerLink:focus-visible {
+  border-radius: var(--r-sm);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 /* Beside the produce panel (layout A) the form sits on the page, not in a card, and the panel
    shows the logo. Below 960px the panel is hidden and the card returns. */
 @media (min-width: 961px) {

@@ -32,6 +32,11 @@ describe('Icon', () => {
     }
   });
 
+  it('adds the spec 16 photo icons', () => {
+    expect(iconNames).toContain('image');
+    expect(iconNames).toContain('rotate');
+  });
+
   it('copies the design path markup verbatim', () => {
     expect(paths.search).toBe('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>');
   });

@@ -7,29 +7,11 @@ import {
 } from '@/config/constants';
 import { requireActor } from '@/shared/actor';
 import type { ApiInstance } from '@/shared/api-instance';
-import { fileTooLarge, photoMissing } from '@/shared/errors';
+import { photoMissing } from '@/shared/errors';
 import { routePath } from '@/shared/route-path';
+import { uploadError } from '@/shared/upload-error';
 
 import type { ExpensesService } from './expenses.service';
-
-/** Multipart parser errors that mean the request has no usable `photo` file ([Decision]). */
-const NOT_A_PHOTO_FORM = new Set([
-  'FST_INVALID_MULTIPART_CONTENT_TYPE',
-  'FST_FILES_LIMIT',
-  'FST_FIELDS_LIMIT',
-  'FST_PARTS_LIMIT',
-  'FST_PROTO_VIOLATION',
-  'FST_MP_PREMATURE_CLOSE',
-]);
-
-/** The multipart plugin's errors as the API's own (the error handler would hide them). */
-function uploadError(error: unknown): Error {
-  if (!(error instanceof Error)) return new Error('photo upload failed', { cause: error });
-  const code = 'code' in error ? error.code : undefined;
-  if (code === 'FST_REQ_FILE_TOO_LARGE') return fileTooLarge();
-  if (typeof code === 'string' && NOT_A_PHOTO_FORM.has(code)) return photoMissing();
-  return error;
-}
 
 /** Bill photos #64–#65 (04 §B.11, §E.10). */
 export function registerExpensePhotoRoutes(app: ApiInstance, service: ExpensesService): void {

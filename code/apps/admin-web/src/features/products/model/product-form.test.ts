@@ -11,7 +11,9 @@ import {
   mrpExceeded,
   newProductForm,
   parseQtyInput,
+  photoMoves,
   previewPrice,
+  samePhotos,
   toCreateRequest,
   toUpdateRequest,
   validateProduct,
@@ -35,6 +37,7 @@ describe('formFromProduct / newProductForm', () => {
       trackStock: true,
       stock: '18.5',
       favourite: true,
+      photos: tomato.photos,
     });
   });
 
@@ -56,7 +59,64 @@ describe('formFromProduct / newProductForm', () => {
       trackStock: true,
       stock: '',
       favourite: false,
+      photos: [],
     });
+  });
+});
+
+describe('photos in the form (spec 16 §3.3, §4.5)', () => {
+  const a = {
+    fileId: '11111111-1111-4111-8111-111111111111',
+    thumbFileId: '11111111-1111-4111-8111-111111111112',
+  };
+  const b = {
+    fileId: '22222222-2222-4222-8222-222222222221',
+    thumbFileId: '22222222-2222-4222-8222-222222222222',
+  };
+  const c = {
+    fileId: '33333333-3333-4333-8333-333333333331',
+    thumbFileId: '33333333-3333-4333-8333-333333333332',
+  };
+  const withPhotos = (photos: ProductDto['photos']): ProductDto => ({ ...tomato, photos });
+
+  it('moves photos: add at the end, replace in place, remove, make main', () => {
+    expect(photoMoves.add([], a)).toEqual([a]);
+    expect(photoMoves.add([a], b)).toEqual([a, b]);
+    expect(photoMoves.replace([a, b], 0, c)).toEqual([c, b]);
+    expect(photoMoves.remove([a, b, c], 1)).toEqual([a, c]);
+    expect(photoMoves.makeMain([a, b, c], 2)).toEqual([c, a, b]);
+    expect(photoMoves.makeMain([a], 5)).toEqual([a]);
+  });
+
+  it('sends the whole list only when it changed, order included', () => {
+    const base = withPhotos([a, b]);
+    const form = formFromProduct(base);
+    expect(toUpdateRequest(form, base, owner)).toEqual({});
+    expect(toUpdateRequest({ ...form, photos: [b, a] }, base, owner)).toEqual({ photos: [b, a] });
+    expect(toUpdateRequest({ ...form, photos: [] }, base, owner)).toEqual({ photos: [] });
+    expect(toUpdateRequest({ ...form, photos: [a, b, c] }, base, manager)).toEqual({
+      photos: [a, b, c],
+    });
+  });
+
+  it('counts a photo change as unsaved', () => {
+    const form = formFromProduct(withPhotos([a]));
+    expect(isFormDirty(form, form)).toBe(false);
+    expect(isFormDirty({ ...form, photos: [a, b] }, form)).toBe(true);
+    expect(isFormDirty({ ...form, photos: [b] }, form)).toBe(true);
+  });
+
+  it('adds photos to a new product only when there are some', () => {
+    const fresh = { ...newProductForm(1), name: 'Okra', cost: '30' };
+    expect(toCreateRequest(fresh)).not.toHaveProperty('photos');
+    expect(toCreateRequest({ ...fresh, photos: [a] }).photos).toEqual([a]);
+  });
+
+  it('compares photo lists by both files and order', () => {
+    expect(samePhotos([a, b], [a, b])).toBe(true);
+    expect(samePhotos([a, b], [b, a])).toBe(false);
+    expect(samePhotos([a], [{ ...a, thumbFileId: c.thumbFileId }])).toBe(false);
+    expect(samePhotos([], [])).toBe(true);
   });
 });
 

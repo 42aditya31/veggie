@@ -20,7 +20,16 @@ export default defineConfig(({ mode }) => {
   ) {
     throw new Error('Mocks and the demo scale are not allowed in a production build'); // 05 §D.3
   }
-  const apiProxy = { '/api/pos': { target: 'http://localhost:4002', changeOrigin: false } };
+  // Stands in for nginx when the local API runs with PLATFORM_KEYS (spec 17 §3.5). Not a VITE_
+  // variable, so it is never put in the browser bundle.
+  const platformKey = loadEnv(mode, process.cwd(), 'VP_PLATFORM_KEY').VP_PLATFORM_KEY;
+  const apiProxy = {
+    '/api/pos': {
+      target: 'http://localhost:4002',
+      changeOrigin: false,
+      ...(platformKey ? { headers: { 'x-vp-platform-key': platformKey } } : {}),
+    },
+  };
   return {
     plugins: [
       react(),

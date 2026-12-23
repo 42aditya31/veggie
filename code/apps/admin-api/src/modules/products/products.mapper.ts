@@ -1,11 +1,15 @@
-import { type ProductDto, ProductUnit } from '@vp/admin-contracts';
+import { type ProductDto, type ProductPhoto, ProductUnit } from '@vp/admin-contracts';
 
 import { versionOf } from '@/shared/version';
 
 import type { ProductRow } from './products.repository';
 
 /** A product as the API returns it (04 §C.4); cost, margin and earnings only with `showCost` (‡). */
-export function toProductDto(row: ProductRow, showCost: boolean): ProductDto {
+export function toProductDto(
+  row: ProductRow,
+  showCost: boolean,
+  photos: readonly ProductPhoto[],
+): ProductDto {
   return {
     id: row.id,
     name: row.name,
@@ -29,6 +33,7 @@ export function toProductDto(row: ProductRow, showCost: boolean): ProductDto {
     mismatch: row.mismatch,
     icon: row.icon,
     priceChangedAt: row.price_changed_at?.toISOString() ?? null,
+    photos: [...photos],
     version: versionOf(row.updated_at),
   };
 }

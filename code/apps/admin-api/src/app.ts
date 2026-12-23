@@ -4,6 +4,7 @@ import { checkConnection, checkMigrations } from '@vp/database';
 import {
   registerErrorHandling,
   registerHealthRoutes,
+  registerPlatformKey,
   registerRequestId,
   requestIdOptions,
 } from '@vp/server-core';
@@ -50,6 +51,8 @@ export async function buildApp(c: Container) {
   });
   registerRequestId(base);
   registerRequestLog(base); // 04 §F.6, every route including health
+  // Origin lock: only requests that came through nginx carry the key (spec 17 §3). Off when empty.
+  registerPlatformKey(base, { keys: c.env.PLATFORM_KEYS });
   registerSse(base, c.events); // event hub timers and LISTEN start on ready, stop on close
   registerHealthRoutes(base, {
     release: c.env.RELEASE,

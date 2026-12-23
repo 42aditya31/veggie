@@ -1,6 +1,6 @@
 /** URL and copy rules for sign-in (03 B.5, B.12, C.4.1). */
 
-export type LoginNoticeCode = 'session-ended' | 'signed-out';
+export type LoginNoticeCode = 'session-ended' | 'signed-out' | 'pin-reset';
 
 const START = '/dashboard';
 
@@ -28,10 +28,13 @@ export function loginUrl(returnTo: string, notice?: LoginNoticeCode): string {
 const NOTICES: Record<LoginNoticeCode, string> = {
   'session-ended': 'Your session ended. Sign in again.',
   'signed-out': 'You signed out.',
+  'pin-reset': 'Your PIN was reset. Sign in with the new PIN.',
 };
 
 export function loginNotice(raw: string | null): string | null {
-  return raw === 'session-ended' || raw === 'signed-out' ? NOTICES[raw] : null;
+  return raw === 'session-ended' || raw === 'signed-out' || raw === 'pin-reset'
+    ? NOTICES[raw]
+    : null;
 }
 
 const IST_TIME = new Intl.DateTimeFormat('en-IN', {

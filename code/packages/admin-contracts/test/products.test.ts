@@ -7,6 +7,7 @@ import {
   ProductDto,
   ProductsResponse,
   updateProduct,
+  UpdateProductRequest,
   UpdateMarginsRequest,
   UpdateMarginsResponse,
 } from '../src';
@@ -37,6 +38,37 @@ describe('"New product" validation order [Confirmed]', () => {
     [{ marginPct: 1_001 }, 'Set the margin.'],
   ])('%j', (change, message) => {
     expect(firstMessage(CreateProductRequest.safeParse({ ...valid, ...change }))).toBe(message);
+  });
+});
+
+describe('product photos (spec 16 §3.3)', () => {
+  const pair = (n: number) => ({
+    fileId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+    thumbFileId: `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`,
+  });
+
+  it('takes up to three photos, main first', () => {
+    expect(UpdateProductRequest.safeParse({ photos: [pair(1), pair(2), pair(3)] }).success).toBe(
+      true,
+    );
+    expect(UpdateProductRequest.safeParse({ photos: [] }).success).toBe(true);
+  });
+
+  it('refuses a fourth photo', () => {
+    expect(
+      firstMessage(
+        UpdateProductRequest.safeParse({ photos: [pair(1), pair(2), pair(3), pair(4)] }),
+      ),
+    ).toBe('Up to 3 photos.');
+  });
+
+  it('refuses a file used twice', () => {
+    const one = pair(1);
+    expect(
+      firstMessage(
+        UpdateProductRequest.safeParse({ photos: [one, { ...pair(2), fileId: one.fileId }] }),
+      ),
+    ).toBe('Add the photos again.');
   });
 });
 

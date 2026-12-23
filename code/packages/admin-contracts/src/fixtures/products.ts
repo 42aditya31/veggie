@@ -5,6 +5,7 @@ import type {
   CategoriesResponse,
   CreateProductRequest,
   ProductDto,
+  ProductPhotoUploadResponse,
   ProductsResponse,
   UpdateMarginsRequest,
   UpdateMarginsResponse,
@@ -41,6 +42,12 @@ const tomato = {
   mismatch: false,
   icon: 'placeholder',
   priceChangedAt: '2026-12-02T03:30:00.000Z',
+  photos: [
+    {
+      fileId: '7d3f1c2a-4b5e-4f60-8a71-92b3c4d5e6f7',
+      thumbFileId: '8e4a2d3b-5c6f-4071-9b82-a3c4d5e6f708',
+    },
+  ],
   version: 1_794_900_000_000,
 } satisfies ProductDto;
 
@@ -52,6 +59,11 @@ const {
 } = tomato;
 
 export const productsFixtures = {
+  /** The two files of a product photo just uploaded (#98). */
+  photoUploadResponse: {
+    fileId: '9f5b3e4c-6d70-4182-8c93-b4d5e6f70819',
+    thumbFileId: 'a06c4f5d-7e81-4293-9da4-c5e6f708192a',
+  } satisfies ProductPhotoUploadResponse,
   /** Removing a product from the list (#18). */
   archiveResponse: {
     id: 1,

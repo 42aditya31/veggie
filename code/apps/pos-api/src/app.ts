@@ -4,6 +4,7 @@ import { POS_API_PREFIX } from '@vp/pos-contracts';
 import {
   registerErrorHandling,
   registerHealthRoutes,
+  registerPlatformKey,
   registerRequestId,
   requestIdOptions,
 } from '@vp/server-core';
@@ -47,6 +48,8 @@ export async function buildApp(c: Container) {
   });
   registerRequestId(base);
   registerRequestLog(base);
+  // Origin lock: only requests that came through nginx carry the key (spec 17 §3). Off when empty.
+  registerPlatformKey(base, { keys: c.env.PLATFORM_KEYS });
   registerSse(base, c.events, c.logger);
   registerHealthRoutes(base, {
     release: c.env.RELEASE,

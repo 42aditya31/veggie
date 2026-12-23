@@ -1,3 +1,4 @@
+import type { ProductPhoto } from '@vp/admin-contracts';
 import type { Database } from '@vp/database';
 import { sql } from 'kysely';
 
@@ -94,6 +95,49 @@ export function createProductsRepository() {
       values: Partial<ProductValues> & { updated_by_user_id: number; price_changed_at?: Date },
     ): Promise<void> {
       await db.updateTable('catalog.products').set(values).where('id', '=', id).execute();
+    },
+
+    /** The photos of these products, main first (spec 16 §3.1). */
+    photos: (db: Database, productIds: readonly number[]) =>
+      productIds.length === 0
+        ? Promise.resolve([])
+        : db
+            .selectFrom('catalog.product_photos')
+            .select(['product_id', 'position', 'file_id', 'thumb_file_id'])
+            .where('product_id', 'in', productIds)
+            .orderBy('product_id')
+            .orderBy('position')
+            .execute(),
+
+    /** The product a stored file is a photo or thumbnail of, if any (archived ones included). */
+    productWithPhotoFile: (db: Database, fileId: string) =>
+      db
+        .selectFrom('catalog.product_photos')
+        .select('product_id')
+        .where((eb) => eb.or([eb('file_id', '=', fileId), eb('thumb_file_id', '=', fileId)]))
+        .executeTakeFirst(),
+
+    /** Replaces a product's photos with this list; its order is the photo order. */
+    async replacePhotos(
+      db: Database,
+      productId: number,
+      photos: readonly ProductPhoto[],
+      userId: number,
+    ): Promise<void> {
+      await db.deleteFrom('catalog.product_photos').where('product_id', '=', productId).execute();
+      if (photos.length === 0) return;
+      await db
+        .insertInto('catalog.product_photos')
+        .values(
+          photos.map((photo, position) => ({
+            product_id: productId,
+            position,
+            file_id: photo.fileId,
+            thumb_file_id: photo.thumbFileId,
+            created_by_user_id: userId,
+          })),
+        )
+        .execute();
     },
 
     async archive(db: Database, id: number, userId: number, at: Date): Promise<void> {

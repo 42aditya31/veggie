@@ -1,5 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
-import { login, type LoginRequest, logout } from '@vp/admin-contracts';
+import {
+  login,
+  type LoginRequest,
+  logout,
+  type OwnerRecoveryRequest,
+  recoverOwnerPin,
+} from '@vp/admin-contracts';
 
 import { apiRequest } from '@/shared/api';
 
@@ -27,4 +33,24 @@ export function useLoginMutation() {
 /** #2. Always 204 for a known or ended session; network and 5xx fall to the global error toast. */
 export function useLogoutMutation() {
   return useMutation({ mutationFn: () => apiRequest(logout) });
+}
+
+/** Every outcome of the reset is shown on its card too (spec 17 §2.5). */
+const RECOVERY_HANDLED = [
+  'VALIDATION_FAILED',
+  'FORBIDDEN',
+  'RATE_LIMITED',
+  'UNAUTHENTICATED',
+  'NETWORK',
+  'INTERNAL',
+  'BUSY_RETRY',
+  'CONTRACT_MISMATCH',
+] as const;
+
+/** #100: owner PIN reset with the setup key. 204, then the owner signs in with the new PIN. */
+export function useRecoverOwnerPinMutation() {
+  return useMutation({
+    mutationFn: (body: OwnerRecoveryRequest) => apiRequest(recoverOwnerPin, { body }),
+    meta: { handledCodes: RECOVERY_HANDLED },
+  });
 }

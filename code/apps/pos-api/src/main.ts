@@ -1,4 +1,4 @@
-import { EnvValidationError, initGlitchTip, loadEnv } from '@vp/server-core';
+import { EnvValidationError, initGlitchTip, loadEnv, requirePlatformKeys } from '@vp/server-core';
 
 import { buildApp } from './app';
 import { EnvSchema } from './config/env';
@@ -6,6 +6,7 @@ import { createContainer } from './container';
 
 async function main(): Promise<void> {
   const env = loadEnv(EnvSchema);
+  requirePlatformKeys(env); // production refuses to start without the nginx key (spec 17 §3)
   initGlitchTip({
     dsn: env.GLITCHTIP_DSN,
     release: env.RELEASE,

@@ -35,6 +35,8 @@ import { createReportsRepository } from './modules/reports/reports.repository';
 import { createReportsService } from './modules/reports/reports.service';
 import { createSettingsRepository } from './modules/settings/settings.repository';
 import { createSettingsService } from './modules/settings/settings.service';
+import { createOwnerRecoveryRepository } from './modules/staff/owner-recovery.repository';
+import { createOwnerRecoveryService } from './modules/staff/owner-recovery.service';
 import { createStaffRepository } from './modules/staff/staff.repository';
 import { createStaffService } from './modules/staff/staff.service';
 import { createStockRepository } from './modules/stock/stock.repository';
@@ -110,13 +112,24 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
     clock,
     auth,
   });
+  const staffRepo = createStaffRepository();
   const staff = createStaffService({
     db,
-    repo: createStaffRepository(),
+    repo: staffRepo,
     audit,
     pins,
     pinRegistry,
     clock,
+  });
+  const ownerRecovery = createOwnerRecoveryService({
+    db,
+    repo: createOwnerRecoveryRepository(),
+    staff: staffRepo,
+    audit,
+    pins,
+    clock,
+    logger,
+    keyHash: env.OWNER_RECOVERY_KEY_HASH,
   });
   const posAdmin = createPosAdminService({
     db,
@@ -168,6 +181,8 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
     outbox,
     audit,
     clock,
+    files,
+    fileRecords: createFilesRepository(),
   });
   const prices = createPricesService({
     db,
@@ -241,6 +256,7 @@ export function createContainer(env: Env, overrides: ContainerOverrides = {}) {
     auth,
     settings,
     staff,
+    ownerRecovery,
     employees,
     payroll,
     expenses,

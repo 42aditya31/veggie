@@ -13,9 +13,11 @@ import { registerExpensesRoutes } from './modules/expenses/expenses.routes';
 import { registerPayrollRoutes } from './modules/payroll/payroll.routes';
 import { registerPosAdminRoutes } from './modules/pos-admin/pos-admin.routes';
 import { registerPricesRoutes } from './modules/prices/prices.routes';
+import { registerProductPhotoRoutes } from './modules/products/product-photos.routes';
 import { registerProductsRoutes } from './modules/products/products.routes';
 import { registerReportsRoutes } from './modules/reports/reports.routes';
 import { registerSettingsRoutes } from './modules/settings/settings.routes';
+import { registerOwnerRecoveryRoutes } from './modules/staff/owner-recovery.routes';
 import { registerStaffRoutes } from './modules/staff/staff.routes';
 import { registerStockRoutes } from './modules/stock/stock.routes';
 import type { ApiInstance } from './shared/api-instance';
@@ -27,6 +29,7 @@ import type { ApiInstance } from './shared/api-instance';
  */
 export function registerRoutes(api: ApiInstance, c: Container): void {
   registerAuthRoutes(api, c.auth);
+  registerOwnerRecoveryRoutes(api, c.ownerRecovery);
   registerEmployeesRoutes(api, c.employees);
   registerPayrollRoutes(api, c.payroll);
   registerExpensesRoutes(api, c.expenses);
@@ -36,6 +39,7 @@ export function registerRoutes(api: ApiInstance, c: Container): void {
   registerStaffRoutes(api, c.staff);
   registerActivityRoutes(api, c.activity);
   registerProductsRoutes(api, c.products);
+  registerProductPhotoRoutes(api, c.products);
   registerPricesRoutes(api, c.prices);
   registerStockRoutes(api, c.stock);
   registerCustomersRoutes(api, c.customers);

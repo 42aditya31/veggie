@@ -34,6 +34,24 @@ export const wrongPin = () => appError('WRONG_PIN', 'Wrong PIN. Try again.');
 
 export const notFound = () => appError('NOT_FOUND', 'Not found.');
 
+/** Owner PIN reset with the setup key (spec 17 §2). A wrong key is a field error on the form. */
+export const wrongSetupKey = () =>
+  fieldInvalid('setupKey', 'Wrong setup key. Check it and try again.');
+
+const OWNER_RECOVERY_MESSAGES = {
+  recovery_off: 'PIN reset with a setup key is off on this server.',
+  key_used: 'This setup key was already used. Make a new one on the server.',
+  key_switched_off: 'Too many wrong setup keys. Make a new one on the server.',
+  no_owner: 'There is no owner yet. Create one on the server.',
+} as const;
+
+/** `403` with `details.reason`, so the reset page can show what to do next. */
+export const ownerRecoveryRefused = (reason: keyof typeof OWNER_RECOVERY_MESSAGES) =>
+  appError('FORBIDDEN', OWNER_RECOVERY_MESSAGES[reason], { reason });
+
+export const ownerRecoveryRateLimited = () =>
+  appError('RATE_LIMITED', 'Too many tries. Wait an hour and try again.');
+
 /** The `Idempotency-Key` copy (04 §C.0.3); `inProgress` is [Decision] copy for a rare race. */
 export const IDEMPOTENCY_MESSAGES = {
   missingKey: 'Refresh and try again.',

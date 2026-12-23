@@ -2,6 +2,7 @@ import {
   MAX_MARGIN_PCT,
   type CreateProductRequest,
   type ProductDto,
+  type ProductPhoto,
   type ProductUnit,
   type UpdateProductRequest,
 } from '@vp/admin-contracts';
@@ -25,6 +26,8 @@ export interface ProductForm {
   trackStock: boolean;
   stock: string;
   favourite: boolean;
+  /** Up to 3, main first (spec 16): uploaded from the photo popup, saved with the product. */
+  photos: readonly ProductPhoto[];
 }
 
 /** What the signed-in user may change: cost/margin (`products:edit_pricing`), stock (`stock:adjust`). */
@@ -45,6 +48,7 @@ export function formFromProduct(p: ProductDto): ProductForm {
     trackStock: p.trackStock,
     stock: p.onHandMilli === null ? '' : formatQtyNumber(p.onHandMilli),
     favourite: p.favourite,
+    photos: p.photos,
   };
 }
 
@@ -61,6 +65,7 @@ export function newProductForm(categoryId: number): ProductForm {
     trackStock: true,
     stock: '',
     favourite: false,
+    photos: [],
   };
 }
 
@@ -166,6 +171,7 @@ export function toCreateRequest(form: ProductForm): CreateProductRequest {
     trackStock: form.trackStock,
     ...(form.trackStock ? { onHandMilli: stockMilli(form) } : {}),
     favourite: form.favourite,
+    ...(form.photos.length === 0 ? {} : { photos: [...form.photos] }),
   };
 }
 
@@ -202,10 +208,20 @@ export function toUpdateRequest(
   if (access.canStock && form.trackStock && form.stock !== initial.stock) {
     body.onHandMilli = stockMilli(form);
   }
+  // The list replaces the old one (spec 16 §3.3), so it is sent whole, and only when it changed.
+  if (!samePhotos(form.photos, base.photos)) body.photos = [...form.photos];
   return body;
 }
 
-const FIELDS: readonly (keyof ProductForm)[] = [
+/** Same photos in the same order. */
+export function samePhotos(a: readonly ProductPhoto[], b: readonly ProductPhoto[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((p, i) => p.fileId === b[i]?.fileId && p.thumbFileId === b[i].thumbFileId)
+  );
+}
+
+const FIELDS: readonly Exclude<keyof ProductForm, 'photos'>[] = [
   'name',
   'nameHi',
   'categoryId',
@@ -219,8 +235,24 @@ const FIELDS: readonly (keyof ProductForm)[] = [
 ];
 
 export function isFormDirty(form: ProductForm, initial: ProductForm): boolean {
-  return FIELDS.some((key) => form[key] !== initial[key]);
+  return (
+    FIELDS.some((key) => form[key] !== initial[key]) || !samePhotos(form.photos, initial.photos)
+  );
 }
+
+/** Photo-card moves (spec 16 §4.5). Each returns a new list; the main photo is always first. */
+export const photoMoves = {
+  /** Adds at the end, or as the main photo when there is none. */
+  add: (photos: readonly ProductPhoto[], photo: ProductPhoto): ProductPhoto[] => [...photos, photo],
+  replace: (photos: readonly ProductPhoto[], index: number, photo: ProductPhoto): ProductPhoto[] =>
+    photos.map((p, i) => (i === index ? photo : p)),
+  remove: (photos: readonly ProductPhoto[], index: number): ProductPhoto[] =>
+    photos.filter((_p, i) => i !== index),
+  makeMain: (photos: readonly ProductPhoto[], index: number): ProductPhoto[] => {
+    const chosen = photos[index];
+    return chosen === undefined ? [...photos] : [chosen, ...photos.filter((_p, i) => i !== index)];
+  },
+};
 
 /**
  * Typing filters: the next text for a field, or null to refuse the keystroke (03 B.9). Money:

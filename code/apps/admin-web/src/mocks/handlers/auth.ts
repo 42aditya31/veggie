@@ -1,4 +1,4 @@
-import { LoginRequest } from '@vp/admin-contracts';
+import { LoginRequest, OwnerRecoveryRequest } from '@vp/admin-contracts';
 import { authFixtures } from '@vp/admin-contracts/fixtures';
 import { http, HttpResponse } from 'msw';
 
@@ -40,6 +40,14 @@ export const authHandlers = [
   ),
   http.post(`${BASE}/logout`, () => {
     signedIn = false;
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // #100 (spec 17 §2): the fixture's key resets the PIN; any other key is a wrong key.
+  http.post(`${BASE}/owner-recovery`, async ({ request }) => {
+    const parsed = OwnerRecoveryRequest.safeParse(await request.json());
+    if (!parsed.success) return HttpResponse.json(authFixtures.validationFailed, { status: 400 });
+    if (parsed.data.setupKey !== authFixtures.ownerRecoveryRequest.setupKey)
+      return HttpResponse.json(authFixtures.ownerRecoveryWrongKey, { status: 400 });
     return new HttpResponse(null, { status: 204 });
   }),
 ];

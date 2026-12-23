@@ -10,6 +10,15 @@ import { ADMIN_API_PREFIX, defineAdminEndpoint, freeText, tooLongMessage } from 
 
 const Version = z.number().int().nonnegative();
 
+/**
+ * One product photo (spec 16 §3): the square 1 024 px picture and its 256 px thumbnail, each a
+ * stored file served by #99. The list order is the photo order; the first is the main photo.
+ */
+export const ProductPhoto = z.object({ fileId: z.uuid(), thumbFileId: z.uuid() });
+export type ProductPhoto = z.infer<typeof ProductPhoto>;
+/** A product has at most three photos: the main one and two more (design "Photos" card). */
+export const MAX_PRODUCT_PHOTOS = 3;
+
 export const ProductUnit = z.enum(['kg', 'g', 'piece', 'bunch', 'dozen', 'packet']);
 export type ProductUnit = z.infer<typeof ProductUnit>;
 
@@ -49,6 +58,8 @@ export const ProductDto = z.object({
   /** The product's own icon, else its category's. */
   icon: z.string(),
   priceChangedAt: z.iso.datetime().nullable(),
+  /** Up to three, main first; [] when the product has none (spec 16). */
+  photos: z.array(ProductPhoto),
   version: Version,
 });
 export type ProductDto = z.infer<typeof ProductDto>;
@@ -105,6 +116,15 @@ const categoryId = z
   .int(CATEGORY_MESSAGE)
   .positive(CATEGORY_MESSAGE);
 const mrpPaise = z.number({ error: MRP_MESSAGE }).int(MRP_MESSAGE).positive(MRP_MESSAGE).nullable();
+const PHOTOS_MESSAGE = 'Add the photos again.';
+/** The product's whole photo list, main first; each pair is an upload from #98 (spec 16 §3.3). */
+const photos = z
+  .array(ProductPhoto, { error: PHOTOS_MESSAGE })
+  .max(MAX_PRODUCT_PHOTOS, `Up to ${String(MAX_PRODUCT_PHOTOS)} photos.`)
+  .refine((list) => {
+    const ids = list.flatMap((p) => [p.fileId, p.thumbFileId]);
+    return new Set(ids).size === ids.length;
+  }, PHOTOS_MESSAGE);
 
 /** "New product" (#16): fields in the form's validation order. */
 export const CreateProductRequest = z.object({
@@ -123,6 +143,7 @@ export const CreateProductRequest = z.object({
     .nonnegative(STOCK_MESSAGE)
     .optional(),
   favourite: z.boolean().optional(),
+  photos: photos.optional(),
 });
 export type CreateProductRequest = z.infer<typeof CreateProductRequest>;
 
@@ -143,8 +164,15 @@ export const UpdateProductRequest = z.object({
   favourite: z.boolean().optional(),
   /** The counted stock; recorded as a correction, tracked products only. */
   onHandMilli: z.number({ error: STOCK_MESSAGE }).int(STOCK_MESSAGE).optional(),
+  /** The whole photo list; leave it out to keep the photos ([] removes them all). */
+  photos: photos.optional(),
 });
 export type UpdateProductRequest = z.infer<typeof UpdateProductRequest>;
+
+/** #98: the two files just stored; they join a product when it is saved with them. */
+export const ProductPhotoUploadResponse = ProductPhoto;
+export type ProductPhotoUploadResponse = z.infer<typeof ProductPhotoUploadResponse>;
+export const ProductPhotoParams = z.object({ fileId: z.uuid() });
 
 export const ArchiveProductResponse = z.object({
   id: z.number().int(),
@@ -272,4 +300,34 @@ export const updateMargins = defineAdminEndpoint({
     'PRICE_ABOVE_MRP',
   ],
   auth: 'products:edit_pricing',
+});
+
+/**
+ * #98: `multipart/form-data` with two files, `photo` (the square 1 024 px JPEG) and `thumb` (its
+ * 256 px thumbnail), each JPG or PNG up to 5 MB (spec 16 §3.2). The browser crops and sizes them;
+ * the server only checks and stores.
+ */
+export const uploadProductPhoto = defineAdminEndpoint({
+  method: 'POST',
+  path: `${ADMIN_API_PREFIX}/product-photos`,
+  response: { 201: ProductPhotoUploadResponse },
+  errors: [
+    'VALIDATION_FAILED',
+    'UNAUTHENTICATED',
+    'FORBIDDEN',
+    'FILE_TOO_LARGE',
+    'FILE_TYPE_NOT_ALLOWED',
+    'RATE_LIMITED',
+  ],
+  auth: 'products:edit_details',
+});
+
+/** #99: a product photo or thumbnail's bytes (spec 16 §3.2); files never change, so cached long. */
+export const getProductPhoto = defineAdminEndpoint({
+  method: 'GET',
+  path: `${ADMIN_API_PREFIX}/product-photos/{fileId}`,
+  request: { params: ProductPhotoParams },
+  response: { 200: z.unknown() },
+  errors: ['UNAUTHENTICATED', 'NOT_FOUND'],
+  auth: 'authenticated',
 });
