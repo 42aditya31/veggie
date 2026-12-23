@@ -26,7 +26,10 @@ export function createPrintQueue(getAdapter: () => Promise<PrinterAdapter>) {
         detail: error instanceof Error ? error.message : String(error),
       };
     }
-    usePrinterStore.setState({ lastFailed: !result.ok });
+    usePrinterStore.setState({
+      lastFailed: !result.ok,
+      lastError: result.ok ? null : (result.detail ?? null),
+    });
     timer = setTimeout(
       () => {
         usePrinterStore.setState({ printing: false });

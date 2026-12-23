@@ -159,6 +159,10 @@
   border-radius: var(--r-pill);
   font: 700 12px/26px var(--font-body);
   letter-spacing: 0.04em;
+  /* A status change fades instead of snapping (weight put on / taken off). */
+  transition:
+    background-color var(--dur-base) var(--ease-standard),
+    color var(--dur-base) var(--ease-standard);
 }
 
 .stEmpty {
@@ -247,6 +251,9 @@
 }
 
 .help {
+  /* Two lines always: the steady text is one line, and the card is centred, so a changing
+     height made the whole modal jump on every SETTLING ↔ STEADY change. */
+  min-height: 2.9em;
   font: 500 13px/1.45 var(--font-body);
   color: var(--ink-3);
 }
@@ -351,6 +358,7 @@
   color: var(--on-primary);
   font: 700 18px/1 var(--font-body);
   font-feature-settings: 'tnum' 1;
+  transition: background-color var(--dur-base) var(--ease-standard);
 }
 
 .add {

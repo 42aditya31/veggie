@@ -9,21 +9,26 @@ describe('<ThermalReceipt> (05 §D.7.2)', () => {
     const { container } = render(<ThermalReceipt model={sale} paper="80" />);
     const text = container.textContent;
     for (const part of [
+      'Branch: Sargasan',
       'Shop 4, Green Market Road',
       'Andheri West, Mumbai 400053',
-      '+91 98200 12345',
+      '+91 98200 12345 · veggiepoint.in',
       'BILL',
       'VP-C-2627-000213',
       'Cashier Ramesh CSH-001 · POS-01',
       '1.500 kg x ₹40',
       'TOTAL',
+      'Total Quantity',
+      '1.75 kg',
       'Paid: Cash + UPI',
-      'Thank you · Fresh Everyday',
       'veggiepoint@okaxis',
     ]) {
       expect(text).toContain(part);
     }
     expect(text).not.toContain('GSTIN');
+    // Round off is still in the total, but no longer printed; the old last line is gone.
+    expect(text).not.toContain('Round off');
+    expect(text).not.toContain('Thank you');
   });
 
   it('prints the GSTIN and TAX INVOICE under regular GST', () => {

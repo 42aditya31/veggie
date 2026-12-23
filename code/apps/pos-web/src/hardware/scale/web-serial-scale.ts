@@ -25,7 +25,11 @@ const RAW_LINES = import.meta.env.MODE !== 'production';
  * The USB scale over Web Serial (05 §D.2, ADR-009). The port Chrome remembers is reopened at start
  * without a picker; an unplug shows "Scale not connected" and a re-plug reopens it.
  */
-export function createWebSerialScale(serial: SerialLike): ScaleAdapter {
+export function createWebSerialScale(
+  serial: SerialLike,
+  opts: { skipPort?: (p: PortLike) => boolean; now?: () => number } = {},
+): ScaleAdapter {
+  const now = opts.now ?? (() => performance.now());
   const emitter = createEmitter();
   const stability = createStability();
   let port: PortLike | null = null;
@@ -41,10 +45,11 @@ export function createWebSerialScale(serial: SerialLike): ScaleAdapter {
     if (RAW_LINES) emitter.emit({ type: 'rawLine', line });
     const parsed = parseScaleLine(line);
     if (parsed === null) return;
-    const stable = stability.push(parsed.grossMilli, parsed.hasStToken);
+    const at = now();
+    const { grossMilli, stable } = stability.push(parsed.grossMilli, parsed.hasStToken, at);
     emitter.emit({
       type: 'reading',
-      reading: { grossMilli: parsed.grossMilli, stable, at: performance.now() },
+      reading: { grossMilli, stable, at },
     });
   };
 
@@ -91,18 +96,22 @@ export function createWebSerialScale(serial: SerialLike): ScaleAdapter {
     void readLoop(p);
   }
 
-  /** Several granted ports: the one used last, else the first. */
+  /**
+   * Several granted ports: the one used last, else the first USB one, else the first. The bill
+   * printer's port (Bluetooth) is never the scale's.
+   */
   async function grantedPort(): Promise<PortLike | null> {
-    const ports = await serial.getPorts();
-    if (ports.length <= 1 || lastInfo === null) return ports[0] ?? null;
-    return (
-      ports.find((p) => {
-        const i = p.getInfo();
-        return i.usbVendorId === lastInfo?.usbVendorId && i.usbProductId === lastInfo?.usbProductId;
-      }) ??
-      ports[0] ??
-      null
-    );
+    const ports = (await serial.getPorts()).filter((p) => opts.skipPort?.(p) !== true);
+    const last =
+      lastInfo === null
+        ? undefined
+        : ports.find((p) => {
+            const i = p.getInfo();
+            return (
+              i.usbVendorId === lastInfo?.usbVendorId && i.usbProductId === lastInfo?.usbProductId
+            );
+          });
+    return last ?? ports.find((p) => p.getInfo().usbVendorId !== undefined) ?? ports[0] ?? null;
   }
 
   serial.addEventListener('connect', () => {

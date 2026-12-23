@@ -3,7 +3,15 @@ import { Icon, type IconName } from '@vp/ui-tokens/icons';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { playSound, useUiStore } from '@/features/shell';
-import { paperOf, printReceipt, testReceiptModel, usePrinterStore } from '@/hardware/printer';
+import {
+  connectSerialPrinter,
+  disconnectSerialPrinter,
+  paperOf,
+  printReceipt,
+  serialPrinterSupported,
+  testReceiptModel,
+  usePrinterStore,
+} from '@/hardware/printer';
 import { scaleAdapter, scaleReady, useScaleStore } from '@/hardware/scale';
 import { ensureDeviceConfig, useDeviceConfig } from '@/shared/api/queries';
 import { readPrefs, writePrefs } from '@/shared/lib/prefs';
@@ -21,6 +29,8 @@ export default function DevicesPopover() {
   const ready = scaleReady(scale);
   const width = useDeviceConfig().data?.terminal.printerWidthMm ?? 80;
   const printerFailed = usePrinterStore((s) => s.lastFailed);
+  const printerError = usePrinterStore((s) => s.lastError);
+  const serial = usePrinterStore((s) => s.serial);
   const [muted, setMuted] = useState(() => readPrefs().soundsMuted);
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -55,11 +65,39 @@ export default function DevicesPopover() {
         paper: paperOf(device),
         purpose: 'test',
       });
-      ui().toast(result.ok ? 'Test bill printed' : PRINT_FAILED);
+      ui().toast(result.ok ? 'Test bill printed' : (result.detail ?? PRINT_FAILED));
     } catch {
       ui().toast(PRINT_FAILED);
     }
   };
+  const connectPrinter = async () => {
+    if (!serialPrinterSupported()) {
+      ui().toast(
+        'This browser can’t open Bluetooth printers. Use Chrome or Edge on the counter PC.',
+      );
+      return;
+    }
+    if (await connectSerialPrinter()) {
+      ui().toast('Bill printer connected');
+      playSound('chime');
+    } else {
+      ui().toast('No printer answered on that port. Switch the printer on and pick its port.');
+    }
+  };
+  const disconnectPrinter = async () => {
+    await disconnectSerialPrinter();
+    ui().toast('Bluetooth printer disconnected · bills print to the default printer');
+  };
+  const printerStatus =
+    serial === 'off'
+      ? `${String(width)} mm thermal · prints to this computer's default printer`
+      : serial === 'connecting'
+        ? 'Connecting to the Bluetooth printer…'
+        : serial === 'lost'
+          ? 'Bluetooth printer not answering · switch it on and keep it near the PC'
+          : printerFailed && printerError !== null
+            ? printerError
+            : `${String(width)} mm thermal · Bluetooth printer connected`;
   const toggleSounds = () => {
     const next = !muted;
     writePrefs({ ...readPrefs(), soundsMuted: next });
@@ -105,10 +143,15 @@ export default function DevicesPopover() {
         </Device>
         <Device
           icon="printer"
-          ok={!printerFailed}
+          ok={!printerFailed && serial !== 'lost'}
           name="Bill printer"
-          status={`${String(width)} mm thermal · prints to this computer's default printer`}
+          status={printerStatus}
         >
+          {serial === 'off' ? (
+            <Action onClick={() => void connectPrinter()}>Connect Bluetooth printer</Action>
+          ) : (
+            <Action onClick={() => void disconnectPrinter()}>Disconnect printer</Action>
+          )}
           <Action onClick={() => void printTest()}>Print test bill</Action>
         </Device>
         <Device

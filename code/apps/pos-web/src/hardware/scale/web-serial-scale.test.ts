@@ -76,9 +76,10 @@ describe('WebSerialScale (05 §D.2)', () => {
     ]);
   });
 
-  it('is steady after 3 close readings; Weigh again starts over', async () => {
+  it('is steady after close readings for 0.5 s; Weigh again starts over', async () => {
     const port = fakePort(['1.000\n1.001\n1.000\n']);
-    const scale = createWebSerialScale(fakeSerial(port));
+    let t = -250;
+    const scale = createWebSerialScale(fakeSerial(port), { now: () => (t += 250) });
     const events = collect(scale);
     await scale.connect({ interactive: true });
     await flush();

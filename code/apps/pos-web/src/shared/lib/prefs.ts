@@ -3,7 +3,22 @@ import { z } from 'zod';
 /** The only client persistence (05 §B.5.6, §E.6): per-counter UI preferences. */
 export const PREFS_KEY = 'vp.pos.prefs.v1';
 
-const Prefs = z.object({ scaleEnabled: z.boolean(), soundsMuted: z.boolean() });
+/**
+ * The serial (Bluetooth / USB-serial) bill printer this counter uses, as Web Serial `getInfo()`
+ * describes it. A Bluetooth port has no USB ids, so `{}` means "the Bluetooth printer".
+ */
+const SerialPrinterPort = z.object({
+  usbVendorId: z.number().int().optional(),
+  usbProductId: z.number().int().optional(),
+});
+export type SerialPrinterPort = z.infer<typeof SerialPrinterPort>;
+
+const Prefs = z.object({
+  scaleEnabled: z.boolean(),
+  soundsMuted: z.boolean(),
+  /** Set = bills print as ESC/POS straight to this port, not through Windows printing. */
+  serialPrinter: SerialPrinterPort.optional(),
+});
 export type Prefs = z.infer<typeof Prefs>;
 
 const DEFAULTS: Prefs = { scaleEnabled: true, soundsMuted: false };

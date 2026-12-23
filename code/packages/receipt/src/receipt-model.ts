@@ -53,6 +53,13 @@ export interface ReceiptModel {
   testBill?: boolean;
 }
 
+/**
+ * Printed under the logo on every bill. Settings has no branch or website field yet, so they are
+ * set here; the phone comes from Settings ("Phone printed on bills").
+ */
+export const RECEIPT_BRANCH = 'Sargasan';
+export const RECEIPT_WEBSITE = 'veggiepoint.in';
+
 /** The same switch the Admin preview uses ([Confirmed] "Bills now print as “Tax Invoice”"). */
 export function receiptTitle(gstMode: ReceiptModel['gstMode']): 'BILL' | 'TAX INVOICE' {
   return gstMode === 'regular' ? 'TAX INVOICE' : 'BILL';
